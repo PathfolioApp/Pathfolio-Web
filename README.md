@@ -41,25 +41,80 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/assets/web-landing.png" alt="Pathfolio Web Landing Page" width="100%" />
+      <img src="docs/assets/screenshots/web-landing.png" alt="Pathfolio Web Landing Page" width="100%" />
       <br />
-      <sub><strong>Public Landing & Living Record</strong> — Editorial typography, student portfolio preview, and onboarding entry</sub>
+      <sub><strong>Public Landing & Living Record</strong> — Editorial typography & onboarding entry</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/assets/web-signin.png" alt="Pathfolio Portal Sign-In" width="100%" />
+      <img src="docs/assets/screenshots/web-signin.png" alt="Pathfolio Portal Sign-In" width="100%" />
       <br />
-      <sub><strong>Portal-Aware Sign-In</strong> — Unified session authentication for students, recruiters, and admins</sub>
+      <sub><strong>Portal-Aware Sign-In</strong> — Unified session authentication</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/screenshots/web-student-dashboard.png" alt="Student Dashboard" width="100%" />
+      <br />
+      <sub><strong>Student Dashboard</strong> — Journey overview, milestones & profile checklist</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/screenshots/web-student-resume-studio.png" alt="Resume Studio" width="100%" />
+      <br />
+      <sub><strong>Resume Studio</strong> — Multi-template ATS builder with live A4 PDF preview</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/screenshots/web-admin-overview.png" alt="Admin T&P Overview" width="100%" />
+      <br />
+      <sub><strong>Admin T&P Portal</strong> — Campus metrics, job moderation & talent discovery</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/screenshots/web-recruiter-overview.png" alt="Recruiter Hiring Dashboard" width="100%" />
+      <br />
+      <sub><strong>Recruiter Portal</strong> — Hiring dashboard, job submissions & shared candidates</sub>
     </td>
   </tr>
 </table>
 
 ### Android App (`in.potenfyr.pathfolio`)
 
+<table>
+  <tr>
+    <td width="16.6%" align="center">
+      <img src="docs/assets/screenshots/mobile-signin.png" alt="Android Sign-In" width="100%" />
+      <br />
+      <sub><strong>Sign In</strong></sub>
+    </td>
+    <td width="16.6%" align="center">
+      <img src="docs/assets/screenshots/mobile-dashboard.png" alt="Android Dashboard" width="100%" />
+      <br />
+      <sub><strong>Dashboard</strong></sub>
+    </td>
+    <td width="16.6%" align="center">
+      <img src="docs/assets/screenshots/mobile-placements.png" alt="Android Placements" width="100%" />
+      <br />
+      <sub><strong>Placements</strong></sub>
+    </td>
+    <td width="16.6%" align="center">
+      <img src="docs/assets/screenshots/mobile-resumes.png" alt="Android Resumes" width="100%" />
+      <br />
+      <sub><strong>Resumes</strong></sub>
+    </td>
+    <td width="16.6%" align="center">
+      <img src="docs/assets/screenshots/mobile-profile.png" alt="Android Profile" width="100%" />
+      <br />
+      <sub><strong>Profile</strong></sub>
+    </td>
+    <td width="16.6%" align="center">
+      <img src="docs/assets/screenshots/mobile-more.png" alt="Android More" width="100%" />
+      <br />
+      <sub><strong>Workspace</strong></sub>
+    </td>
+  </tr>
+</table>
+
 <div align="center">
-  <img src="docs/assets/mobile-showcase.jpg" alt="Pathfolio Android App — Dashboard, Placements, and Resume Studio" width="92%" />
-  <br />
-  <sub><strong>Pathfolio for Android</strong> — Student Dashboard, Placement Opportunities, and Resume Studio synced with the live Pathfolio API and Firebase Cloud Messaging</sub>
-  <br /><br />
   <a href="https://github.com/PathfolioApp/Pathfolio-Web/releases/tag/android-latest">
     <img src="https://img.shields.io/badge/Download_Latest_APK-android--latest-264E36?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" />
   </a>
@@ -67,6 +122,26 @@
     <img src="https://img.shields.io/badge/Android_Docs-mobile%2FREADME.md-4A7A5D?style=for-the-badge&logo=flutter&logoColor=white" alt="Android Docs" />
   </a>
 </div>
+
+<details>
+<summary><strong>🖼️ Full Screenshot Gallery (30 Screens across Web & Android)</strong></summary>
+
+#### Student Portal (Web)
+| View | View | View |
+| :--- | :--- | :--- |
+| ![Student Profile](docs/assets/screenshots/web-student-profile.png)<br><sub>Profile Dossier</sub> | ![Edit Profile](docs/assets/screenshots/web-student-profile-edit.png)<br><sub>Profile Editor</sub> | ![Story](docs/assets/screenshots/web-student-story.png)<br><sub>Living Story</sub> |
+| ![Placements](docs/assets/screenshots/web-student-placements.png)<br><sub>Placement Portal</sub> | ![Resumes](docs/assets/screenshots/web-student-resumes.png)<br><sub>Resume Library</sub> | ![Announcements](docs/assets/screenshots/web-student-announcements.png)<br><sub>Announcements</sub> |
+| ![Settings](docs/assets/screenshots/web-student-settings.png)<br><sub>Account & Privacy Settings</sub> | | |
+
+#### Admin & Recruiter Portals (Web)
+| View | View | View |
+| :--- | :--- | :--- |
+| ![Recruitment](docs/assets/screenshots/web-admin-recruitment.png)<br><sub>Admin · Recruitment</sub> | ![Companies](docs/assets/screenshots/web-admin-companies.png)<br><sub>Admin · Companies</sub> | ![Job Posts](docs/assets/screenshots/web-admin-jobs.png)<br><sub>Admin · Job Posts</sub> |
+| ![Applications](docs/assets/screenshots/web-admin-applications.png)<br><sub>Admin · Applications</sub> | ![Student Search](docs/assets/screenshots/web-admin-students.png)<br><sub>Admin · Student Search</sub> | ![JD Analyser](docs/assets/screenshots/web-admin-jd.png)<br><sub>Admin · JD Analyser</sub> |
+| ![Candidate Shares](docs/assets/screenshots/web-admin-shares.png)<br><sub>Admin · Candidate Shares</sub> | ![Users & Access](docs/assets/screenshots/web-admin-users.png)<br><sub>Admin · Users & Access</sub> | ![Admin Announcements](docs/assets/screenshots/web-admin-announcements.png)<br><sub>Admin · Announcements</sub> |
+| ![Recruiter Jobs](docs/assets/screenshots/web-recruiter-jobs.png)<br><sub>Recruiter · My Job Posts</sub> | ![Shared Candidates](docs/assets/screenshots/web-recruiter-candidates.png)<br><sub>Recruiter · Shared Candidates</sub> | |
+
+</details>
 
 ---
 
