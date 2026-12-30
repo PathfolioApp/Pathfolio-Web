@@ -58,16 +58,32 @@ jobs:
           PUBLISH_ANDROID: ${{ inputs.publish }}
         run: |
           python3 - <<'PY'
-          import os, re
+          import http.client, json, os, re
           from urllib.parse import urlsplit
           url = urlsplit(os.environ['PATHFOLIO_API_URL'])
-          if url.scheme != 'https' or not url.hostname or url.path not in ('', '/') or url.query or url.fragment or url.username:
-              raise SystemExit('PATHFOLIO_ANDROID_API_URL must be an HTTPS origin')
+          if url.scheme != 'https' or not url.hostname or url.query or url.fragment or url.username is not None:
+              raise SystemExit('PATHFOLIO_ANDROID_API_URL must be an HTTPS base URL without credentials, a query or a fragment')
           if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', os.environ['ANDROID_VERSION_NAME']):
               raise SystemExit('Invalid Android version name')
           code = os.environ['ANDROID_VERSION_CODE']
           if not re.fullmatch(r'[1-9][0-9]*', code) or int(code) > 2100000000:
               raise SystemExit('Invalid Android version code')
+          if os.environ['PUBLISH_ANDROID'] == 'true':
+              headers = {'X-Client': 'mobile'}
+              key = os.environ['PATHFOLIO_API_KEY']
+              if key:
+                  headers['X-API-Key'] = key
+              connection = http.client.HTTPSConnection(url.hostname, port=url.port, timeout=15)
+              try:
+                  connection.request('GET', f"{url.path.rstrip('/')}/api/auth/me", headers=headers)
+                  response = connection.getresponse()
+                  if response.status != 200:
+                      raise SystemExit(f'Mobile authentication check failed with HTTP {response.status}. Verify the Android API base URL and client key.')
+                  payload = json.load(response)
+                  if payload.get('success') is not True or 'student' not in payload:
+                      raise SystemExit('The Android API base URL did not return a Pathfolio authentication response.')
+              finally:
+                  connection.close()
           PY
           if [[ "$PUBLISH_ANDROID" == true ]]; then
             : "${ANDROID_GOOGLE_SERVICES:?Publishing requires the Firebase Android client config}"
