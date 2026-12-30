@@ -1,0 +1,19 @@
+appId: com.potenfyr.pathfolio
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: sign-in.yaml
+    env:
+      TEST_EMAIL: admin@example.test
+- tapOn: More
+- tapOn: Admin portal
+- tapOn: Student search
+- tapOn: Search
+- inputText: Student Fixture
+- hideKeyboard
+- tapOn: Student details
+- assertVisible: Student Fixture
+- scrollUntilVisible:
+    element: Resumes
+- assertVisible: Resumes

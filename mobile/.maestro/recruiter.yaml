@@ -1,0 +1,15 @@
+appId: com.potenfyr.pathfolio
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: sign-in.yaml
+    env:
+      TEST_EMAIL: recruiter@example.test
+- tapOn: More
+- tapOn: Recruiter portal
+- assertVisible: My job posts
+- tapOn: My job posts
+- assertVisible: No records to show.
+- back
+- assertVisible: Recruitment inbox
