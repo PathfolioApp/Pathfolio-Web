@@ -1,6 +1,6 @@
 # Resume upload, reparse, and Studio import audit
 
-## Fixes and verification — 25 October 2026
+## Fixes and verification (25 October 2026)
 
 The original findings below are retained as the baseline. The parser/import fixes are now implemented:
 
@@ -27,7 +27,7 @@ Live verification: uploaded the synthetic fixture as resume **61**, imported it 
 
 Limitations: scanned/image-only PDFs now return an actionable 422 asking for OCR/selectable text; this implementation does not claim verified OCR. Complex columns, unusual headings, and multilingual documents still need a broader fixture corpus. Source matching is deliberately conservative and can keep original text or reject a degraded reparse rather than guess. Previous bad extraction data is not silently rewritten or migrated.
 
-## Original audit — 24 October 2026
+## Original audit (24 October 2026)
 
 
 Date: 24 October 2026. Scope: current upload and re-extraction pipeline, source fidelity, failure handling, and Studio import. This is an audit; production parsing, rendering, margins, print, download, and PDF export code were not changed.

@@ -572,7 +572,7 @@ Widget facts(Object? data) {
       ],
     );
   }
-  return Text(data is bool ? (data ? 'Yes' : 'No') : str(data, '—'));
+  return Text(data is bool ? (data ? 'Yes' : 'No') : str(data, '-'));
 }
 
 List<String> split(Object? value, [Pattern separator = ',']) => str(value)

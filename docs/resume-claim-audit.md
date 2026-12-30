@@ -1,4 +1,4 @@
-# Resume claim audit — 24 October 2026
+# Resume claim audit (24 October 2026)
 
 ## Scope and evidence
 

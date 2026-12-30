@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/assets/hero-banner.png" alt="Pathfolio — Student Lifecycle & Career Portal" width="100%" />
+<img src="docs/assets/hero-banner.png" alt="Pathfolio: Student Lifecycle & Career Portal" width="100%" />
 
 <br />
 
-### *"Every student leaves college not just with a degree, but with a living record of who they became — and a clear, evidence-based view of where that record can take them next."*
+### *"Every student leaves college not just with a degree, but with a living record of who they became, and a clear, evidence-based view of where that record can take them next."*
 
 <p>
   <a href="https://pathfolio.potenfyr.in"><img src="https://img.shields.io/badge/Web_Portal-Live-264E36?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Web Portal" /></a>
@@ -23,7 +23,7 @@
 
 ## ✨ Three Portals, One Platform
 
-**PathfolioApp** is a modular Student Lifecycle & Career Portal (SLCP) built around three role-based portals — **Student**, **Recruiter**, and **Admin (T&P Cell)** — sharing one authentication session, one calm editorial design system, and one REST API, alongside a native **Flutter Android companion app**.
+**PathfolioApp** is a modular Student Lifecycle & Career Portal (SLCP) built around three role-based portals (**Student**, **Recruiter**, and **Admin / T&P Cell**) sharing one authentication session, one calm editorial design system, and one REST API, alongside a native **Flutter Android companion app**.
 
 | Portal | Audience | Core Capabilities |
 | :--- | :--- | :--- |
@@ -41,12 +41,12 @@
     <td width="50%" align="center">
       <img src="docs/assets/web-portal-mockup.jpg" alt="Pathfolio Web Student Portal & Resume Studio Mockup" width="100%" />
       <br />
-      <sub><strong>Student Portal & ATS Resume Studio</strong> — Live A4 PDF preview & section editor</sub>
+      <sub><strong>Student Portal & ATS Resume Studio</strong> · Live A4 PDF preview & section editor</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/assets/admin-recruiter-mockup.jpg" alt="Pathfolio Admin T&P & Recruiter Portals Mockup" width="100%" />
       <br />
-      <sub><strong>Admin T&P & Recruiter Portals</strong> — Campus moderation & curated candidate shortlists</sub>
+      <sub><strong>Admin T&P & Recruiter Portals</strong> · Campus moderation & curated candidate shortlists</sub>
     </td>
   </tr>
 </table>
@@ -54,7 +54,7 @@
 <div align="center">
   <img src="docs/assets/mobile-showcase.jpg" alt="Pathfolio Android Companion Mockup" width="88%" />
   <br />
-  <sub><strong>Pathfolio for Android</strong> — Student Dashboard, Placements, and Resume Studio</sub>
+  <sub><strong>Pathfolio for Android</strong> · Student Dashboard, Placements, and Resume Studio</sub>
 </div>
 
 ---
@@ -68,36 +68,36 @@
     <td width="50%" align="center">
       <img src="docs/assets/screenshots/web-landing.png" alt="Pathfolio Web Landing Page" width="100%" />
       <br />
-      <sub><strong>Public Landing & Living Record</strong> — Editorial typography & onboarding entry</sub>
+      <sub><strong>Public Landing & Living Record</strong> · Editorial typography & onboarding entry</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/assets/screenshots/web-signin.png" alt="Pathfolio Portal Sign-In" width="100%" />
       <br />
-      <sub><strong>Portal-Aware Sign-In</strong> — Unified session authentication</sub>
+      <sub><strong>Portal-Aware Sign-In</strong> · Unified session authentication</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <img src="docs/assets/screenshots/web-student-dashboard.png" alt="Student Dashboard" width="100%" />
       <br />
-      <sub><strong>Student Dashboard</strong> — Journey overview, milestones & profile checklist</sub>
+      <sub><strong>Student Dashboard</strong> · Journey overview, milestones & profile checklist</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/assets/screenshots/web-student-resume-studio.png" alt="Resume Studio" width="100%" />
       <br />
-      <sub><strong>Resume Studio</strong> — Multi-template ATS builder with live A4 PDF preview</sub>
+      <sub><strong>Resume Studio</strong> · Multi-template ATS builder with live A4 PDF preview</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <img src="docs/assets/screenshots/web-admin-overview.png" alt="Admin T&P Overview" width="100%" />
       <br />
-      <sub><strong>Admin T&P Portal</strong> — Campus metrics, job moderation & talent discovery</sub>
+      <sub><strong>Admin T&P Portal</strong> · Campus metrics, job moderation & talent discovery</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/assets/screenshots/web-recruiter-overview.png" alt="Recruiter Hiring Dashboard" width="100%" />
       <br />
-      <sub><strong>Recruiter Portal</strong> — Hiring dashboard, job submissions & shared candidates</sub>
+      <sub><strong>Recruiter Portal</strong> · Hiring dashboard, job submissions & shared candidates</sub>
     </td>
   </tr>
 </table>
@@ -174,7 +174,7 @@
 
 ### Core Placement & Moderation Flow
 
-Recruiters never search students directly — all student discovery is moderated by the T&P Admin cell and shared outward via curated shortlists.
+Recruiters never search students directly; all student discovery is moderated by the T&P Admin cell and shared outward via curated shortlists.
 
 ```mermaid
 flowchart LR

@@ -1,4 +1,4 @@
-# Admin JD analyser audit — 24 October 2026
+# Admin JD analyser audit (24 October 2026)
 
 ## Assessment
 
