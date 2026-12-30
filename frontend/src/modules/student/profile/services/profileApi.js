@@ -1,18 +1,34 @@
 import { apiUrl, apiHeaders } from '../../../../app/services/apiClient.js';
 
-async function request(path, options = {}) { const res = await fetch(apiUrl(path), { ...options, credentials: 'include', headers: apiHeaders({ 'Content-Type': 'application/json', ...(options.headers || {}) }) }); const data = await res.json().catch(() => ({})); if (!res.ok) throw new Error(data.message || 'Unable to save your changes.'); return data; }
+async function request(path, options = {}) { const res = await fetch(apiUrl(path), { ...options, credentials: 'include', headers: apiHeaders({ 'Content-Type': 'application/json', ...(options.headers || {}) }) }); const data = await res.json().catch(() => ({})); if (!res.ok) throw new Error(data.message || 'Unable to save your changes.'); return reportPending(data); }
+function reportPending(data) {
+  if (data.pending) window.dispatchEvent(new window.Event('pathfolio:profile-change'));
+  return data;
+}
+async function saveWithDocument(path, method, data, file) {
+  if (!file) return request(path, { method, body: JSON.stringify(data) });
+  const body = new FormData();
+  body.append('data', JSON.stringify(data));
+  body.append('file', file);
+  const response = await fetch(apiUrl(path), { method, body, credentials: 'include', headers: apiHeaders() });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.message || 'Unable to save the attached document.');
+  return reportPending(result);
+}
 export const profileApi = {
   get: () => request('/api/profile'),
+  editState: () => request('/api/profile/edit-state'),
+  requestDecision: (id, decision) => request(`/api/profile/change-requests/${id}/${decision}`, { method: 'POST' }),
   update: (section, data) => request(`/api/profile/${section}`, { method: 'PATCH', body: JSON.stringify(data) }),
   addAchievement: data => request('/api/profile/achievements', { method: 'POST', body: JSON.stringify(data) }),
   editAchievement: (id,data) => request(`/api/profile/achievements/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteAchievement: id => request(`/api/profile/achievements/${id}`, { method: 'DELETE' }),
-  addInternship: data => request('/api/profile/internships', { method: 'POST', body: JSON.stringify(data) }),
-  editInternship: (id, data) => request(`/api/profile/internships/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  addInternship: (data, file) => saveWithDocument('/api/profile/internships', 'POST', data, file),
+  editInternship: (id, data, file) => saveWithDocument(`/api/profile/internships/${id}`, 'PATCH', data, file),
   deleteInternship: id => request(`/api/profile/internships/${id}`, { method: 'DELETE' }),
   deleteInternshipCertificate: id => request(`/api/profile/internships/${id}/certificate`, { method: 'DELETE' }),
-  addProject: data => request('/api/profile/projects', { method: 'POST', body: JSON.stringify(data) }),
-  editProject: (id, data) => request(`/api/profile/projects/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  addProject: (data, file) => saveWithDocument('/api/profile/projects', 'POST', data, file),
+  editProject: (id, data, file) => saveWithDocument(`/api/profile/projects/${id}`, 'PATCH', data, file),
   deleteProject: id => request(`/api/profile/projects/${id}`, { method: 'DELETE' }),
   deleteProjectDocument: id => request(`/api/profile/projects/${id}/document`, { method: 'DELETE' }),
   settings: data => request('/api/profile/settings', { method: 'PATCH', body: JSON.stringify(data) }),
@@ -27,7 +43,7 @@ export const profileApi = {
     const query = qs.toString() ? `?${qs.toString()}` : '';
     return request(`/api/profile/academic/documents/${docType}${query}`, { method: 'DELETE' });
   },
-  saveSemester: data => request('/api/profile/academic/semesters', { method: 'POST', body: JSON.stringify(data) }),
+  saveSemester: (data, file) => saveWithDocument('/api/profile/academic/semesters', 'POST', data, file),
   deleteSemester: semesterId => request(`/api/profile/academic/semesters/${semesterId}`, { method: 'DELETE' }),
 };
 
@@ -46,7 +62,7 @@ export async function uploadAcademicDocument(file, type, semester) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.message || 'Unable to upload document.');
-  return data;
+  return reportPending(data);
 }
 
 export async function uploadAvatarImage(file) {
@@ -57,6 +73,10 @@ export async function uploadAvatarImage(file) {
   formData.append('timestamp', signed.timestamp);
   formData.append('folder', signed.folder);
   formData.append('signature', signed.signature);
+  if (signed.publicId) {
+    formData.append('public_id', signed.publicId);
+    formData.append('overwrite', 'false');
+  }
   const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: 'POST', body: formData });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error?.message || 'Unable to upload the image. Try a smaller file.');
@@ -71,6 +91,10 @@ export async function uploadCompanyLogo(file) {
   formData.append('timestamp', signed.timestamp);
   formData.append('folder', signed.folder);
   formData.append('signature', signed.signature);
+  if (signed.publicId) {
+    formData.append('public_id', signed.publicId);
+    formData.append('overwrite', 'false');
+  }
   const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: 'POST', body: formData });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error?.message || 'Unable to upload company logo. Try a smaller image.');
@@ -88,7 +112,7 @@ export async function uploadInternshipCertificate(internshipId, file) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.message || 'Unable to upload internship certificate.');
-  return data;
+  return reportPending(data);
 }
 
 export async function uploadProjectThumbnail(file) {
@@ -99,6 +123,10 @@ export async function uploadProjectThumbnail(file) {
   formData.append('timestamp', signed.timestamp);
   formData.append('folder', signed.folder);
   formData.append('signature', signed.signature);
+  if (signed.publicId) {
+    formData.append('public_id', signed.publicId);
+    formData.append('overwrite', 'false');
+  }
   const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: 'POST', body: formData });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error?.message || 'Unable to upload project thumbnail. Try a smaller image.');
@@ -116,6 +144,6 @@ export async function uploadProjectDocument(projectId, file) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.message || 'Unable to upload project document.');
-  return data;
+  return reportPending(data);
 }
 

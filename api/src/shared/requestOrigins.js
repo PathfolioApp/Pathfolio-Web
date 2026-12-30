@@ -1,0 +1,32 @@
+﻿const config = require('../config');
+
+function originAllowed(req, origin) {
+  if (config.clientOrigins.includes(origin)) return true;
+  try {
+    const browser = new URL(origin);
+    const api = new URL(`${req.protocol}://${req.get('host')}`);
+    if (browser.origin === api.origin) return true;
+    // Preserve the same-site API deployment convention over HTTPS.
+    return browser.protocol === 'https:' && api.hostname.startsWith('api.')
+      && browser.hostname === api.hostname.slice(4) && !browser.port;
+  } catch {
+    return false;
+  }
+}
+
+const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
+function checkCookieOrigin(req, res, next) {
+  if (safeMethods.has(req.method)) return next();
+  const sessionCookie = /(?:^|;\s*)pf_session=/.test(req.headers.cookie || '');
+  const startsSession = ['/api/auth/login', '/api/onboarding/register', '/api/onboarding/verify-email'].includes(req.path);
+  if (!sessionCookie && !startsSession) return next();
+  let origin = req.get('origin');
+  if (!origin && req.get('referer')) {
+    try { origin = new URL(req.get('referer')).origin; } catch { origin = 'null'; }
+  }
+  if (origin && originAllowed(req, origin)) return next();
+  if (!origin && !sessionCookie && !req.get('sec-fetch-site')) return next();
+  return res.status(403).json({ success: false, message: 'This request must come from an allowed Pathfolio origin.' });
+}
+
+module.exports = { originAllowed, checkCookieOrigin };

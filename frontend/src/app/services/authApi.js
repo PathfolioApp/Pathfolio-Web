@@ -6,4 +6,13 @@ async function request(path, options = {}) {
   if (!res.ok) throw new Error(data.message || 'Something went wrong.');
   return data;
 }
-export const authApi = { me: () => request('/me'), login: (email, password) => request('/login', { method: 'POST', body: JSON.stringify({ email, password }) }), logout: () => request('/logout', { method: 'POST' }), forgotPassword: email => request('/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }) };
+export const authApi = {
+  me: () => request('/me'),
+  login: (email, password) => request('/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  logout: () => request('/logout', { method: 'POST' }),
+  forgotPassword: email => request('/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (token, password) => request('/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),
+  changePassword: (currentPassword, newPassword) => request('/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }),
+  sessions: () => request('/sessions'),
+  revokeSession: id => request(`/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' })
+};

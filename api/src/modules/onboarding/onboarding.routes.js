@@ -1,3 +1,4 @@
+const { requirePermission } = require('../../shared/permissions');
 const express = require('express');
 const router = express.Router();
 const onboardingController = require('./onboarding.controller');
@@ -22,6 +23,6 @@ router.post('/register', registerLimiter, (req, res, next) => onboardingControll
 router.post('/verify-email', (req, res, next) => onboardingController.verifyEmail(req, res, next));
 
 // Finalize onboarding status
-router.post('/complete', auth, (req, res, next) => onboardingController.complete(req, res, next));
+router.post('/complete', auth, requirePermission('onboarding.complete'), (req, res, next) => onboardingController.complete(req, res, next));
 
 module.exports = router;

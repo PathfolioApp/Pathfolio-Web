@@ -249,10 +249,11 @@ test('PDF endpoint requires auth, downloads privately and enforces limits', asyn
     '../../shared/logger': { api: { warn() {} } },
   });
   const router = load('../src/modules/resumes/resume.routes.js', {
+    '../../shared/permissions': require('../src/shared/permissions'),
     express,
     '../../shared/authenticate': (req, res, next) => {
       if (!req.headers['x-test-student']) return res.status(401).json({ message: 'Authentication required' });
-      req.student = { id: req.headers['x-test-student'] }; next();
+      req.student = { id: req.headers['x-test-student'], permissions: ['resume.export'] }; next();
     },
     './resume.controller': new Proxy({}, { get: () => (req, res) => res.sendStatus(204) }),
     './resumeUpload': { resumeUpload: (req, res, next) => next() },

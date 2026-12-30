@@ -1,0 +1,52 @@
+﻿.pf-access-tabs, .pf-access-actions, .pf-access-filters, .pf-access-role-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+}
+.pf-access-tabs {
+  border-bottom: 1px solid var(--border-subtle, #dce1da);
+  margin-bottom: 1rem;
+}
+.pf-access-tabs button, .pf-access-link {
+  appearance: none;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.pf-access-tabs button { padding: .6rem .85rem; }
+.pf-access-tabs button[aria-current] { border-bottom: 2px solid currentColor; font-weight: 700; }
+.pf-access-panel { display: grid; gap: 1rem; min-width: 0; }
+.pf-access-search, .pf-access-filters label, .pf-access-form > label { display: grid; gap: .28rem; }
+.pf-access-filters label { flex: 1 1 125px; min-width: 0; }
+.pf-access-panel input, .pf-access-panel select { max-width: 100%; }
+.pf-access-table-scroll { overflow: auto; min-width: 0; padding-bottom: .5rem; }
+.pf-access-table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+.pf-access-table td, .pf-access-table th { padding: .8rem; border-bottom: 1px solid var(--border-subtle, #dce1da); }
+.pf-access-table th { font-size: .88rem; }
+.pf-access-table td { font-size: .86rem; }
+.pf-access-table small { display: block; color: var(--text-secondary); font-weight: 400; margin-top: .2rem; }
+.pf-access-table tbody tr:last-child .pf-row-menu__list { top: auto; bottom: 100%; }
+.pf-access-person { display: flex; align-items: center; gap: .55rem; }
+.pf-access-link { padding: 0; font-weight: 700; text-align: left; }
+.pf-access-link:hover { text-decoration: underline; }
+.pf-access-dot { display: inline-block; border-radius: 50%; width: .58rem; height: .58rem; margin-right: .35rem; }
+.pf-access-dot.is-active { background: #386750; }
+.pf-access-dot.is-blocked { background: #a33030; }
+.pf-access-role-tags { margin-top: .35rem; }
+.pf-access-form { display: grid; gap: .75rem; }
+.pf-access-form fieldset { display: grid; gap: .35rem; border: 1px solid var(--border-subtle, #dce1da); }
+.pf-access-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .75rem; }
+.pf-access-totals div { padding: 1rem; border: 1px solid var(--border-subtle, #dce1da); border-radius: .7rem; }
+.pf-access-totals dd { margin: .2rem 0 0; font-size: 1.5rem; font-weight: 700; }
+.pf-change-request { padding: .7rem; border: 1px solid var(--border-subtle, #dce1da); border-radius: .5rem; }
+.pf-change-request summary { cursor: pointer; padding: .35rem; }
+.pf-change-comparison { display: grid; gap: .5rem; margin: .6rem 0; }
+.pf-change-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: .65rem; }
+.pf-change-values > div { min-width: 0; padding: .5rem; border: 1px solid var(--border-subtle, #dce1da); }
+.pf-change-values pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .25rem 0; }
+.pf-key-docs pre { overflow: auto; padding: .75rem; background: var(--surface-subtle, #f4f6f2); border-radius: .45rem; }
+.pf-key-scopes { white-space: normal; min-width: 9rem; }
+.pf-key-scopes > * { margin: 0 .25rem .25rem 0; }

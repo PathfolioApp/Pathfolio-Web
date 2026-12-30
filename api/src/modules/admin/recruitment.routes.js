@@ -1,3 +1,4 @@
+const { requirePermission } = require('../../shared/permissions');
 const router = require('express').Router();
 const authenticate = require('../../shared/authenticate');
 const requireAdmin = require('../../shared/requireAdmin');
@@ -20,7 +21,7 @@ const clean = value => String(value || '').trim();
 
 // ------------------------------------------------------------------ planning & recommendations
 
-router.get('/recommendations', (req, res) => send(res, async () => {
+router.get('/recommendations', requirePermission('recruitment.manage'), (req, res) => send(res, async () => {
   const cached = await store.listRecommendations();
   if (req.query.refresh === 'true' || !cached.length) {
     const results = await recruitmentPriority.generateRecommendations({ actorId: req.student.id, persist: true });
@@ -57,9 +58,9 @@ router.get('/recommendations', (req, res) => send(res, async () => {
   return { recommendations: results, fromCache: true };
 }));
 
-router.post('/recommendations/refresh', (req, res) => send(res, async () => ({ recommendations: await recruitmentPriority.generateRecommendations({ actorId: req.student.id, persist: true }) })));
+router.post('/recommendations/refresh', requirePermission('recruitment.manage'), (req, res) => send(res, async () => ({ recommendations: await recruitmentPriority.generateRecommendations({ actorId: req.student.id, persist: true }) })));
 
-router.get('/recommendations/:id', (req, res) => send(res, async () => {
+router.get('/recommendations/:id', requirePermission('recruitment.manage'), (req, res) => send(res, async () => {
   const record = await store.getRecommendation(req.params.id);
   if (!record) throw notFound('Recommendation');
   const company = await require('./adminContentStore').getCompany(record.companyId);
@@ -67,7 +68,7 @@ router.get('/recommendations/:id', (req, res) => send(res, async () => {
 }));
 
 // Human override / accept / ignore - always audited (#20).
-router.post('/recommendations/:id/decision', (req, res) => send(res, async () => {
+router.post('/recommendations/:id/decision', requirePermission('recruitment.manage'), (req, res) => send(res, async () => {
   const record = await store.getRecommendation(req.params.id);
   if (!record) throw notFound('Recommendation');
   const decision = String(req.body.decision || '').trim();
@@ -98,20 +99,20 @@ router.post('/recommendations/:id/decision', (req, res) => send(res, async () =>
 
 // ------------------------------------------------------------------ settings (resume policy etc.)
 
-router.get('/settings', (req, res) => send(res, async () => ({ settings: await recruitment.getRecruitmentSettings() })));
-router.put('/settings', (req, res) => send(res, async () => ({ settings: await recruitment.updateRecruitmentSettings(req.body, req.student.id) })));
+router.get('/settings', requirePermission('recruitment.manage'), (req, res) => send(res, async () => ({ settings: await recruitment.getRecruitmentSettings() })));
+router.put('/settings', requirePermission('recruitment.manage'), (req, res) => send(res, async () => ({ settings: await recruitment.updateRecruitmentSettings(req.body, req.student.id) })));
 
 // ------------------------------------------------------------------ engagements (drives)
 
-router.get('/engagements', (req, res) => send(res, async () => ({ engagements: await recruitment.listEngagementsWithMeta(req.query.companyId ? { companyId: req.query.companyId } : {}) })));
-router.get('/engagements/:id', (req, res) => send(res, async () => recruitment.getEngagementDetail(req.params.id)));
+router.get('/engagements', requirePermission('recruitment.manage'), (req, res) => send(res, async () => ({ engagements: await recruitment.listEngagementsWithMeta(req.query.companyId ? { companyId: req.query.companyId } : {}) })));
+router.get('/engagements/:id', requirePermission('recruitment.manage'), (req, res) => send(res, async () => recruitment.getEngagementDetail(req.params.id)));
 
-router.post('/engagements/preview-proposal', (req, res) => send(res, async () => ({ proposal: await recruitment.buildProposalPreview(req.body) })));
-router.post('/engagements', (req, res) => send(res, async () => ({ engagement: await recruitment.createProposal(req.body, req.student.id) })));
-router.post('/engagements/:id/send', (req, res) => send(res, async () => ({ ...await recruitment.sendProposal(req.params.id, req.student.id) })));
-router.post('/engagements/:id/status', (req, res) => send(res, async () => ({ engagement: await recruitment.universityUpdateStatus(req.params.id, req.student.id, req.body) })));
+router.post('/engagements/preview-proposal', requirePermission('recruitment.manage'), (req, res) => send(res, async () => ({ proposal: await recruitment.buildProposalPreview(req.body) })));
+router.post('/engagements', requirePermission('recruitment.manage'), (req, res) => send(res, async () => ({ engagement: await recruitment.createProposal(req.body, req.student.id) })));
+router.post('/engagements/:id/send', requirePermission('recruitment.manage'), (req, res) => send(res, async () => ({ ...await recruitment.sendProposal(req.params.id, req.student.id) })));
+router.post('/engagements/:id/status', requirePermission('recruitment.manage'), (req, res) => send(res, async () => ({ engagement: await recruitment.universityUpdateStatus(req.params.id, req.student.id, req.body) })));
 
-router.patch('/engagements/:id', (req, res) => send(res, async () => {
+router.patch('/engagements/:id', requirePermission('recruitment.manage'), (req, res) => send(res, async () => {
   const existing = await store.getEngagement(req.params.id);
   if (!existing) throw notFound('Recruitment engagement');
   const clean = value => String(value || '').trim();
@@ -129,7 +130,7 @@ router.patch('/engagements/:id', (req, res) => send(res, async () => {
   return { engagement: updated };
 }));
 
-router.delete('/engagements/:id', (req, res) => send(res, async () => {
+router.delete('/engagements/:id', requirePermission('recruitment.manage'), (req, res) => send(res, async () => {
   const existing = await store.getEngagement(req.params.id);
   if (!existing) throw notFound('Recruitment engagement');
   const updated = await store.saveEngagement({ ...existing, status: 'cancelled', finalOutcome: 'withdrawn by university' });
@@ -139,26 +140,26 @@ router.delete('/engagements/:id', (req, res) => send(res, async () => {
 
 // ------------------------------------------------------------------ communication
 
-router.get('/engagements/:id/messages', (req, res) => send(res, async () => ({ messages: await recruitment.getTimeline(req.params.id) })));
-router.post('/engagements/:id/messages', (req, res) => send(res, async () => ({ message: await recruitment.postMessage(req.params.id, 'university', req.student.id, req.body) })));
-router.get('/engagements/:id/summary', (req, res) => send(res, async () => ({ summary: await recruitment.summarizeCommunication(req.params.id) })));
+router.get('/engagements/:id/messages', requirePermission('recruitment.manage'), (req, res) => send(res, async () => ({ messages: await recruitment.getTimeline(req.params.id) })));
+router.post('/engagements/:id/messages', requirePermission('recruitment.manage'), (req, res) => send(res, async () => ({ message: await recruitment.postMessage(req.params.id, 'university', req.student.id, req.body) })));
+router.get('/engagements/:id/summary', requirePermission('recruitment.manage'), (req, res) => send(res, async () => ({ summary: await recruitment.summarizeCommunication(req.params.id) })));
 
 // ------------------------------------------------------------------ roles, matching, resumes
 
-router.post('/engagements/:id/analyze-role', (req, res) => send(res, async () => recruitment.analyzeEngagementRole(req.params.id, req.student.id)));
-router.get('/engagements/:id/matches', (req, res) => send(res, async () => recruitment.matchCandidates(req.params.id, { limit: Number(req.query.limit) || 50 })));
-router.get('/engagements/:id/resume-recommendation/:studentId', (req, res) => send(res, async () => recruitment.recommendResumes(req.params.id, req.params.studentId)));
-router.get('/engagements/:id/brief/:studentId', (req, res) => send(res, async () => ({ brief: await recruitment.generateCandidateBrief(req.params.id, req.params.studentId, { resumeId: req.query.resumeId }) })));
+router.post('/engagements/:id/analyze-role', requirePermission('recruitment.manage'), (req, res) => send(res, async () => recruitment.analyzeEngagementRole(req.params.id, req.student.id)));
+router.get('/engagements/:id/matches', requirePermission('recruitment.manage', 'student.search'), (req, res) => send(res, async () => recruitment.matchCandidates(req.params.id, { limit: Number(req.query.limit) || 50 })));
+router.get('/engagements/:id/resume-recommendation/:studentId', requirePermission('recruitment.manage', 'student.search'), (req, res) => send(res, async () => recruitment.recommendResumes(req.params.id, req.params.studentId)));
+router.get('/engagements/:id/brief/:studentId', requirePermission('recruitment.manage', 'student.search'), (req, res) => send(res, async () => ({ brief: await recruitment.generateCandidateBrief(req.params.id, req.params.studentId, { resumeId: req.query.resumeId }) })));
 
 // ------------------------------------------------------------------ candidate sharing
 
-router.get('/shares', (req, res) => send(res, async () => ({ shares: await store.listShares(req.query.engagementId ? { engagementId: req.query.engagementId } : {}) })));
-router.post('/shares', (req, res) => send(res, async () => ({ share: await recruitment.shareCandidate(req.body, req.student.id) })));
-router.post('/shares/:id/approve-resume', (req, res) => send(res, async () => {
+router.get('/shares', requirePermission('recruitment.manage', 'share.view'), (req, res) => send(res, async () => ({ shares: await store.listShares(req.query.engagementId ? { engagementId: req.query.engagementId } : {}) })));
+router.post('/shares', requirePermission('recruitment.manage', 'share.create'), (req, res) => send(res, async () => ({ share: await recruitment.shareCandidate(req.body, req.student.id) })));
+router.post('/shares/:id/approve-resume', requirePermission('recruitment.manage', 'share.create'), (req, res) => send(res, async () => {
   const result = await recruitment.resolveResumeForShare(req.params.id, { chosenResumeId: req.body.resumeId || null, deciderId: req.student.id });
   return { share: result.share, decidedBy: result.decidedBy };
 }));
-router.post('/shares/:id/revoke', (req, res) => send(res, async () => ({ share: await recruitment.revokeShare(req.params.id, req.student.id, req.body.reason) })));
+router.post('/shares/:id/revoke', requirePermission('recruitment.manage', 'share.create'), (req, res) => send(res, async () => ({ share: await recruitment.revokeShare(req.params.id, req.student.id, req.body.reason) })));
 
 // ------------------------------------------------------------------ bulk resume tailoring
 
@@ -171,7 +172,7 @@ const tailorResumeService = require('../resumes/tailorResume.service');
  * design (the LLM calls are the bottleneck; parallel would trip rate limits),
  * with per-student error isolation so one failure never kills the batch.
  */
-router.post('/tailor-bulk', (req, res) => send(res, async () => {
+router.post('/tailor-bulk', requirePermission('recruitment.manage', 'student.search', 'resume.tailor'), (req, res) => send(res, async () => {
   const { studentIds = [], jobTitle = '', company = '', jobDescription = '' } = req.body || {};
   const ids = [...new Set((Array.isArray(studentIds) ? studentIds : []).map(id => clean(id)).filter(Boolean))].slice(0, 25);
   if (!ids.length) throw new Error('Select at least one student (max 25 per batch).');
@@ -180,7 +181,7 @@ router.post('/tailor-bulk', (req, res) => send(res, async () => {
   const results = [];
   for (const studentId of ids) {
     const student = await require('../students/studentStore').getStudentById(studentId);
-    if (!student || student.isAdmin || student.isRecruiter) {
+    if (!student || student.isAdmin || student.isRecruiter || ['admin', 'recruiter'].includes(student.rolePortal)) {
       results.push({ studentId, ok: false, error: 'Student not found' });
       continue;
     }
@@ -229,7 +230,7 @@ router.post('/tailor-bulk', (req, res) => send(res, async () => {
 
 // ------------------------------------------------------------------ pipeline & dashboard
 
-router.get('/pipeline', (req, res) => send(res, async () => ({ stages: recruitment.PIPELINE_STAGES })));
-router.get('/dashboard', (req, res) => send(res, async () => recruitment.getDashboard()));
+router.get('/pipeline', requirePermission('recruitment.manage'), (req, res) => send(res, async () => ({ stages: recruitment.PIPELINE_STAGES })));
+router.get('/dashboard', requirePermission('recruitment.manage'), (req, res) => send(res, async () => recruitment.getDashboard()));
 
 module.exports = router;

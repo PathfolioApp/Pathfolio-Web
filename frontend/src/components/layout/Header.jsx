@@ -1,3 +1,4 @@
+import { isAdmin, isRecruiter } from '../../app/config/roles';
 import React, { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -92,8 +93,8 @@ export function Header() {
                 </button>
                 <div className="pf-portal-menu__items">
                   <button type="button" onClick={() => { setPortalOpen(false); navigate(student ? (student.onboarding?.completed ? '/dashboard' : '/onboarding') : '/signin'); }}>Student portal</button>
-                  <button type="button" onClick={() => { setPortalOpen(false); navigate(student?.isRecruiter || student?.isAdmin ? '/recruiter' : '/signin?portal=recruiter'); }}>Recruiter portal</button>
-                  <button type="button" onClick={() => { setPortalOpen(false); navigate(student?.isAdmin ? '/admin' : '/signin?portal=admin'); }}>Admin portal</button>
+                  <button type="button" onClick={() => { setPortalOpen(false); navigate(isRecruiter(student) ? '/recruiter' : '/signin?portal=recruiter'); }}>Recruiter portal</button>
+                  <button type="button" onClick={() => { setPortalOpen(false); navigate(isAdmin(student) ? '/admin' : '/signin?portal=admin'); }}>Admin portal</button>
                 </div>
               </div>
             </nav>

@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { LayoutDashboard, BriefcaseBusiness, Users, GraduationCap, Building2, ShieldCheck, CalendarRange } from 'lucide-react';
 import { PortalShell } from '../PortalShell';
+import { can, isAdmin } from '../../app/config/roles';
 import { useAuth } from '../../app/providers/AuthProvider';
 
 /**
@@ -16,11 +17,11 @@ export function RecruiterLayout() {
   const location = useLocation();
 
   const navItems = [
-    [LayoutDashboard, 'Overview', '/recruiter/overview'],
-    [BriefcaseBusiness, 'My job posts', '/recruiter/jobs'],
-    [Users, 'Shared candidates', '/recruiter/candidates'],
-    [CalendarRange, 'Recruitment', '/recruiter/recruitment']
-  ];
+    [LayoutDashboard, 'Overview', '/recruiter/overview', 'portal.overview'],
+    [BriefcaseBusiness, 'My job posts', '/recruiter/jobs', 'job.view'],
+    [Users, 'Shared candidates', '/recruiter/candidates', 'share.view'],
+    [CalendarRange, 'Recruitment', '/recruiter/recruitment', 'recruitment.participate']
+  ].filter(item => can(student, item[3]));
 
   const go = path => {
     navigate(path);
@@ -38,7 +39,7 @@ export function RecruiterLayout() {
         <button type="button" onClick={() => go('/recruiter')} className={!inAdmin ? 'active' : ''}>
           <Building2 size={13} /> Recruiter
         </button>
-        {student?.isAdmin && (
+        {isAdmin(student) && (
           <button type="button" onClick={() => go('/admin')} className={inAdmin ? 'active' : ''}>
             <ShieldCheck size={13} /> Admin
           </button>

@@ -1,3 +1,4 @@
+const { requirePermission } = require('../../shared/permissions');
 const router = require('express').Router();
 const authenticate = require('../../shared/authenticate');
 const content = require('../admin/adminContent.service');
@@ -7,7 +8,7 @@ const placementPolicy = require('../admin/placementPolicy.service');
 
 router.use(authenticate);
 
-router.get('/', async (req, res) => {
+router.get('/', requirePermission('opportunity.view'), async (req, res) => {
   try {
     res.json({ success: true, jobPosts: await content.publishedJobsForStudent(req.student.id, req.student) });
   } catch (error) {
@@ -16,7 +17,7 @@ router.get('/', async (req, res) => {
 });
 
 /** The signed-in student's own applications with status timeline. */
-router.get('/mine', async (req, res) => {
+router.get('/mine', requirePermission('application.view'), async (req, res) => {
   try {
     const mine = await contentStore.listStudentApplications(req.student.id);
     const jobs = await contentStore.getJobPostsByIds(mine.map(app => app.jobPostId));
@@ -46,7 +47,7 @@ router.get('/mine', async (req, res) => {
 });
 
 /** Timeline for one specific application (per-event detail). */
-router.get('/mine/:id/timeline', async (req, res) => {
+router.get('/mine/:id/timeline', requirePermission('application.view'), async (req, res) => {
   try {
     const app = await contentStore.getApplication(req.params.id);
     if (!app || app.studentId !== req.student.id) return res.status(404).json({ success: false, message: 'Application not found.' });
@@ -74,7 +75,7 @@ router.get('/mine/:id/timeline', async (req, res) => {
   }
 });
 
-router.get('/:id/eligibility', async (req, res) => {
+router.get('/:id/eligibility', requirePermission('opportunity.view'), async (req, res) => {
   try {
     const job = await content.getJobPost ? await content.getJobPost(req.params.id) : await require('../admin/adminContentStore').getJobPost(req.params.id);
     if (!job) return res.status(404).json({ success: false, message: 'Job not found' });
@@ -93,14 +94,14 @@ router.get('/:id/eligibility', async (req, res) => {
 });
 
 /** Aggregate, privacy-safe placement statistics for the signed-in student. */
-router.get('/stats', async (req, res) => {
+router.get('/stats', requirePermission('opportunity.view'), async (req, res) => {
   try {
     const stats = await contentStore.getPlacementStats(req.student.id);
     if (stats) return res.json({ success: true, stats });
     const all = await contentStore.listApplications();
     const jobs = await contentStore.listJobPosts();
     const students = await studentStore.listStudents();
-    const studentPool = students.filter(s => !s.isAdmin && !s.isRecruiter);
+    const studentPool = students.filter(s => !s.isAdmin && !s.isRecruiter && !['admin', 'recruiter'].includes(s.rolePortal));
     const mine = all.filter(a => a.studentId === req.student.id);
     const published = jobs.filter(j => j.status === 'published');
     const byStatus = count => mine.filter(a => a.status === count).length;
@@ -142,7 +143,7 @@ router.get('/stats', async (req, res) => {
 });
 
 /** Saved placement-portal searches (per student, stored on the student row). */
-router.get('/saved-searches', async (req, res) => {
+router.get('/saved-searches', requirePermission('opportunity.view'), async (req, res) => {
   try {
     const student = await studentStore.getStudentById(req.student.id);
     res.json({ success: true, savedSearches: (student.savedSearches || []) });
@@ -151,7 +152,7 @@ router.get('/saved-searches', async (req, res) => {
   }
 });
 
-router.post('/saved-searches', async (req, res) => {
+router.post('/saved-searches', requirePermission('opportunity.view'), async (req, res) => {
   try {
     const name = String(req.body.name || '').trim().slice(0, 60);
     const query = req.body.query && typeof req.body.query === 'object' ? req.body.query : {};
@@ -163,26 +164,26 @@ router.post('/saved-searches', async (req, res) => {
     }
     const entry = { id: `ss_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, name, query, createdAt: new Date().toISOString() };
     student.savedSearches = [...savedSearches, entry].slice(-12);
-    await studentStore.saveStudent(student);
+    await studentStore.saveStudentFields(student, ['profileSettings']);
     res.status(201).json({ success: true, savedSearch: entry });
   } catch (error) {
     res.status(error.statusCode || 400).json({ success: false, message: error.message });
   }
 });
 
-router.delete('/saved-searches/:id', async (req, res) => {
+router.delete('/saved-searches/:id', requirePermission('opportunity.view'), async (req, res) => {
   try {
     const student = await studentStore.getStudentById(req.student.id);
     const before = (student.savedSearches || []).length;
     student.savedSearches = (student.savedSearches || []).filter(s => s.id !== req.params.id);
-    await studentStore.saveStudent(student);
+    await studentStore.saveStudentFields(student, ['profileSettings']);
     res.json({ success: true, deleted: before !== student.savedSearches.length });
   } catch (error) {
     res.status(error.statusCode || 400).json({ success: false, message: error.message });
   }
 });
 
-router.post('/:id/applications', async (req, res) => {
+router.post('/:id/applications', requirePermission('application.create'), async (req, res) => {
   try {
     const payload = req.body || {};
     const application = await content.apply(req.params.id, req.student.id, payload);

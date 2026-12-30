@@ -1,3 +1,8 @@
+const passwordResets = require('./modules/auth/passwordResets');
+const announcementStore = require('./modules/announcements/announcementsStore');
+const personalKeys = require('./modules/access/personalKeys');
+const profileEdits = require('./modules/students/profileEdits');
+const accessStore = require('./modules/access/accessStore');
 const app = require('./app');
 const config = require('./config');
 const log = require('./shared/logger');
@@ -55,6 +60,11 @@ async function start() {
 
   const steps = [
     ['Student store', () => studentStore.initialize()],
+    ['Access store', () => accessStore.initialize()],
+    ['Personal keys', () => personalKeys.initialize()],
+    ['Password reset tokens', () => passwordResets.initialize()],
+    ['Announcements', () => announcementStore.initialize()],
+    ['Profile edits', () => profileEdits.initialize()],
     ['Story summary store', () => storyStore.initialize()],
     ['Admin content store', () => adminContentStore.initialize()],
     ['Resume store', () => resumeStore.initialize(studentStore.pool)],

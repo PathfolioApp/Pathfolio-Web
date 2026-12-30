@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
-import { BriefcaseBusiness, Building2, FileSearch, LayoutDashboard, UserPlus, Users, Search, Share2, History, Plus, Upload, ShieldCheck, Target, ArrowUpRight, RefreshCw } from 'lucide-react';
+import { BriefcaseBusiness, Building2, FileSearch, LayoutDashboard, UserPlus, Users, Search, Share2, History, Plus, ShieldCheck, Target, ArrowUpRight, RefreshCw } from 'lucide-react';
+import { adminSections, can } from '../../app/config/roles';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { OverviewCards } from '../../components/ui/StatCard';
 import { adminApi } from './adminApi';
-import { parseCsv, downloadCsvFile, uploadToCloudinary } from './utils/adminHelpers';
+import { uploadToCloudinary } from './utils/adminHelpers';
 import { CompanyWorkspace, CompanyImport, CompanyFormDrawer } from './components/CompanyWorkspace';
 import { JobWorkspace, JobFormDrawer } from './components/JobWorkspace';
 import { ApplicationWorkspace } from './components/ApplicationWorkspace';
 import { PlacementPolicyWorkspace } from './components/PlacementPolicyWorkspace';
-import { UserWorkspace, UserImportModal } from './components/UserWorkspace';
+import { UsersAccessWorkspace } from './components/UsersAccessWorkspace';
+import { AnnouncementsWorkspace } from './components/AnnouncementsWorkspace';
 import { JDWorkspace } from './components/JDWorkspace';
 import { StudentSearchWorkspace } from './components/StudentSearchWorkspace';
 import { SharesWorkspace } from './components/SharesWorkspace';
@@ -38,7 +40,8 @@ const SECTION_META = {
   applications: { icon: Users, label: 'Applications' },
   recruitment: { icon: Target, label: 'Recruitment' },
   policy: { icon: ShieldCheck, label: 'Placement policy' },
-  users: { icon: UserPlus, label: 'Users' },
+  users: { icon: UserPlus, label: 'Users & Access' },
+  announcements: { icon: FileSearch, label: 'Announcements' },
   logs: { icon: History, label: 'Logs' },
   jd: { icon: FileSearch, label: 'JD analyser' }
 };
@@ -52,6 +55,7 @@ const SECTION_DESCRIPTIONS = {
   recruitment: 'Plan outreach, coordinate drives, and follow every company relationship.',
   policy: 'Configure placement rules, offer limits, and resume sharing preferences.',
   users: 'Find campus accounts and manage roles and access.',
+  announcements: 'Publish campus announcements and news.',
   logs: 'Follow administrative activity with a clear record of who changed what.',
   jd: 'Understand a role’s requirements and find candidates with relevant experience.',
 };
@@ -70,19 +74,19 @@ export function AdminPage() {
 
   // Use the parameter from the URL, default to overview if it doesn't match
   const tab = TAB_IDS.includes(tabParam) ? tabParam : 'overview';
+  const mayLoadOverview = can(student, ...adminSections.overview);
+  const allowed = can(student, ...adminSections[tab]) || (tab === 'users' && (can(student, 'role.manage') || can(student, 'profile.lock.manage') || can(student, 'profile.change.approve') || can(student, 'apikey.manage')));
   const [overview, setOverview] = useState(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [overviewError, setOverviewError] = useState('');
   const [companies, setCompanies] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
-  const [users, setUsers] = useState([]);
   const [companyForm, setCompanyForm] = useState(emptyCompany); const [logoFile, setLogoFile] = useState(null);
   const [jobForm, setJobForm] = useState(emptyJob); const [namedAttachments, setNamedAttachments] = useState([]);
   const [editingCompany, setEditingCompany] = useState(null); const [editingJob, setEditingJob] = useState(null);
   const [companyDrawerOpen, setCompanyDrawerOpen] = useState(false);
   const [jobDrawerOpen, setJobDrawerOpen] = useState(false);
-  const [userImportOpen, setUserImportOpen] = useState(false);
   const [companyImportOpen, setCompanyImportOpen] = useState(false);
   const [jobFilter, setJobFilter] = useState(''); const [applicationFilter, setApplicationFilter] = useState(''); const [applicationJobFilter, setApplicationJobFilter] = useState('');
   const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false); const [error, setError] = useState('');
@@ -100,7 +104,10 @@ export function AdminPage() {
   const loadBase = async () => {
     setLoading(true); setError('');
     try {
-      const [companyData, jobData] = await Promise.all([adminApi.companies(), adminApi.jobPosts(jobFilter)]);
+      const [companyData, jobData] = await Promise.all([
+        can(student, 'company.view') ? adminApi.companies() : { companies: [] },
+        can(student, 'job.view') ? adminApi.jobPosts(jobFilter) : { jobPosts: [] }
+      ]);
       setCompanies(companyData.companies); setJobs(jobData.jobPosts);
     } catch (err) { setError(err.message); } finally { setLoading(false); }
   };
@@ -109,11 +116,6 @@ export function AdminPage() {
   const loadApplications = async () => {
     setLoading(true);
     try { const data = await adminApi.applications(); setApplications(data.applications); }
-    catch (err) { setError(err.message); } finally { setLoading(false); }
-  };
-  const loadUsers = async () => {
-    setLoading(true);
-    try { const data = await adminApi.users(); setUsers(data.users); }
     catch (err) { setError(err.message); } finally { setLoading(false); }
   };
   const loadOverview = async () => {
@@ -138,7 +140,6 @@ export function AdminPage() {
       setApplicationJobFilter('');
     }
   }, [tab]);
-  useEffect(() => { if (tab === 'users') loadUsers(); }, [tab]);
   useEffect(() => {
     if (!location.hash) return;
     const rawHash = location.hash.replace(/^#/, '');
@@ -151,7 +152,7 @@ export function AdminPage() {
       navigate('/admin/overview', { replace: true });
     }
   }, [location.hash, navigate]);
-  useEffect(() => { if (tab === 'overview' || tab === 'applications') loadOverview(); }, [tab]);
+  useEffect(() => { if ((tab === 'overview' || tab === 'applications') && mayLoadOverview) loadOverview(); }, [tab, mayLoadOverview]);
 
   const resetCompany = () => { setCompanyForm({ ...emptyCompany }); setLogoFile(null); setEditingCompany(null); };
   const resetJob = () => { setJobForm({ ...emptyJob, companyId: companies[0]?.id || '' }); setNamedAttachments([]); setEditingJob(null); };
@@ -254,9 +255,10 @@ export function AdminPage() {
     (!applicationJobFilter || application.jobPostId === applicationJobFilter)
     && (!applicationFilter || application.status === applicationFilter));
   const meta = SECTION_META[tab];
+  if (!allowed) return <p role="status">Choose a workspace you have access to from the sidebar.</p>;
+
   const headerCount = tab === 'jobs' ? jobs.length
     : tab === 'companies' ? companies.length
-    : tab === 'users' ? users.length
     : tab === 'applications' ? visibleApplications.length
     : undefined;
   const headerTitle = tab === 'overview' ? `Good to see you, ${student?.personal?.fullName?.split(' ')[0] || 'Admin'}.` : meta.label;
@@ -270,9 +272,8 @@ export function AdminPage() {
         count={headerCount}
         subtitle={headerSubtitle}
         action={
-          tab === 'jobs' ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={openNewJob}><Plus size={16} /> New post</button>
-          : tab === 'companies' ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={openNewCompany}><Plus size={16} /> Add company</button>
-          : tab === 'users' ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={() => setUserImportOpen(true)}><Upload size={16} /> Import CSV</button>
+          tab === 'jobs' && can(student, 'job.create') ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={openNewJob}><Plus size={16} /> New post</button>
+          : tab === 'companies' && can(student, 'company.manage') ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={openNewCompany}><Plus size={16} /> Add company</button>
           : tab === 'overview' ? <button type="button" className="pf-btn pf-btn--secondary pf-btn--md" onClick={loadOverview} disabled={overviewLoading}><RefreshCw size={15} /> {overviewLoading ? 'Updating…' : 'Refresh overview'}</button> : undefined
         }
       />
@@ -307,7 +308,7 @@ export function AdminPage() {
 
       {tab === 'companies' && (
         <>
-          <CompanyWorkspace companies={companies} loading={loading} editCompany={editCompany} archive={archive} />
+          <CompanyWorkspace companies={companies} loading={loading} editCompany={can(student, 'company.manage') ? editCompany : undefined} archive={can(student, 'company.manage') ? archive : undefined} />
           <CompanyFormDrawer
             open={companyDrawerOpen}
             saving={saving}
@@ -333,6 +334,7 @@ export function AdminPage() {
         <>
           <JobWorkspace
             companies={companies} jobs={jobs} loading={loading} jobFilter={jobFilter} setJobFilter={setJobFilter}
+            mayPublish={can(student, 'job.publish')} mayEdit={can(student, 'job.update')}
             publish={publish} reviewJob={reviewJob} reopenJob={reopenJob} saving={saving} editJob={editJob}
           />
           <JobFormDrawer
@@ -373,17 +375,8 @@ export function AdminPage() {
         />
       )}
       {tab === 'policy' && <PlacementPolicyWorkspace />}
-      {tab === 'users' && (
-        <>
-          <UserWorkspace users={users} saving={saving} loading={loading} reload={loadUsers} adminId={student?.id} />
-          <UserImportModal
-            open={userImportOpen}
-            saving={saving}
-            reload={loadUsers}
-            onClose={() => setUserImportOpen(false)}
-          />
-        </>
-      )}
+      {tab === 'users' && <UsersAccessWorkspace />}
+      {tab === 'announcements' && <AnnouncementsWorkspace />}
       {tab === 'jd' && <JDWorkspace />}
       </TabFade>
     </main>

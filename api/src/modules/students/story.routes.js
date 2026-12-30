@@ -1,3 +1,4 @@
+const { requirePermission } = require('../../shared/permissions');
 const router = require('express').Router();
 const auth = require('../../shared/authenticate');
 const service = require('./story.service');
@@ -14,11 +15,11 @@ const unavailable = (res, error) => {
   log.warn('[Story AI] Storage or generation failed; returning 503.', JSON.stringify({ event: 'story_unavailable', code: error.code || 'storage_error' }));
   return res.status(503).json({ success: false, message: 'Your story is briefly unavailable. Please try again shortly.' });
 };
-router.get('/me/summary', async (req, res) => {
+router.get('/me/summary', requirePermission('story.view'), async (req, res) => {
   try { return respond(res, await service.read(req.student)); }
   catch (error) { return unavailable(res, error); }
 });
-router.post('/me/summary', async (req, res) => {
+router.post('/me/summary', requirePermission('story.generate'), async (req, res) => {
   if (req.body?.regenerate !== undefined && typeof req.body.regenerate !== 'boolean') return res.status(400).json({ success: false, message: 'Regenerate must be true or false.' });
   try { return respond(res, await service.generate(req.student, req.body?.regenerate === true)); }
   catch (error) { return unavailable(res, error); }

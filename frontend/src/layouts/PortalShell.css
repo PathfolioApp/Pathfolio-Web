@@ -1,5 +1,5 @@
 .pf-dashboard { min-height: 100dvh; background: var(--bg-page); display: flex; }
-.pf-dashboard-side { width: 245px; padding: 14px 12px; background: var(--bg-surface); border-right: 1px solid var(--border-subtle); display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; overflow-y: auto; }
+.pf-dashboard-side { width: 245px; padding: 14px 12px; background: var(--bg-surface); border-right: 1px solid var(--border-subtle); display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; overflow: hidden; }
 .pf-dashboard-brand { padding: 0 8px 12px; }
 .pf-dashboard-brand .pf-brand__name { transition: color var(--transition-fast); }
 .pf-dashboard-brand:hover .pf-brand__name { color: var(--color-primary); }
@@ -18,8 +18,8 @@
 /* Portal switcher: a sleek horizontal segmented toggle */
 .pf-portal-links { margin: auto 0 4px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
 .pf-portal-links span { display: block; padding: 0 6px 4px; color: var(--text-muted); font-size: .62rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.pf-portal-links__nav { display: flex; gap: 2px; background: var(--bg-subtle); padding: 2.5px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); }
-.pf-portal-links__nav button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5.5px 2px; color: var(--text-muted); font-size: .74rem; font-weight: 600; background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer; transition: color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast); white-space: nowrap; }
+.pf-portal-links__nav { display: flex; flex-wrap: wrap; gap: 2px; background: var(--bg-subtle); padding: 2.5px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); }
+.pf-portal-links__nav button { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5.5px 4px; color: var(--text-muted); font-size: .74rem; font-weight: 600; background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer; transition: color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast); white-space: nowrap; }
 .pf-portal-links__nav button:hover { color: var(--text-primary); }
 .pf-portal-links__nav button.active { background: var(--bg-surface); color: var(--color-primary); font-weight: 700; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.07); }
 .pf-portal-links__nav button svg { flex: 0 0 auto; }
@@ -89,3 +89,7 @@
 }
 .pf-portal-account-actions .pf-portal-links { margin: 0; }
 .pf-portal-account-actions .pf-side-signout { margin-top: 0; }
+
+.pf-dashboard-side > nav { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.pf-dashboard-side > .pf-dashboard-brand { flex-shrink: 0; }
+.pf-dashboard-side > .pf-portal-account-actions { padding-top: 8px; }

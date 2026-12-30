@@ -1,5 +1,6 @@
+const auth = require('../auth/auth.service');
 const profile = require('./profile.service');
-const cloudinary = require('cloudinary').v2;
+const images = require('./profileImages');
 const config = require('../../config');
 const send = async (res, action) => { try { res.json({ success: true, student: await action() }); } catch (e) { res.status(e.statusCode || 400).json({ success: false, message: e.message }); } };
 exports.get = (req,res) => send(res, () => profile.get(req.student.id));
@@ -13,18 +14,17 @@ exports.deleteInternship = (req,res) => send(res, () => profile.deleteInternship
 exports.addProject = (req,res) => send(res, () => profile.addProject(req.student.id, req.body));
 exports.editProject = (req,res) => send(res, () => profile.editProject(req.student.id, req.params.id, req.body));
 exports.deleteProject = (req,res) => send(res, () => profile.deleteProject(req.student.id, req.params.id));
-exports.changePassword = async (req,res) => { try { await profile.changePassword(req.student.id, req.body.currentPassword, req.body.newPassword); res.json({ success: true, message: 'Password updated securely.' }); } catch (e) { res.status(400).json({ success: false, message: e.message }); } };
+exports.changePassword = async (req,res) => { try { await auth.changePassword(req.student.id, req.body.currentPassword, req.body.newPassword, req.sessionToken); res.json({ success: true, message: 'Password updated securely.' }); } catch (e) { res.status(400).json({ success: false, message: e.message }); } };
 exports.setAvatar = (req,res) => send(res, () => profile.setAvatar(req.student.id, req.body.avatarUrl));
 exports.uploadSignature = (req, res) => {
   if (!config.cloudinary.configured) return res.status(503).json({ success: false, message: 'Image uploads are not configured on the API.' });
-  const timestamp = Math.floor(Date.now() / 1000);
   const folder = req.body?.folder === 'internships'
     ? `${config.cloudinary.uploadFolder}/company-logos`
     : req.body?.folder === 'projects'
     ? `${config.cloudinary.uploadFolder}/projects`
     : `${config.cloudinary.uploadFolder}/avatars`;
-  const signature = cloudinary.utils.api_sign_request({ timestamp, folder }, config.cloudinary.apiSecret);
-  res.json({ success: true, cloudName: config.cloudinary.cloudName, apiKey: config.cloudinary.apiKey, timestamp, folder, signature });
+  const signed = images.sign(req.student.id, folder, req.editMode === 'approval');
+  res.json({ success: true, cloudName: config.cloudinary.cloudName, apiKey: config.cloudinary.apiKey, ...signed });
 };
 exports.uploadInternshipCertificate = async (req, res) => {
   try {

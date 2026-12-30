@@ -1,3 +1,5 @@
+import { isStaff } from '../../../app/config/roles';
+import { AnnouncementsPreview } from '../announcements/Announcements';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Award, BookOpen, BriefcaseBusiness, Check, CheckCircle2, Circle, FileText, FolderGit2, RefreshCw, User } from 'lucide-react';
@@ -95,6 +97,7 @@ export function DashboardPage() {
         </button>
       </div>
 
+      <AnnouncementsPreview />
       <section className="pf-dash-record" aria-labelledby="dashboard-record-title">
         <div className="pf-dash-section-heading"><div><p className="pf-dash-eyebrow">Journey overview</p><h2 id="dashboard-record-title">Your record so far</h2></div><Link to="/profile" className="pf-dash-text-link">View profile <ArrowRight size={15} aria-hidden="true" /></Link></div>
         <div className="pf-dash-record-grid">{records.map(({ label, count, icon: Icon, path, note }) => <Link to={path} key={label} className="pf-dash-card pf-dash-record-item"><div><Icon size={20} aria-hidden="true" /><span className={count === null ? "pf-dash-count-unknown" : undefined}>{count === null ? (current.loading ? '…' : 'Unavailable') : count}</span></div><h3>{label}</h3><p>{note}</p></Link>)}</div>
@@ -110,7 +113,7 @@ export function DashboardPage() {
           </div>
           <ActionLink action={model.recommendation} primary />
         </div>
-        <details className="pf-dash-checklist">
+        {!isStaff(student) && <details className="pf-dash-checklist">
           <summary>
             <span className="pf-dash-checklist__title">{complete ? <CheckCircle2 size={17} aria-hidden="true" /> : <User size={17} aria-hidden="true" />}Profile checklist</span>
             <span className="pf-dash-checklist__status">{current.loading ? 'Checking details…' : <><strong>{model.percentage}%</strong> complete</>}</span>
@@ -120,7 +123,7 @@ export function DashboardPage() {
             <p>Review your saved details when it suits you. Optional information can stay blank. This checklist does not measure placement eligibility or career readiness.</p>
             <ul>{model.checklist.map(item => <li key={item.id}>{item.complete ? <Check size={15} aria-hidden="true" /> : <Circle size={15} aria-hidden="true" />}<Link to={item.path}>{item.label}{item.optional && <small>Optional</small>}<span className="sr-only">{item.complete ? ', added' : ', not added'}</span></Link></li>)}</ul>
           </div>
-        </details>
+        </details>}
       </section>
 
       <div className="pf-dash-bottom-grid">

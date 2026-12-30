@@ -12,7 +12,7 @@ function errorHandler(err, req, res, next) {
   // Never log raw body content that could contain sensitive family context
   // only metadata: route, method, status, and the driver error code if any.
   const isServerError = !err.statusCode || err.statusCode >= 500;
-  const entry = `${req.method} ${req.originalUrl} -> ${statusCode}: ${log.describeError(err)}`;
+  const entry = `${req.method} ${req.path} -> ${statusCode}: ${log.describeError(err)}`;
 
   if (transientDb) {
     // Expected under load / flaky network: one line, no stack, no alert noise.

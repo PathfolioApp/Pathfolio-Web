@@ -24,6 +24,23 @@ function getTransporter(config) {
 class EmailService {
   isConfigured(config) { return Boolean(config?.smtp?.configured); }
 
+  async sendPasswordResetEmail(config, { to, token }) {
+    if (!this.isConfigured(config)) throw new Error('Email delivery is not configured.');
+    const url = new URL('/reset-password', config.clientOrigins[0]);
+    url.hash = 'token=' + encodeURIComponent(token);
+    await getTransporter(config).sendMail({
+      from: config.smtp.from || config.smtp.user,
+      to,
+      subject: 'Reset your PathfolioApp password',
+      text: [
+        'We received a request to reset your PathfolioApp password.',
+        url.toString(),
+        `This link is valid for ${config.passwordResetMinutes} minutes and works once.`,
+        'If you did not request this reset, you can ignore this email.'
+      ].join('\n')
+    });
+  }
+
   async sendVerificationEmail(config, { to, rollNumber, token }) {
     if (!this.isConfigured(config)) {
       const error = new Error('Email delivery is not configured on the server.');

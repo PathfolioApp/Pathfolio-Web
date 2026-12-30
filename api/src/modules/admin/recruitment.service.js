@@ -221,7 +221,7 @@ async function sendProposal(engagementId, adminId) {
 
 async function notifyRecruitersForCompany(companyId, notification) {
   const students = await studentStore.listStudents();
-  const recruiters = students.filter(student => student.isRecruiter && !student.blocked);
+  const recruiters = students.filter(student => (student.isRecruiter || student.rolePortal === 'recruiter') && !student.blocked);
   const company = await adminContentStore.getCompany(companyId);
   const companyToken = (company?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const matched = recruiters.filter(recruiter => {
@@ -625,7 +625,7 @@ async function shareCandidate(input, adminId) {
   const company = await adminContentStore.getCompany(clean(input.companyId || engagement?.companyId));
   if (!company || company.status === 'archived') throw notFound('Company');
   const student = await studentStore.getStudentById(clean(input.studentId));
-  if (!student || student.isAdmin || student.isRecruiter) throw notFound('Student');
+  if (!student || student.isAdmin || student.isRecruiter || ['admin', 'recruiter'].includes(student.rolePortal)) throw notFound('Student');
   const recruiter = await resolveRecruiterForCompany(company);
   const settings = await getRecruitmentSettings();
 
@@ -737,7 +737,7 @@ async function shareCandidate(input, adminId) {
 
 async function resolveRecruiterForCompany(company) {
   const users = await studentStore.listStudents();
-  const recruiters = users.filter(user => user.isRecruiter && !user.blocked);
+  const recruiters = users.filter(user => (user.isRecruiter || user.rolePortal === 'recruiter') && !user.blocked);
   const token = (company.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   if (token.length >= 4) {
     const match = recruiters.find(recruiter => [recruiter.personal?.fullName, recruiter.personal?.email].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]/g, '').includes(token));
@@ -1042,7 +1042,7 @@ async function getDashboard() {
       candidatesAwaitingApproval: awaitingApproval.length,
       candidatesShared: shared.length,
       pendingCompanyActions: pendingCompanyActions.length,
-      recruiters: recruiters.filter(user => user.isRecruiter).length
+      recruiters: recruiters.filter(user => user.isRecruiter || user.rolePortal === 'recruiter').length
     },
     pendingCompanyActions
   };

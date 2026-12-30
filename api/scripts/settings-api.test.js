@@ -15,11 +15,12 @@ test('sharing settings restore bio and resume preference without exposing link t
   ]);
   const dependencies = {
     crypto: require('node:crypto'), express,
+    '../../shared/permissions': require('../src/shared/permissions'),
     '../../shared/authenticate': (req, res, next) => {
       if (!students.has(req.headers['x-test-student'])) return res.status(401).json({ message: 'Sign in required' });
-      req.student = { id: req.headers['x-test-student'] }; next();
+      req.student = { id: req.headers['x-test-student'], permissions: ['profile.share'] }; next();
     },
-    './studentStore': { getStudentById: async id => students.get(id), saveStudent: async student => students.set(student.id, student) },
+    './studentStore': { getStudentById: async id => students.get(id), saveStudentFields: async student => students.set(student.id, student) },
     '../resumes/resumeStore': {}, '../../shared/auditLog.service': { record: async () => {} },
   };
   const module = { exports: {} };

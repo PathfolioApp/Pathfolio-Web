@@ -8,6 +8,30 @@ async function request(path, options = {}) {
 }
 
 export const adminApi = {
+  profileRules: () => request('/profile-edit/rules'),
+  saveProfileRule: data => request('/profile-edit/rules', { method: 'PUT', body: JSON.stringify(data) }),
+  profileRequests: status => request(`/profile-edit/requests?status=${encodeURIComponent(status)}`),
+  reviewProfileRequests: data => request('/profile-edit/requests/review', { method: 'POST', body: JSON.stringify(data) }),
+  personalKeys: search => request(`/api-keys?search=${encodeURIComponent(search)}`),
+  apiKeyDocs: () => request('/api-keys/documentation'),
+  createPersonalKey: data => request('/api-keys', { method: 'POST', body: JSON.stringify(data) }),
+  revokePersonalKey: id => request(`/api-keys/${id}`, { method: 'DELETE' }),
+  announcements: () => request('/announcements'),
+  saveAnnouncement: (id, data) => request(id ? `/announcements/${id}` : '/announcements', { method: id ? 'PATCH' : 'POST', body: JSON.stringify(data) }),
+  usersPage: filters => request(`/users/page?${new URLSearchParams(filters)}`),
+  usersOverview: () => request('/users/overview'),
+  async exportUsers(filters) {
+    const response = await fetch(apiUrl(`/api/admin/users/export?${new URLSearchParams(filters)}`), { credentials: 'include', headers: apiHeaders() });
+    if (!response.ok) throw new Error('Unable to export users.');
+    return response.text();
+  },
+  assignableRoles: () => request('/users/assignable-roles'),
+  bulkUsers: data => request('/users/bulk', { method: 'PATCH', body: JSON.stringify(data) }),
+  roles: () => request('/roles'),
+  saveRole: (id, data) => request(id ? `/roles/${id}` : '/roles', { method: id ? 'PATCH' : 'POST', body: JSON.stringify(data) }),
+  deleteRole: id => request(`/roles/${id}`, { method: 'DELETE' }),
+  overrides: id => request(`/users/${id}/permissions`),
+  saveOverrides: (id, data) => request(`/users/${id}/permissions`, { method: 'PATCH', body: JSON.stringify(data) }),
   users: () => request('/users'),
   userDetail: id => request(`/users/${id}`),
   overview: () => request('/overview'),

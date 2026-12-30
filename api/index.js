@@ -1,3 +1,8 @@
+const passwordResets = require('./src/modules/auth/passwordResets');
+const announcementStore = require('./src/modules/announcements/announcementsStore');
+const personalKeys = require('./src/modules/access/personalKeys');
+const profileEdits = require('./src/modules/students/profileEdits');
+const accessStore = require('./src/modules/access/accessStore');
 /**
  * Vercel serverless entrypoint.
  * Wraps the existing Express app; sessions and stores initialize lazily on
@@ -17,6 +22,11 @@ async function initialize() {
   if (!ready) {
     ready = (async () => {
       await store.initialize();
+      await accessStore.initialize();
+      await personalKeys.initialize();
+      await passwordResets.initialize();
+      await announcementStore.initialize();
+      await profileEdits.initialize();
       await storyStore.initialize();
       await adminContentStore.initialize();
       await recruiterShareService.initialize();

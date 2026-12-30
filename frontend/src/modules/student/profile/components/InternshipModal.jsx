@@ -4,7 +4,7 @@ import { Briefcase, Building2, Calendar, MapPin, Globe, ExternalLink, Plus, Tras
 import { Modal } from '../../../../components/ui/Modal';
 import { Button } from '../../../../components/ui/Button';
 import { PdfIcon } from '../../../../components/ui/PdfIcon';
-import { uploadCompanyLogo, uploadInternshipCertificate, profileApi } from '../services/profileApi';
+import { uploadCompanyLogo, profileApi } from '../services/profileApi';
 import '../styles/InternshipStyles.css';
 
 const INTERNSHIP_TYPES = [
@@ -359,23 +359,9 @@ export function InternshipModal({
 
     try {
       setSaving(true);
-      let studentResult;
-      let internshipId = initialData?.id;
-
-      if (isEditing) {
-        studentResult = await profileApi.editInternship(internshipId, payload);
-      } else {
-        studentResult = await profileApi.addInternship(payload);
-        // Find the newly added internship ID (it's the first in the array)
-        if (studentResult.student?.internships?.length) {
-          internshipId = studentResult.student.internships[0].id;
-        }
-      }
-
-      // If a new certificate file was selected, upload it now to R2
-      if (selectedCertFile && internshipId) {
-        studentResult = await uploadInternshipCertificate(internshipId, selectedCertFile);
-      }
+      const studentResult = isEditing
+        ? await profileApi.editInternship(initialData.id, payload, selectedCertFile)
+        : await profileApi.addInternship(payload, selectedCertFile);
 
       await onSaved?.(studentResult);
       onClose();

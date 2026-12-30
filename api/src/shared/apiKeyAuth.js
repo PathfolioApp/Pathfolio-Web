@@ -19,6 +19,7 @@
  */
 const crypto = require('crypto');
 const config = require('../config');
+const registry = require('../modules/access/apiKeyRegistry');
 
 /** Length-safe constant-time comparison; returns false on any mismatch. */
 function secureEquals(presented, expected) {
@@ -45,6 +46,17 @@ function apiKeyAuth(req, res, next) {
   if (req.method === 'OPTIONS') return next();
   // Healthcheck stays open: uptime probes never carry the secret.
   if (req.method === 'GET' && req.path === '/api/health') return next();
+
+  const bearer = req.headers.authorization?.match(/^Bearer\s+(pfk_\S+)\s*$/i);
+  if (bearer) {
+    const endpoint = registry.find(req.method, req.path);
+    if (!endpoint) return res.status(403).json({ success: false, message: 'Personal API keys cannot access this endpoint.' });
+    req.personalKey = { token: bearer[1], endpoint };
+    return next();
+  }
+  if ([req.headers['x-api-key'], req.query.apiKey].some(value => typeof value === 'string' && value.trim().startsWith('pfk_'))) {
+    return res.status(401).json({ success: false, message: 'Send personal API keys as a Bearer authorization header.' });
+  }
 
   const allowedKeys = config.apiKeys;
   if (!allowedKeys.length) return next(); // auth disabled (local development)

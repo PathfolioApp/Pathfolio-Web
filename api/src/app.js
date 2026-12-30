@@ -6,6 +6,7 @@ const errorHandler = require('./shared/errorHandler');
 const { wrapRouter } = require('./shared/asyncHandler');
 const log = require('./shared/logger');
 const apiKeyAuth = require('./shared/apiKeyAuth');
+const { originAllowed, checkCookieOrigin } = require('./shared/requestOrigins');
 
 // Domain modules, each owns its routes, controllers, services, and data access.
 const onboardingRoutes = require('./modules/onboarding/onboarding.routes');
@@ -22,9 +23,11 @@ const recruitmentRoutes = require('./modules/admin/recruitment.routes');
 const recruiterRoutes = require('./modules/recruiters/recruiter.routes');
 const recruiterRecruitmentRoutes = require('./modules/recruiters/recruitment.routes');
 const recruiterHistoryRoutes = require('./modules/recruiters/recruitmentHistory.routes');
+const announcementRoutes = require('./modules/announcements/announcements.routes');
 const opportunityRoutes = require('./modules/applications/opportunity.routes');
 
 const app = express();
+app.set('trust proxy', config.trustProxyHops);
 
 // Middleware
 // Application-level API authentication: machine clients must present the
@@ -46,38 +49,19 @@ const corsBaseOptions = {
   allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key']
 };
 
-const requestHostname = url => {
-  try { return new URL(url).hostname.toLowerCase(); } catch { return ''; }
-};
-
 app.use(cors((req, callback) => {
-  const origin = req.headers.origin;
-  const host = (req.headers.host || '').split(':')[0].toLowerCase();
-  // Subdomain-equals-site: api.pathfolio.potenfyr.in -> pathfolio.potenfyr.in
-  const parentSite = host.includes('.') ? host.split('.').slice(1).join('.') : '';
-
-  if (!origin
-    || config.clientOrigins.includes(origin)
-    || (host && requestHostname(origin) === host)
-    || (parentSite && requestHostname(origin) === parentSite)) {
-    // `origin: true` echoes the request Origin; combined with credentials
-    // this is what the matching allowed origin needs to see.
-    return callback(null, { ...corsBaseOptions, origin: true });
-  }
-
-  // No CORS headers -> the browser blocks the response, but the request
-  // still runs server-side. Log once per rejection so deployments can see
-  // exactly which origin was refused and which hosts the API serves.
-  log.api.warn(`CORS: rejecting origin ${origin} (api host=${host || 'unknown'}, allowlist=${config.clientOrigins.join(', ') || 'empty'})`);
-  return callback(null, { ...corsBaseOptions, origin: false });
+  const origin = req.get('origin');
+  return callback(null, { ...corsBaseOptions, origin: !origin || originAllowed(req, origin) });
 }));
+app.use(checkCookieOrigin);
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 if (config.nodeEnv === 'development') {
   // Compact request log through the scoped logger for consistent line format.
-  app.use(morgan(':method :url :status - :response-time ms', {
+  morgan.token('route-path', req => req.path);
+  app.use(morgan(':method :route-path :status - :response-time ms', {
     stream: { write: message => log.api.info(message.trim()) }
   }));
 }
@@ -101,7 +85,7 @@ app.get('/api/health', (req, res) => {
 // rewrites each registered handler to hand its rejection to `next(err)`, which
 // lands in the error handler below instead of the crash dump. Mounting happens
 // after wrapping because a mounted sub-router is referenced by its parent layer.
-for (const router of [onboardingRoutes, authRoutes, profileRoutes, publicShareRoutes, storyRoutes, settingsRoutes, notificationRoutes, preferenceRoutes, resumeRoutes, adminRoutes, recruitmentRoutes, recruiterRoutes, recruiterRecruitmentRoutes, recruiterHistoryRoutes, opportunityRoutes]) {
+for (const router of [onboardingRoutes, authRoutes, profileRoutes, publicShareRoutes, storyRoutes, settingsRoutes, notificationRoutes, preferenceRoutes, resumeRoutes, adminRoutes, recruitmentRoutes, recruiterRoutes, recruiterRecruitmentRoutes, recruiterHistoryRoutes, opportunityRoutes, announcementRoutes]) {
   wrapRouter(router);
 }
 
@@ -120,6 +104,7 @@ app.use('/api/recruiter', recruiterRoutes);
 app.use('/api/recruiter/recruitment', recruiterRecruitmentRoutes);
 app.use('/api/recruiter/recruitment', recruiterHistoryRoutes);
 app.use('/api/opportunities', opportunityRoutes);
+app.use('/api/announcements', announcementRoutes);
 
 // 404 Handler for undefined API routes
 app.use((req, res) => {

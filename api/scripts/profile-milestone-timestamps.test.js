@@ -9,7 +9,7 @@ function createService(student) {
   const saved = [];
   const store = { getStudentById: async () => student, saveStudent: async record => { saved.push(structuredClone(record)); return record; } };
   const module = { exports: {} };
-  const dependencies = { crypto: require('node:crypto'), './studentStore': store, '../auth/auth.service': { publicStudent: value => value }, '../resumes/r2.service': {} };
+  const dependencies = { crypto: require('node:crypto'), './studentStore': store, './profileDraft': require('../src/modules/students/profileDraft'), '../auth/auth.service': { publicStudent: value => value }, '../resumes/r2.service': {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/modules/students/profile.service.js'), 'utf8'), {
     module,
     require(name) { if (!(name in dependencies)) throw new Error(`Unexpected dependency: ${name}`); return dependencies[name]; },

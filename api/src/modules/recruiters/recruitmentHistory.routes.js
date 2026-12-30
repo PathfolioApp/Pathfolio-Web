@@ -1,3 +1,4 @@
+const { requirePermission } = require('../../shared/permissions');
 const router = require('express').Router();
 const authenticate = require('../../shared/authenticate');
 const requireRecruiter = require('../../shared/requireRecruiter');
@@ -17,7 +18,7 @@ router.use(authenticate, requireRecruiter);
 
 const clean = value => String(value || '').trim();
 
-router.get('/history', async (req, res) => {
+router.get('/history', requirePermission('recruitment.participate'), async (req, res) => {
   try {
     const companies = await adminContentStore.listCompanies();
     const myToken = [req.student.personal?.fullName, req.student.personal?.email].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -96,7 +97,7 @@ router.get('/history', async (req, res) => {
 
     if (!hasHistory) {
       // First time on campus: give the recruiter meaningful supply-side stats.
-      const students = (await studentStore.listStudents()).filter(s => !s.isAdmin && !s.isRecruiter && s.status !== 'suspended' && s.onboarding?.completed !== false);
+      const students = (await studentStore.listStudents()).filter(s => !s.isAdmin && !s.isRecruiter && !['admin', 'recruiter'].includes(s.rolePortal) && s.status !== 'suspended' && s.onboarding?.completed !== false);
       const skillCount = new Map();
       for (const student of students) {
         const text = jdAnalyzer.studentSkillTextPublic(student);

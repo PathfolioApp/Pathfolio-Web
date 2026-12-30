@@ -1,3 +1,5 @@
+import { can } from '../../../app/config/roles';
+import { useAuth } from '../../../app/providers/AuthProvider';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
@@ -98,6 +100,8 @@ function getCleanDisplayTags(resume, tailoredMeta) {
 }
 
 export function ResumePage() {
+  const { student: resumeViewer } = useAuth();
+  const canEditResume = can(resumeViewer, 'resume.update');
   const navigate = useNavigate();
   const [resumes, setResumes] = useState([]);
   const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
@@ -587,7 +591,7 @@ export function ResumePage() {
                       {tailoredMeta && <button type="button" className="pf-resume-tailored-pill" title={`Tailored for ${targetRole ? targetRole + (cleanCompany ? ' at ' + cleanCompany : '') : cleanCompany || 'Target JD'} • Click for Fit Insights`} onClick={() => setSelectedStatsResume(resume)}>
                         <Target size={11} /><span className="pf-tailored-pill-label">Tailored</span>{cleanCompany && <span className="pf-tailored-pill-company" title={cleanCompany}> · {cleanCompany}</span>}
                       </button>}
-                      {showCategoryBadge && <button type="button" className="pf-category-badge is-clickable" onClick={e => openCategoryModal(resume, e)} title="Change category">{resume.category || 'General'}</button>}
+                      {showCategoryBadge && <button type="button" className="pf-category-badge is-clickable" disabled={!canEditResume} onClick={e => openCategoryModal(resume, e)} title="Change category">{resume.category || 'General'}</button>}
                       {targetRole && <span className="pf-resume-role-pill" title={`Target role: ${targetRole}`}><Briefcase size={11} /><span>{targetRole}</span></span>}
                       {displayTags.slice(0, 6).map(tag => <span key={tag} className="pf-resume-tag-pill">{tag}</span>)}
                       {displayTags.length > 6 && <span className="pf-resume-tag-pill pf-tag-more">+{displayTags.length - 6}</span>}
@@ -642,12 +646,12 @@ export function ResumePage() {
                   >
                     View Resume
                   </Link>
-                  <Link
+                  {canEditResume && <Link
                     to={`/resume/${resume.id}/studio`}
                     className="pf-btn-primary-pill"
                   >
                     <Sparkles size={13} /> {resume.filepath ? 'Import to Studio' : 'Edit in Studio'}
-                  </Link>
+                  </Link>}
                   <button
                     type="button"
                     className="pf-row-more"
@@ -679,7 +683,7 @@ export function ResumePage() {
                       >
                         <BarChart3 size={14} /> View Analysis
                       </Link>
-                      {resume.filepath && (
+                      {canEditResume && resume.filepath && (
                         <button
                           type="button"
                           onClick={e => handleReAnalyze(resume, e)}
@@ -712,11 +716,11 @@ export function ResumePage() {
                       </a>
                       <button
                         type="button"
-                        onClick={e => openCategoryModal(resume, e)}
+                        disabled={!canEditResume} onClick={e => openCategoryModal(resume, e)}
                       >
                         <Edit3 size={14} /> Change Category
                       </button>
-                      {!resume.isDefault && (
+                      {canEditResume && !resume.isDefault && (
                         <button
                           type="button"
                           onClick={e => openPrimaryModal(resume, e)}
