@@ -112,7 +112,7 @@ class MainActivity : FlutterActivity() {
         if (requestCode == 1803) {
             val pending = pendingGoogleSignIn ?: return
             pendingGoogleSignIn = null
-            if (resultCode != Activity.RESULT_OK || data == null) {
+            if (data == null) {
                 pending.error("cancelled", "Google sign-in was cancelled.", null)
                 return
             }
