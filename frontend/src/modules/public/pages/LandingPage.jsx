@@ -40,7 +40,6 @@ export function LandingPage() {
   return (
     <div className="pf-landing">
       <Header />
-      <div className="container"><AndroidDownload /></div>
 
       <main>
         {/* HERO SECTION */}
@@ -65,6 +64,7 @@ export function LandingPage() {
                 >
                   Begin your journey
                 </Button>
+                <AndroidDownload />
                 <a href="#how-it-works" className="pf-hero__secondary-cta">
                   See how it works
                 </a>
