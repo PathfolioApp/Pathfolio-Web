@@ -85,7 +85,13 @@ class Announcements {
       if (old) await this.pool.execute('UPDATE announcements SET publish_at=?,expires_at=?,archived=?,data=? WHERE id=?', [...params, id]);
       else await this.pool.execute('INSERT INTO announcements (publish_at,expires_at,archived,data,id) VALUES (?,?,?,?,?)', [...params, record.id]);
     } else this.records.set(record.id, record);
-    await audit.record({ actorId: actor.id, action: old ? 'announcement.update' : 'announcement.create', entityType: 'announcement', entityId: record.id, entityLabel: record.title });
+    const settings = ({ archived, pinned, audience, publishAt, expiresAt }) => ({ archived, pinned, audience, publishAt, expiresAt });
+    await audit.record({
+      actorId: actor.id, actorName: actor.personal?.fullName, action: old ? 'announcement.update' : 'announcement.create',
+      entityType: 'announcement', entityId: record.id, entityLabel: record.title,
+      detail: record.archived ? 'Saved as archived.' : 'Saved announcement and delivery settings.',
+      context: { before: old ? settings(old) : null, after: settings(record) }
+    });
     if (existsAt(record, Date.now())) await this.deliverSafely(record.id);
     return record;
   }

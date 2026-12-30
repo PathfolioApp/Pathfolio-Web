@@ -22,13 +22,12 @@ class AdminUserService {
     const base = publicUser(student, includeIp);
     const adminContentStore = require('./adminContentStore');
     const resumeStore = require('../resumes/resumeStore');
-    const [applications, resumes, shares] = await Promise.all([
-      adminContentStore.listApplications().catch(() => []),
+    const [myApplications, resumes, shares] = await Promise.all([
+      adminContentStore.listStudentApplications(id).catch(() => []),
       resumeStore.list(id).catch(() => []),
-      require('../recruiters/recruiterShare.service').listShares().catch(() => [])
+      require('../recruiters/recruiterShare.service').listShares({ studentId: id }).catch(() => [])
     ]);
-    const myApplications = applications.filter(application => application.studentId === id);
-    const jobPosts = await adminContentStore.listJobPosts().catch(() => []);
+    const jobPosts = await adminContentStore.getJobPostsByIds(myApplications.map(application => application.jobPostId)).catch(() => []);
     const jobById = new Map(jobPosts.map(job => [job.id, job]));
 
     // Applications with role/company context and outcome per application.
@@ -47,7 +46,6 @@ class AdminUserService {
 
     // Shares this student appears in (legacy shortlists) with company feedback.
     const recruiterActivity = shares
-      .filter(share => share.studentIds?.includes(id))
       .map(share => {
         const feedback = (share.recruiterFeedback || []).find(entry => entry.studentId === id);
         return {

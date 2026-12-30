@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { History, Download, RotateCw, UserRound, Building2, BriefcaseBusiness, Share2, ShieldCheck, Sparkles, Target, FileText, Users, Check } from 'lucide-react';
+import { useDebounce } from '../../../hooks/useDebounce';
 import { adminApi } from '../adminApi';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { Badge } from '../../../components/ui/Badge';
@@ -18,6 +19,12 @@ const ACTION_LABELS = {
   'user.unblock': 'User unblocked',
   'user.delete': 'User deleted',
   'user.role': 'Role changed',
+  'user.permissions': 'Permission overrides updated',
+  'role.create': 'Role created',
+  'role.save': 'Role updated',
+  'role.delete': 'Role deleted',
+  'student.record.view': 'Student record opened',
+  'student.file.access': 'Student document requested',
   // Recruitment intelligence events
   'recruitment.recommendation.generated': 'AI recommendation generated',
   'recruitment.recommendation.accepted': 'Recommendation accepted',
@@ -53,6 +60,10 @@ const ENTITY_META = {
   recruitment_engagement: { label: 'Engagement', icon: Target },
   recruitment_share: { label: 'Candidate share', icon: Share2 },
   resume: { label: 'Resume', icon: FileText },
+  student_record: { label: 'Student record', icon: UserRound },
+  role: { label: 'Role', icon: ShieldCheck },
+  api_key: { label: 'API key', icon: ShieldCheck },
+  application: { label: 'Application', icon: BriefcaseBusiness },
   public_profile: { label: 'Public profile', icon: Users },
   placement_policy: { label: 'Policy', icon: ShieldCheck }
 };
@@ -65,7 +76,8 @@ const CATEGORY_OF = action => {
   if (action.startsWith('recruitment.message')) return 'Communication';
   if (action.startsWith('job.')) return 'Job posts';
   if (action.startsWith('share.')) return 'Legacy shares';
-  if (action.startsWith('user.')) return 'Accounts';
+  if (action.startsWith('user.') || action.startsWith('role.') || action.startsWith('apikey.')) return 'Accounts and access';
+  if (action.startsWith('student.')) return 'Student records';
   if (action.startsWith('profile.share')) return 'Public profiles';
   return 'Other';
 };
@@ -83,13 +95,16 @@ function relativeTime(iso) {
 }
 
 function exportCsv(logs) {
-  const header = ['When', 'Actor', 'Event', 'Record', 'Label', 'Detail'].join(',');
-  const escape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const header = ['When (UTC)', 'Audit ID', 'Actor', 'Actor ID', 'Event', 'Action key', 'Record type', 'Record ID', 'Label', 'Detail', 'Changes'].join(',');
+  const escape = value => {
+    const cell = String(value ?? '');
+    return `"${(/^[\s]*[=+@-]|^[\t\r\n]/.test(cell) ? "'" + cell : cell).replace(/"/g, '""')}"`;
+  };
   const rows = logs.map(log => [
     new Date(log.createdAt).toISOString(),
-    log.actorName, ACTION_LABELS[log.action] || log.action,
-    ENTITY_META[log.entityType]?.label || log.entityType,
-    log.entityLabel, log.detail
+    log.id, log.actorName, log.actorId, ACTION_LABELS[log.action] || log.action, log.action,
+    ENTITY_META[log.entityType]?.label || log.entityType, log.entityId,
+    log.entityLabel, log.detail, log.context ? JSON.stringify(log.context) : ''
   ].map(escape).join(','));
   const blob = new Blob([`\uFEFF${[header, ...rows].join('\r\n')}`], { type: 'text/csv;charset=utf-8;' });
   const link = document.createElement('a');
@@ -98,6 +113,7 @@ function exportCsv(logs) {
   document.body.appendChild(link);
   link.click();
   link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 /**
@@ -108,25 +124,43 @@ function exportCsv(logs) {
 export function LogsWorkspace() {
   const [logs, setLogs] = useState([]);
   const [actions, setActions] = useState([]);
-  const [filters, setFilters] = useState({ action: '', entity: '', category: '', search: '' });
+  const [filters, setFilters] = useState({ action: '', entity: '', category: '', search: '', from: '', until: '', entityId: '', actorId: '' });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [exported, setExported] = useState(false);
 
-  const load = async () => {
-    setLoading(true); setError('');
-    try {
-      const data = await adminApi.logs(filters);
-      setLogs(data.logs || []);
-      setActions(data.actions || []);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+  const [cursor, setCursor] = useState('');
+  const [history, setHistory] = useState([]);
+  const [revision, setRevision] = useState(0);
+  const search = useDebounce(filters.search, 250);
+  const { action, entity, category, from, until, entityId, actorId } = filters;
+  const categories = useMemo(() => [...new Set(actions.map(CATEGORY_OF))].sort(), [actions]);
+  const categoryActions = useMemo(() => category ? actions.filter(item => CATEGORY_OF(item) === category).join(',') : '', [actions, category]);
+  const update = (key, value) => {
+    setCursor('');
+    setHistory([]);
+    setFilters(previous => ({ ...previous, [key]: value, ...(key === 'category' && { action: '' }) }));
   };
 
-  useEffect(() => { load(); }, [filters.action, filters.entity]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      setError('');
+      try {
+        const data = await adminApi.logs({ action, actions: categoryActions, entity, search, from, until, entityId, actorId, before: cursor });
+        if (!active) return;
+        setLogs(data.logs || []);
+        setActions(data.actions || []);
+      } catch (err) {
+        if (active) setError(err.message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => { active = false; };
+  }, [action, categoryActions, entity, search, from, until, entityId, actorId, cursor, revision]);
 
   const stats = useMemo(() => {
     const byCategory = new Map();
@@ -139,12 +173,7 @@ export function LogsWorkspace() {
     return { total: logs.length, today, actors, byCategory: [...byCategory.entries()].sort((a, b) => b[1] - a[1]) };
   }, [logs]);
 
-  const categories = useMemo(() => [...new Set(actions.map(CATEGORY_OF))].sort(), [actions]);
-  const visibleLogs = useMemo(() =>
-    logs.filter(log =>
-      (!filters.category || CATEGORY_OF(log.action) === filters.category)
-      && (!filters.search || `${log.actorName} ${log.entityLabel} ${log.detail}`.toLowerCase().includes(filters.search.toLowerCase()))
-    ), [logs, filters.category, filters.search]);
+  const visibleLogs = logs;
 
   return (
     <section className="pf-admin-single">
@@ -156,7 +185,7 @@ export function LogsWorkspace() {
             <p className="pf-logs-subtitle">Every important action across placements, recruitment drives, candidate sharing and accounts - who did what, when, and why.</p>
           </div>
           <div className="pf-logs-header__actions">
-            <Button variant="ghost" size="sm" icon={RotateCw} onClick={load} loading={loading}>Refresh</Button>
+            <Button variant="ghost" size="sm" icon={RotateCw} onClick={() => setRevision(value => value + 1)} loading={loading}>Refresh</Button>
             <Button variant="secondary" size="sm" icon={exported ? Check : Download} onClick={() => { exportCsv(visibleLogs); setExported(true); setTimeout(() => setExported(false), 2000); }}>
               {exported ? 'Exported' : `Export CSV (${visibleLogs.length})`}
             </Button>
@@ -173,21 +202,25 @@ export function LogsWorkspace() {
         </div>
 
         <div className="pf-logs-filters">
-          <select className="pf-admin-filter" value={filters.category} onChange={event => setFilters(prev => ({ ...prev, category: event.target.value }))} aria-label="Filter by category">
+          <select className="pf-admin-filter" value={filters.category} onChange={event => update('category', event.target.value)} aria-label="Filter by category">
             <option value="">All categories</option>
             {categories.map(category => <option key={category} value={category}>{category}</option>)}
           </select>
-          <select className="pf-admin-filter" value={filters.action} onChange={event => setFilters(prev => ({ ...prev, action: event.target.value }))} aria-label="Filter by event type">
+          <select className="pf-admin-filter" value={filters.action} onChange={event => update('action', event.target.value)} aria-label="Filter by event type">
             <option value="">All events</option>
-            {actions.map(action => <option key={action} value={action}>{ACTION_LABELS[action] || action}</option>)}
+            {actions.filter(item => !category || CATEGORY_OF(item) === category).map(action => <option key={action} value={action}>{ACTION_LABELS[action] || action}</option>)}
           </select>
-          <select className="pf-admin-filter" value={filters.entity} onChange={event => setFilters(prev => ({ ...prev, entity: event.target.value }))} aria-label="Filter by record type">
+          <select className="pf-admin-filter" value={filters.entity} onChange={event => update('entity', event.target.value)} aria-label="Filter by record type">
             <option value="">All records</option>
             {Object.entries(ENTITY_META).map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}
           </select>
-          <form onSubmit={event => { event.preventDefault(); load(); }} className="pf-logs-filters__grow">
-            <input type="search" className="pf-admin-filter pf-admin-filter--grow" placeholder="Search actor, record, or detail…" value={filters.search} onChange={event => setFilters(prev => ({ ...prev, search: event.target.value }))} />
+          <form onSubmit={event => { event.preventDefault(); setRevision(value => value + 1); }} className="pf-logs-filters__grow">
+            <input type="search" className="pf-admin-filter pf-admin-filter--grow" placeholder="Search actor, record, or detail…" value={filters.search} onChange={event => update('search', event.target.value)} />
           </form>
+          <label>From (UTC) <input type="date" className="pf-admin-filter" value={from} onChange={event => update('from', event.target.value)} /></label>
+          <label>Through (UTC) <input type="date" className="pf-admin-filter" value={until} onChange={event => update('until', event.target.value)} /></label>
+          <input type="search" aria-label="Actor ID" placeholder="Actor ID" className="pf-admin-filter" value={actorId} onChange={event => update('actorId', event.target.value)} />
+          <input type="search" aria-label="Record ID" placeholder="Record ID" className="pf-admin-filter" value={entityId} onChange={event => update('entityId', event.target.value)} />
         </div>
 
         {error && <div className="pf-admin-error" role="alert">{error}</div>}
@@ -224,6 +257,17 @@ export function LogsWorkspace() {
                       </p>
                       {log.detail && <p className="pf-logs-row__detail">{log.detail}</p>}
                       <Badge variant="neutral" size="sm" className="pf-logs-row__entity">{entity.label}</Badge>
+                      <details className="pf-logs-entry-details">
+                        <summary>Event details</summary>
+                        <dl>
+                          <dt>Audit ID</dt><dd>{log.id}</dd>
+                          <dt>Action</dt><dd>{log.action}</dd>
+                          <dt>Actor ID</dt><dd>{log.actorId || 'System'}</dd>
+                          <dt>Record ID</dt><dd>{log.entityId || 'Unavailable'}</dd>
+                          <dt>Timestamp</dt><dd>{new Date(log.createdAt).toISOString()}</dd>
+                        </dl>
+                        {log.context && <pre>{JSON.stringify(log.context, null, 2)}</pre>}
+                      </details>
                     </div>
                   </div>
                   <div className="pf-logs-row__actor">
@@ -238,6 +282,10 @@ export function LogsWorkspace() {
             })}
           </div>
         )}
+        {!loading && (history.length > 0 || logs.length >= 60) && <div className="pf-logs-header__actions">
+          <Button variant="secondary" disabled={!history.length} onClick={() => { setCursor(history.at(-1) || ''); setHistory(previous => previous.slice(0, -1)); }}>Newer events</Button>
+          <Button variant="secondary" disabled={logs.length < 60} onClick={() => { setHistory(previous => [...previous, cursor]); setCursor(String(logs.at(-1)?.id)); }}>Older events</Button>
+        </div>}
       </div>
     </section>
   );

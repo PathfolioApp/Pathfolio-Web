@@ -199,15 +199,36 @@ class AdminContentService {
     return reviewed;
   }
   async applications(jobPostId) { if (jobPostId && !await store.getJobPost(jobPostId)) throw notFound('Job post'); return store.listApplications(jobPostId); }
-  async updateApplication(id, input) { const existing = await store.getApplication(id); if (!existing) throw notFound('Application'); const statuses = new Set(['applied', 'shortlisted', 'interview', 'selected', 'rejected']); if (input.status && !statuses.has(input.status)) throw new Error('Invalid application status.'); const updated = await store.saveApplication({ ...existing, status: input.status || existing.status, internalNote: input.internalNote === undefined ? existing.internalNote : clean(input.internalNote) }); await studentStore.createNotification(updated.studentId, { title: `Application update: ${updated.status}`, message: `Your application status has been updated for a Pathfolio opportunity.`, type: 'application' }); return updated; }
-  async updateApplicationsBulk(ids, input) {
+  async updateApplication(id, input, actor) {
+    const existing = await store.getApplication(id);
+    if (!existing) throw notFound('Application');
+    const statuses = new Set(['applied', 'shortlisted', 'interview', 'selected', 'rejected']);
+    if (input.status && !statuses.has(input.status)) throw new Error('Invalid application status.');
+    const updated = await store.saveApplication({ ...existing, status: input.status || existing.status,
+      internalNote: input.internalNote === undefined ? existing.internalNote : clean(input.internalNote) });
+    const changedStatus = updated.status !== existing.status;
+    const changedNote = updated.internalNote !== existing.internalNote;
+    if (actor && (changedStatus || changedNote)) {
+      await auditLog.record({
+        actorId: actor.id, actorName: actor.personal?.fullName, entityId: id,
+        action: changedStatus ? 'application.status' : 'application.note.update',
+        entityType: changedStatus ? 'application' : 'application_note',
+        detail: changedStatus ? `Application moved from ${existing.status} to ${updated.status}.` : 'Updated the internal application note.',
+        context: { before: existing.status, after: updated.status, studentId: updated.studentId, jobPostId: updated.jobPostId, internalNoteChanged: changedNote }
+      });
+    }
+    await studentStore.createNotification(updated.studentId, { title: `Application update: ${updated.status}`,
+      message: 'Your application status has been updated for a Pathfolio opportunity.', type: 'application' });
+    return updated;
+  }
+  async updateApplicationsBulk(ids, input, actor) {
     if (!Array.isArray(ids) || ids.length === 0) return { updatedCount: 0, applications: [] };
     const statuses = new Set(['applied', 'shortlisted', 'interview', 'selected', 'rejected']);
     if (input.status && !statuses.has(input.status)) throw new Error('Invalid application status.');
     const results = [];
     for (const id of ids) {
       try {
-        const app = await this.updateApplication(id, input);
+        const app = await this.updateApplication(id, input, actor);
         results.push(app);
       } catch (err) {
         // continue updating the rest of the selected batch

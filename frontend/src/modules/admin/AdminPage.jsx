@@ -353,7 +353,7 @@ export function AdminPage() {
           />
         </>
       )}
-      {tab === 'students' && <StudentSearchWorkspace jobs={jobs} />}
+      {tab === 'students' && <StudentSearchWorkspace />}
       {tab === 'shares' && <SharesWorkspace />}
       {tab === 'logs' && <LogsWorkspace />}
       {tab === 'recruitment' && (

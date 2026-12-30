@@ -1,5 +1,10 @@
 /* Professional audit log layout - extends the existing pf-admin-* system. */
 
+.pf-logs-entry-details { margin-top: .4rem; font-size: .875rem; }
+.pf-logs-entry-details summary { cursor: pointer; }
+.pf-logs-entry-details dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .35rem .6rem; margin: .5rem 0; }
+.pf-logs-entry-details dd { margin: 0; overflow-wrap: anywhere; }
+.pf-logs-entry-details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pf-logs-header {
   display: flex;
   align-items: flex-start;

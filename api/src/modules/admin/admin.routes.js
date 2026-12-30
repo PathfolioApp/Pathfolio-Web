@@ -127,8 +127,8 @@ router.post('/job-posts/:id/unpublish', requirePermission('job.publish'), (req, 
 router.post('/job-posts/:id/reopen', requirePermission('job.publish'), (req, res) => send(res, async () => ({ jobPost: await content.reopenJob(req.params.id) })));
 router.post('/jd/analyze', requirePermission('jd.analyze'), jdLimiter, (req, res) => send(res, async () => jdAnalyzer.analyze(req.body)));
 router.get('/applications', requirePermission('application.view'), (req, res) => send(res, async () => ({ applications: await content.applications(req.query.jobPostId) })));
-router.patch('/applications/bulk', requirePermission('application.manage'), (req, res) => send(res, async () => ({ result: await content.updateApplicationsBulk(req.body.ids, req.body) })));
-router.patch('/applications/:id', requirePermission('application.manage'), (req, res) => send(res, async () => ({ application: await content.updateApplication(req.params.id, req.body) })));
+router.patch('/applications/bulk', requirePermission('application.manage'), (req, res) => send(res, async () => ({ result: await content.updateApplicationsBulk(req.body.ids, req.body, req.student) })));
+router.patch('/applications/:id', requirePermission('application.manage'), (req, res) => send(res, async () => ({ application: await content.updateApplication(req.params.id, req.body, req.student) })));
 
 // ---------------------------------------------------------------------------
 // Placement upgrade policy & bracket configuration

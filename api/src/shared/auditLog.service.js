@@ -24,9 +24,11 @@ class AuditLogService {
 
   async record({ actorId = null, actorName = '', action, entityType, entityId = null, entityLabel = '', detail = '', context = null }) {
     if (!action || !entityType) return;
+    const actor = actorId && !actorName
+      ? await require('../modules/students/studentStore').getStudentById(actorId).catch(() => null) : null;
     const entry = {
       actorId: actorId || null,
-      actorName: clean(actorName).slice(0, 180) || (actorId ? 'Staff user' : 'System'),
+      actorName: clean(actorName || actor?.personal?.fullName).slice(0, 180) || (actorId ? 'Staff user' : 'System'),
       action: clean(action),
       entityType: clean(entityType),
       entityId: entityId ? String(entityId) : null,
@@ -47,16 +49,18 @@ class AuditLogService {
     }
   }
 
-  async list({ action = '', entity = '', search = '', before = '', actorId = '', entityId = '', from = '', until = '', limit = 60 } = {}) {
+  async list({ action = '', actions = '', entity = '', search = '', before = '', actorId = '', entityId = '', from = '', until = '', limit = 60 } = {}) {
     const safeLimit = Math.min(Math.max(Math.trunc(Number(limit)) || 60, 1), 200);
     const cursor = /^\d{1,19}$/.test(before) ? before : '';
     const start = /^\d{4}-\d{2}-\d{2}$/.test(from) && Number.isFinite(Date.parse(from)) ? new Date(from) : null;
     const end = /^\d{4}-\d{2}-\d{2}$/.test(until) && Number.isFinite(Date.parse(until)) ? new Date(Date.parse(until) + 86400000) : null;
+    const actionSet = clean(actions).split(',').filter(value => /^[\w.-]{1,64}$/.test(value)).slice(0, 200);
     const term = clean(search).slice(0, 120).toLowerCase();
     let rows;
     if (this.pool) {
       const clauses = []; const params = [];
       if (action) { clauses.push('action=?'); params.push(action); }
+      if (actionSet.length) { clauses.push(`action IN (${actionSet.map(() => '?').join(',')})`); params.push(...actionSet); }
       if (entity) { clauses.push('entity_type=?'); params.push(entity); }
       for (const [clause, value] of [['id<?', cursor], ['actor_id=?', actorId], ['entity_id=?', entityId], ['created_at>=?', start], ['created_at<?', end]]) {
         if (value) { clauses.push(clause); params.push(value); }
@@ -86,7 +90,7 @@ class AuditLogService {
         context: typeof row.context === 'string' ? JSON.parse(row.context) : row.context || null,
         createdAt: new Date(row.created_at || row.createdAt).toISOString()
       }))
-      .filter(entry => (!action || entry.action === action) && (!entity || entry.entityType === entity))
+      .filter(entry => (!action || entry.action === action) && (!actionSet.length || actionSet.includes(entry.action)) && (!entity || entry.entityType === entity))
       .filter(entry => this.pool || ((!cursor || BigInt(entry.id) < BigInt(cursor)) && (!actorId || entry.actorId === actorId)
         && (!entityId || entry.entityId === entityId) && (!start || new Date(entry.createdAt) >= start)
         && (!end || new Date(entry.createdAt) < end) && (!term || [entry.actorName, entry.actorId, entry.action,

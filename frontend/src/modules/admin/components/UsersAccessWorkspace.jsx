@@ -1,5 +1,5 @@
 import { ApiKeyDocumentation, ApiKeysWorkspace } from './ApiKeysWorkspace';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Shield } from 'lucide-react';
 import { useAuth } from '../../../app/providers/AuthProvider';
@@ -9,6 +9,7 @@ import { Badge } from '../../../components/ui/Badge';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { RowMenu } from '../../../components/ui/DataRow';
 import { AdminModal as Modal } from './AdminDialogs';
+import { PermissionGroups } from './PermissionGroups';
 import { adminApi } from '../adminApi';
 import { ProfileReviewWorkspace } from './ProfileReviewWorkspace';
 import { UserWorkspace } from './UserWorkspace';
@@ -80,14 +81,6 @@ function RolesWorkspace({ data, error, actor, reload }) {
   const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
-  const groups = useMemo(() => {
-    const grouped = new Map();
-    for (const permission of data?.catalogue || []) {
-      if (!grouped.has(permission.group)) grouped.set(permission.group, []);
-      grouped.get(permission.group).push(permission);
-    }
-    return [...grouped];
-  }, [data]);
   if (error) return <p role="alert">{error} <Button onClick={reload}>Try again</Button></p>;
   if (!data) return <p role="status">Loading roles…</p>;
   const roles = data.roles.filter(role => `${role.name} ${role.slug}`.toLowerCase().includes(search.trim().toLowerCase()));
@@ -136,15 +129,16 @@ function RolesWorkspace({ data, error, actor, reload }) {
           {['student', 'recruiter', 'admin'].map(portal => <option key={portal} value={portal}>{portal}</option>)}
         </select></label>
         <label>Badge colour<input type="color" value={editor.color} onChange={event => setEditor({ ...editor, color: event.target.value })} /></label>
-        {groups.map(([name, items]) => {
-          const ids = items.filter(item => can(actor, item.id)).map(item => item.id);
-          if (!ids.length) return null;
-          return <fieldset key={name}>
-            <legend>{name}</legend>
-            <label><input type="checkbox" checked={ids.every(id => editor.permissions.includes(id))} onChange={event => toggle(ids, event.target.checked)} /> Select all in {name}</label>
-            {items.filter(item => ids.includes(item.id)).map(item => <label key={item.id}><input type="checkbox" checked={editor.permissions.includes(item.id)} onChange={event => toggle([item.id], event.target.checked)} /> {item.label}</label>)}
-          </fieldset>;
-        })}
+        <PermissionGroups catalogue={data.catalogue.filter(item => can(actor, item.id))}
+          activeCount={`${editor.permissions.length} selected`}
+          groupAction={(name, items) => {
+            const ids = items.map(item => item.id);
+            return <label><input type="checkbox" checked={ids.every(id => editor.permissions.includes(id))}
+              onChange={event => toggle(ids, event.target.checked)} /> Select shown permissions in {name}</label>;
+          }}>
+          {item => <label><input type="checkbox" checked={editor.permissions.includes(item.id)}
+            onChange={event => toggle([item.id], event.target.checked)} /> <span>{item.label}<small>{item.id}</small></span></label>}
+        </PermissionGroups>
         {actionError && <p role="alert">{actionError}</p>}
         <Button type="submit" loading={busy}>Save role</Button>
       </form>}

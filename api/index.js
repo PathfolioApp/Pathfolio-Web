@@ -32,6 +32,7 @@ async function initialize() {
       await storyStore.initialize();
       await adminContentStore.initialize();
       await recruiterShareService.initialize();
+      await require('./src/modules/admin/recruitmentStore').initialize();
       await auditLogService.initialize();
       await adminUserService.ensureBootstrapAdmin(config);
     })().catch(error => {

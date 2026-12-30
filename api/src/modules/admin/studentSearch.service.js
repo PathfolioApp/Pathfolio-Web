@@ -2,6 +2,9 @@ const auth = require('../auth/auth.service');
 const access = require('../access/accessStore');
 const content = require('./adminContentStore');
 const resumes = require('../resumes/resumeStore');
+const recruiterShares = require('../recruiters/recruiterShare.service');
+const recruitment = require('./recruitmentStore');
+const profileEdits = require('../students/profileEdits');
 const studentStore = require('../students/studentStore');
 
 const clean = value => String(value || '').trim();/**
@@ -141,10 +144,14 @@ class StudentSearchService {
       error.statusCode = 404;
       throw error;
     }
-    const [profile, applications, resumeList] = await Promise.all([
+    const [profile, applications, resumeList, requests, categories, shares, recruitmentShares] = await Promise.all([
       access.resolve(auth.publicStudent(student)),
       content.listStudentApplications(id),
-      resumes.list(id)
+      resumes.list(id),
+      profileEdits.list({ studentId: id }),
+      resumes.listCategories(id),
+      recruiterShares.listShares({ studentId: id }),
+      recruitment.listShares({ studentId: id })
     ]);
     const jobs = new Map((await content.getJobPostsByIds(applications.map(item => item.jobPostId))).map(job => [job.id, job]));
     const base = `/api/admin/students/${encodeURIComponent(id)}/record`;
@@ -157,16 +164,33 @@ class StudentSearchService {
     const { personal, academic, familyContext, interests, achievements, internships, projects, social,
       profileSettings, onboarding, status, emailVerifiedAt, updatedAt, lastSeenAt, role,
       profileEditMode, mustChangePassword, consentChoices, savedSearches, permissions } = profile;
+    const publicShare = profileSettings?.publicShare;
     return {
       ...this.project(student),
       ...remapFiles({ personal, academic, familyContext, interests, achievements, internships, projects, social }),
       account: { status, role, permissions, emailVerifiedAt, updatedAt, lastSeenAt, profileEditMode,
         mustChangePassword, blocked: Boolean(student.blocked), ...(includeIp && { lastSeenIp: student.lastSeenIp }) },
-      activity: { onboarding, consentChoices, savedSearches },
+      activity: { onboarding, consentChoices, savedSearches, publicProfile: {
+        active: Boolean(publicShare?.tokenHash && !publicShare.revoked), viewCount: Number(publicShare?.viewCount || 0),
+        lastViewedAt: publicShare?.lastViewedAt, includeResume: Boolean(publicShare?.includeResume), bio: publicShare?.bio
+      } },
+      profileChangeRequests: requests.map(({ id, section, action, status, createdAt, updatedAt, note }) => ({
+        id, section, action, status, createdAt, updatedAt, note
+      })),
+      resumeCategories: categories,
+      recruiterActivity: shares.map(({ id: shareId, recruiterId, jobPostId, note, status, createdAt, recruiterViewedAt, recruiterFeedback }) => ({
+        id: shareId, recruiterId, jobPostId, note, status, createdAt, recruiterViewedAt,
+        feedback: recruiterFeedback.filter(item => item.studentId === id)
+      })),
+      recruitmentActivity: recruitmentShares.map(({ id: shareId, engagementId, companyId, recruiterId, roleTitle, status, createdAt, companyResponse, companyResponseNote }) => ({
+        id: shareId, engagementId, companyId, recruiterId, roleTitle, status, createdAt, companyResponse, companyResponseNote
+      })),
       preferences: Object.fromEntries(Object.entries(profileSettings || {}).filter(([key]) =>
         !['publicShare', 'publicProfile', 'savedSearches', 'consentChoices'].includes(key))),
-      applications: applications.map(({ id, jobPostId, resumeId, status, answers, internalNote, createdAt, updatedAt }) => ({
+      applications: applications.map(({ id, jobPostId, resumeId, status, answers, internalNote, createdAt, updatedAt, selectedResume, profileSnapshot }) => ({
         id, jobPostId, resumeId, status, answers, internalNote, createdAt, updatedAt,
+        selectedResume: selectedResume && { filename: selectedResume.filename, uploadedAt: selectedResume.uploadedAt },
+        profileSnapshot: profileSnapshot && Object.fromEntries(Object.entries(profileSnapshot).filter(([key]) => key !== 'selectedResume')),
         jobTitle: jobs.get(jobPostId)?.title, companyName: jobs.get(jobPostId)?.companyName
       })),
       resumes: resumeList.map(({ id: resumeId, filename, tags, category, analysis, extractedData, isDefault, uploadedAt, updatedAt, filepath, driveLink }) => ({

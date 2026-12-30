@@ -20,10 +20,13 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
+import { StudentRecord } from './StudentRecord';
+import { useAuth } from '../../../app/providers/AuthProvider';
+import { can } from '../../../app/config/roles';
 import { adminApi } from '../adminApi';
 import { Button } from '../../../components/ui/Button';
 import { AdminModal as Modal } from './AdminDialogs';
-import { PanelHeading, Empty } from '../utils/adminHelpers';
+import { Empty } from '../utils/adminHelpers';
 import './StudentSearchWorkspace.css';
 
 const emptyShare = { recruiterId: '', jobPostId: '', note: '' };
@@ -70,7 +73,9 @@ const DEFAULT_FILTERS = {
  * filter the student directory, select specific students, and share them
  * with a recruiter, optionally tied to a job posting.
  */
-export function StudentSearchWorkspace({ jobs }) {
+export function StudentSearchWorkspace() {
+  const { student: actor } = useAuth();
+  const [record, setRecord] = useState(null);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [results, setResults] = useState([]);
@@ -100,10 +105,9 @@ export function StudentSearchWorkspace({ jobs }) {
     setLoading(true);
     setError('');
     setSearched(true);
-    const activeFilters = currentFilters || filters;
     try {
       const data = await adminApi.searchStudents({
-        ...buildParams(activeFilters),
+        ...buildParams(currentFilters),
         limit: PAGE_SIZE,
         offset
       });
@@ -114,12 +118,12 @@ export function StudentSearchWorkspace({ jobs }) {
     } finally {
       setLoading(false);
     }
-  }, [filters, buildParams]);
+  }, [buildParams]);
 
   // Load initial students on mount
   useEffect(() => {
     runSearch(0, DEFAULT_FILTERS);
-  }, []);
+  }, [runSearch]);
 
   const updateFilter = field => event => {
     setFilters(prev => ({ ...prev, [field]: event.target.value }));
@@ -208,7 +212,7 @@ export function StudentSearchWorkspace({ jobs }) {
     downloadSpreadsheet(`pathfolio-students-${new Date().toISOString().slice(0, 10)}.csv`, rows);
   };
 
-  const loadMore = () => runSearch(results.length);
+  const loadMore = () => runSearch(results.length, filters);
 
   const openShareWizard = async () => {
     setShareOpen(true);
@@ -275,7 +279,7 @@ export function StudentSearchWorkspace({ jobs }) {
           className="pf-student-hero-bar"
           onSubmit={event => {
             event.preventDefault();
-            runSearch(0);
+            runSearch(0, filters);
           }}
         >
           <div className="pf-student-hero-bar__input-wrap">
@@ -510,7 +514,7 @@ export function StudentSearchWorkspace({ jobs }) {
                 <Button variant="outline" size="sm" onClick={handleResetFilters}>
                   Clear Filters
                 </Button>
-                <Button size="sm" icon={Search} loading={loading} onClick={() => runSearch(0)}>
+                <Button size="sm" icon={Search} loading={loading} onClick={() => runSearch(0, filters)}>
                   Apply Filters
                 </Button>
               </div>
@@ -729,6 +733,8 @@ export function StudentSearchWorkspace({ jobs }) {
                       )}
                     </div>
 
+                    {can(actor, 'student.detail.view') && <Button size="sm" variant="secondary" onClick={event => { event.stopPropagation(); setRecord(student); }}>Student details</Button>}
+
                     {/* Skills Chips */}
                     {student.skills?.length > 0 && (
                       <div className="pf-student-card__skills">
@@ -760,6 +766,7 @@ export function StudentSearchWorkspace({ jobs }) {
       </div>
 
       {/* Share with Recruiter Wizard Modal */}
+      {record && <StudentRecord account={record} onClose={() => setRecord(null)} />}
       <Modal
         isOpen={shareOpen}
         onClose={() => setShareOpen(false)}

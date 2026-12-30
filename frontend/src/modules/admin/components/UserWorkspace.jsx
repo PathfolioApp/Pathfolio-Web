@@ -1,3 +1,5 @@
+import { PermissionGroups } from './PermissionGroups';
+import { StudentRecord } from './StudentRecord';
 import { can } from '../../../app/config/roles';
 import { useAuth } from '../../../app/providers/AuthProvider';
 import React, { useEffect, useState } from 'react';
@@ -20,6 +22,7 @@ const accountFields = [
 
 export function UserWorkspace({ catalogue, onSectionRule }) {
   const { student } = useAuth();
+  const [record, setRecord] = useState(null);
   const [filters, setFilters] = useState(initialFilters);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -242,17 +245,20 @@ export function UserWorkspace({ catalogue, onSectionRule }) {
         footer={<Button loading={saving} onClick={saveOverrides}>Save overrides</Button>}>
         {overrides && <div className="pf-access-form">
           <p>A deny takes precedence over a grant.</p>
-          {catalogue.filter(item => can(student, item.id)).map(item => (
-            <label key={item.id}>{item.label}<select className="pf-admin-filter" value={overrides.deny.includes(item.id) ? 'deny' : overrides.grant.includes(item.id) ? 'grant' : ''}
+          <PermissionGroups catalogue={catalogue.filter(item => can(student, item.id))}
+            activeCount={`${overrides.grant.length} granted · ${overrides.deny.length} denied`}>
+            {item => <label><span>{item.label}<small>{item.id}</small></span><select className="pf-admin-filter" value={overrides.deny.includes(item.id) ? 'deny' : overrides.grant.includes(item.id) ? 'grant' : ''}
               onChange={event => {
                 const value = event.target.value;
                 setOverrides(old => ({ ...old, grant: value === 'grant' ? [...old.grant, item.id] : old.grant.filter(id => id !== item.id), deny: value === 'deny' ? [...old.deny, item.id] : old.deny.filter(id => id !== item.id) }));
               }}><option value="">Inherit from role</option><option value="grant">Grant</option><option value="deny">Deny</option></select></label>
-          ))}
+            }
+          </PermissionGroups>
           {actionError && <p role="alert">{actionError}</p>}
         </div>}
       </Modal>
 
+      {record && <StudentRecord account={record} onClose={() => setRecord(null)} />}
       <Modal isOpen={!!viewingUser} onClose={() => setViewingUser(null)} title="User details" maxWidth={720}>
         {viewingUser && (
           <div className="pf-admin-user-details">
@@ -261,6 +267,7 @@ export function UserWorkspace({ catalogue, onSectionRule }) {
               <div><h3>{viewingUser.fullName}</h3><p className="pf-admin-eyebrow">{viewingUser.role} · joined {viewingUser.createdAt ? new Date(viewingUser.createdAt).toLocaleDateString() : 'recently'}</p></div>
             </div>
 
+            {can(student, 'student.detail.view') && <Button variant="secondary" onClick={() => { setRecord(viewingUser); setViewingUser(null); }}>View full student record</Button>}
             {detailLoading && <p className="pf-admin-help">Loading full record…</p>}
             {detailError && <div className="pf-admin-error" role="alert">{detailError}</div>}
 

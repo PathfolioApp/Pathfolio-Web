@@ -76,6 +76,24 @@ test('native sessions, push devices and private student records use the existing
   await push.dispatch([student.id], fake);
   assert.equal(sends, 1);
 
+  const secondToken = (await login(student)).data.token;
+  await call('/mobile/devices', 200, { token: secondToken, method: 'POST', body: { token: device } });
+  await call('/mobile/devices', 200, { token: secondToken, method: 'DELETE', body: { token: device } });
+  await push.dispatch([student.id], fake);
+  assert.equal(sends, 1);
+  const batchSizes = [];
+  for (let index = 0; index < 101; index++) await push.register(secondToken, `ExpoPushToken[fixture-${index}]`);
+  await push.dispatch([student.id], async (_url, request) => {
+    const messages = JSON.parse(request.body);
+    batchSizes.push(messages.length);
+    assert.ok(messages.every(message => message.body === 'You have a new notification.'));
+    return Response.json({ data: messages.map(() => ({ status: 'ok' })) });
+  });
+  assert.deepEqual(batchSizes, [100, 1]);
+  await call('/auth/logout', 200, { token: secondToken, method: 'POST' });
+  await push.dispatch([student.id], fake);
+  assert.equal(sends, 1);
+
   const limited = (await login(member)).data.token;
   const administrator = (await login(admin)).data.token;
   await call('/admin/students', 200, { token: limited });
@@ -87,4 +105,11 @@ test('native sessions, push devices and private student records use the existing
   const logs = await call(`/admin/logs?entityId=${student.id}&search=opened`, 200, { token: administrator });
   assert.equal(logs.data.logs[0].actorId, admin.id);
   assert.equal(logs.data.logs[0].action, 'student.record.view');
+  await call(`/admin/students/${student.id}/record/resumes/1/file?mode=download`, 403, { token: limited });
+  await call(`/admin/students/${student.id}/record/resumes/1/file?mode=download`, 404, { token: administrator });
+  const role = await call('/admin/roles', 200, { token: administrator, method: 'POST', body: {
+    name: 'Fixture search role', portal: 'admin', permissions: ['student.search']
+  } });
+  const changes = await call(`/admin/logs?entityId=${role.data.role.id}&action=role.create`, 200, { token: administrator });
+  assert.deepEqual(changes.data.logs[0].context.after, ['student.search']);
 });

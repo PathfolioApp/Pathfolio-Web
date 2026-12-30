@@ -1,0 +1,5 @@
+.pf-android-download { display: none; }
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .pf-android-download { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 48px; color: #264e36; font-weight: 650; text-decoration: underline; text-underline-offset: 0.22em; }
+  .pf-android-download small { text-decoration: none; color: #48544f; }
+}

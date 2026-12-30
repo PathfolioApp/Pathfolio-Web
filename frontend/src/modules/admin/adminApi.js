@@ -56,6 +56,7 @@ export const adminApi = {
   reopenJobPost: id => request(`/job-posts/${id}/reopen`, { method: 'POST' }),
   // Admin-only student discovery & recruiter sharing.
   searchStudents: params => request(`/students?${new URLSearchParams(params).toString()}`),
+  studentRecord: (id, signal) => request(`/students/${encodeURIComponent(id)}/record`, { signal }),
   studentDetail: id => request(`/students/${id}`),
   recruiters: () => request('/recruiters'),
   shares: () => request('/shares'),
@@ -63,10 +64,10 @@ export const adminApi = {
   logs: params => request(`/logs?${new URLSearchParams(Object.entries(params).filter(([, value]) => String(value).trim() !== '')).toString()}`),
   uploadSignature: () => request('/uploads/signature', { method: 'POST' }),
   analyzeJobDescription: async data => {
-    const controller = new AbortController();
+    const controller = new window.AbortController();
     const timeout = setTimeout(() => controller.abort(),30000);
     try { return await request('/jd/analyze', { method: 'POST', body: JSON.stringify(data), signal:controller.signal }); }
-    catch (error) { if (error.name === 'AbortError') throw new Error('JD analysis timed out. Please try again.'); throw error; }
+    catch (error) { if (error.name === 'AbortError') throw new Error('JD analysis timed out. Please try again.', { cause: error }); throw error; }
     finally { clearTimeout(timeout); }
   },
   applications: jobPostId => request(`/applications${jobPostId ? `?jobPostId=${jobPostId}` : ''}`),

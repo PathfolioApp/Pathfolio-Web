@@ -1,3 +1,4 @@
+import { AndroidDownload } from '../components/ui/AndroidDownload';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { LogOut, ArrowLeft, Menu, X } from 'lucide-react';
@@ -154,6 +155,7 @@ export function PortalShell({ navItems = [], portalLinks, showBackButton = true,
             {sidebarNav(navigateFromNav)}
             <div className="pf-portal-account-actions">
               {portalLinks}
+              <AndroidDownload />
               <SignOutButton className="pf-side-signout">
                 <LogOut size={18} />Sign out
               </SignOutButton>

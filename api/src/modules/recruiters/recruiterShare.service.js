@@ -79,10 +79,21 @@ class RecruiterShareService {
   }
 
   async listShares(filter = {}) {
-    const all = this.pool
-      ? (await (async () => { const [rows] = await db.withRetry(() => this.pool.execute('SELECT * FROM recruiter_shares ORDER BY created_at DESC'), { label: 'listShares' }); return rows.map(row => this.row(row)); })())
-      : [...this.shares.values()].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map(row => this.row(row));
-    return all.filter(share => (!filter.recruiterId || share.recruiterId === filter.recruiterId) && (!filter.createdBy || share.createdBy === filter.createdBy));
+    const conditions = [];
+    const values = [];
+    if (filter.recruiterId) { conditions.push('recruiter_id=?'); values.push(filter.recruiterId); }
+    if (filter.createdBy) { conditions.push('created_by=?'); values.push(filter.createdBy); }
+    if (filter.studentId) { conditions.push('JSON_CONTAINS(student_ids, ?)'); values.push(JSON.stringify(filter.studentId)); }
+    if (this.pool) {
+      const where = conditions.length ? ' WHERE ' + conditions.join(' AND ') : '';
+      const [rows] = await db.withRetry(() => this.pool.execute('SELECT * FROM recruiter_shares' + where + ' ORDER BY created_at DESC', values), { label: 'listShares' });
+      return rows.map(row => this.row(row));
+    }
+    return [...this.shares.values()].map(row => this.row(row))
+      .filter(share => (!filter.recruiterId || share.recruiterId === filter.recruiterId)
+        && (!filter.createdBy || share.createdBy === filter.createdBy)
+        && (!filter.studentId || share.studentIds.includes(filter.studentId)))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   }
 
   /** Whitelisted, recruiter-safe projection of a student record. */

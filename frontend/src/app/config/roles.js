@@ -22,8 +22,7 @@ export const roleOf = student => {
 
 export const isAdmin = student => roleOf(student) === ROLES.ADMIN;
 export const isRecruiter = student => roleOf(student) === ROLES.RECRUITER || student?.isAdmin;
-export const can = (student, ...permissions) =>
-  Boolean(student && permissions.every(permission => student.permissions?.includes(permission)));
+export { can } from '../../../../shared/access/can.mjs';
 
 export const adminSections = {
   overview: ['portal.overview', 'user.view', 'job.view', 'company.view', 'application.view'],

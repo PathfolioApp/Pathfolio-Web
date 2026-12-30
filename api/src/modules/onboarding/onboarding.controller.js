@@ -58,7 +58,8 @@ class OnboardingController {
       if (result.success && result.student) {
         const student = await require('../students/studentStore').getStudentById(result.student.id);
         const session = await authService.register(student);
-        return res.status(200).json({ ...result, ...deliverSession(req, res, session.token, sessionCookieOptions) });
+        const delivery = deliverSession(req, res, session.token, sessionCookieOptions);
+        return res.status(200).json({ ...result, ...delivery, ...(delivery.token && { student: session.student }) });
       }
       return res.status(result.success ? 200 : 400).json(result);
     } catch (error) {

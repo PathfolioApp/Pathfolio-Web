@@ -54,19 +54,19 @@ router.get('/mine/:id/timeline', requirePermission('application.view'), async (r
     let job = null;
     try { job = await contentStore.getJobPost(app.jobPostId); } catch { /* archived */ }
     const auditService = require('../../shared/auditLog.service');
-    const audit = auditService.list ? await auditService.list({ entity: 'application', search: app.id, limit: 60 }) : [];
+    const audit = auditService.list ? await auditService.list({ entity: 'application', entityId: app.id, limit: 60 }) : [];
     const events = audit
       .filter(entry => entry.entityId === app.id)
-      .map(entry => ({ at: entry.createdAt, action: entry.action, detail: entry.detail, actor: entry.actorName || 'Placement team' }));
+      .map(entry => ({ at: entry.createdAt, action: entry.action, detail: entry.detail, actor: 'Placement team' }));
     res.json({
       success: true,
       timeline: {
         id: app.id,
         status: app.status,
         job: job ? { title: job.title, companyName: job.companyName || '' } : null,
-        events: events.length ? events : [
+        events: [
           { at: app.createdAt, action: 'application.created', detail: 'Application submitted', actor: 'You' },
-          ...(app.updatedAt !== app.createdAt ? [{ at: app.updatedAt, action: 'application.status', detail: `Moved to ${app.status}`, actor: 'Placement team' }] : [])
+          ...(events.length ? events.reverse() : app.updatedAt !== app.createdAt ? [{ at: app.updatedAt, action: 'application.status', detail: `Moved to ${app.status}`, actor: 'Placement team' }] : [])
         ]
       }
     });

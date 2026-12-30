@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { AndroidDownload } from '../../../components/ui/AndroidDownload';
 import { Header } from '../../../components/layout/Header';
 import { Footer } from '../../../components/layout/Footer';
 import { Button } from '../../../components/ui/Button';
@@ -39,6 +40,7 @@ export function LandingPage() {
   return (
     <div className="pf-landing">
       <Header />
+      <div className="container"><AndroidDownload /></div>
 
       <main>
         {/* HERO SECTION */}
