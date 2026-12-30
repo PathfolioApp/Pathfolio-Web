@@ -34,6 +34,31 @@
 
 ---
 
+## 🎨 Studio Mockups
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/web-portal-mockup.jpg" alt="Pathfolio Web Student Portal & Resume Studio Mockup" width="100%" />
+      <br />
+      <sub><strong>Student Portal & ATS Resume Studio</strong> — Live A4 PDF preview & section editor</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/admin-recruiter-mockup.jpg" alt="Pathfolio Admin T&P & Recruiter Portals Mockup" width="100%" />
+      <br />
+      <sub><strong>Admin T&P & Recruiter Portals</strong> — Campus moderation & curated candidate shortlists</sub>
+    </td>
+  </tr>
+</table>
+
+<div align="center">
+  <img src="docs/assets/mobile-showcase.jpg" alt="Pathfolio Android Companion Mockup" width="88%" />
+  <br />
+  <sub><strong>Pathfolio for Android</strong> — Student Dashboard, Placements, and Resume Studio</sub>
+</div>
+
+---
+
 ## 📸 Product Showcase
 
 ### Web Platform (`pathfolio.potenfyr.in`)
