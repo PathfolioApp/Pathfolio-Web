@@ -6,7 +6,7 @@
 - [x] 2. Users & Access
 - [x] 3. Profile edit modes
 - [x] 4. Personal API keys and documentation
-- [ ] 5. Announcements and news
+- [x] 5. Announcements and news
 - [ ] 6. Production hardening and UI fixes
 
 ## Baseline
@@ -41,3 +41,10 @@ Phase 3 build, copy, Story, JD, resume parser, async verification, T&P, recruitm
 Added `personal_api_keys` with hashed tokens, owner linkage, expiry, revocation, last-used time and rate counters. Personal keys work only on the read-only endpoints in the documentation registry and must be sent via Bearer authorization. The existing shared application key transports are preserved. Personal keys expire within 365 days, are limited to 120 calls per minute per key, and require the owner to retain admin portal access, key management permission and the applicable endpoint scope.
 
 Phase 4 build, copy, Story, JD, resume parser, async verification, T&P, recruitment and the three feature HTTP suites passed. The API key test calls every documented route and verifies scopes, response shapes, management-route rejection, rate headers, demotion, and revocation. Lint reported 70 errors and 37 warnings.
+
+
+## Phase 5 decisions
+
+Added `announcements` and `announcement_reads`. Selected roles, departments and batches are combined as an inclusive audience, and all delivery remains server-side. Publication and expiry use configured times without a scheduler. Reading the feed or notifications dispatches due announcements. The MySQL delivery claim and batched notification insert share one transaction. An update is notified once. The notification does not include audience-restricted content.
+
+Phase 5 build, copy, Story, JD, resume parser, async verification, T&P, recruitment and all four feature HTTP suites passed. Announcement coverage includes scheduled reads, one-time delivery, unread state, excluded audiences, safe links, expiry, edits and archive. Lint reported 70 errors and 37 warnings.

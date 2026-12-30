@@ -1,5 +1,9 @@
 const endpoints = [
   {
+    method: 'GET', path: '/api/announcements', scope: 'announcement.view', title: 'List campus announcements and news', parameters: [],
+    sample: { success: true, items: [], unreadCount: 0 }
+  },
+  {
     method: 'GET', path: '/api/profile', scope: 'profile.view', title: 'Get your profile', parameters: [],
     sample: { success: true, student: { id: 'student-id', personal: { fullName: 'Alex Student' }, academic: {} } }
   },

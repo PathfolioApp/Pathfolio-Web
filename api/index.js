@@ -1,3 +1,4 @@
+const announcementStore = require('./src/modules/announcements/announcementsStore');
 const personalKeys = require('./src/modules/access/personalKeys');
 const profileEdits = require('./src/modules/students/profileEdits');
 const accessStore = require('./src/modules/access/accessStore');
@@ -22,6 +23,7 @@ async function initialize() {
       await store.initialize();
       await accessStore.initialize();
       await personalKeys.initialize();
+      await announcementStore.initialize();
       await profileEdits.initialize();
       await storyStore.initialize();
       await adminContentStore.initialize();

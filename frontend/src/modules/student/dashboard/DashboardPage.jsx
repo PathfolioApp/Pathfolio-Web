@@ -1,3 +1,4 @@
+import { AnnouncementsPreview } from '../announcements/Announcements';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Award, BookOpen, BriefcaseBusiness, Check, CheckCircle2, Circle, FileText, FolderGit2, RefreshCw, User } from 'lucide-react';
@@ -95,6 +96,7 @@ export function DashboardPage() {
         </button>
       </div>
 
+      <AnnouncementsPreview />
       <section className="pf-dash-record" aria-labelledby="dashboard-record-title">
         <div className="pf-dash-section-heading"><div><p className="pf-dash-eyebrow">Journey overview</p><h2 id="dashboard-record-title">Your record so far</h2></div><Link to="/profile" className="pf-dash-text-link">View profile <ArrowRight size={15} aria-hidden="true" /></Link></div>
         <div className="pf-dash-record-grid">{records.map(({ label, count, icon: Icon, path, note }) => <Link to={path} key={label} className="pf-dash-card pf-dash-record-item"><div><Icon size={20} aria-hidden="true" /><span className={count === null ? "pf-dash-count-unknown" : undefined}>{count === null ? (current.loading ? '…' : 'Unavailable') : count}</span></div><h3>{label}</h3><p>{note}</p></Link>)}</div>

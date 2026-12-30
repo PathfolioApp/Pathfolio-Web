@@ -22,6 +22,7 @@ const recruitmentRoutes = require('./modules/admin/recruitment.routes');
 const recruiterRoutes = require('./modules/recruiters/recruiter.routes');
 const recruiterRecruitmentRoutes = require('./modules/recruiters/recruitment.routes');
 const recruiterHistoryRoutes = require('./modules/recruiters/recruitmentHistory.routes');
+const announcementRoutes = require('./modules/announcements/announcements.routes');
 const opportunityRoutes = require('./modules/applications/opportunity.routes');
 
 const app = express();
@@ -101,7 +102,7 @@ app.get('/api/health', (req, res) => {
 // rewrites each registered handler to hand its rejection to `next(err)`, which
 // lands in the error handler below instead of the crash dump. Mounting happens
 // after wrapping because a mounted sub-router is referenced by its parent layer.
-for (const router of [onboardingRoutes, authRoutes, profileRoutes, publicShareRoutes, storyRoutes, settingsRoutes, notificationRoutes, preferenceRoutes, resumeRoutes, adminRoutes, recruitmentRoutes, recruiterRoutes, recruiterRecruitmentRoutes, recruiterHistoryRoutes, opportunityRoutes]) {
+for (const router of [onboardingRoutes, authRoutes, profileRoutes, publicShareRoutes, storyRoutes, settingsRoutes, notificationRoutes, preferenceRoutes, resumeRoutes, adminRoutes, recruitmentRoutes, recruiterRoutes, recruiterRecruitmentRoutes, recruiterHistoryRoutes, opportunityRoutes, announcementRoutes]) {
   wrapRouter(router);
 }
 
@@ -120,6 +121,7 @@ app.use('/api/recruiter', recruiterRoutes);
 app.use('/api/recruiter/recruitment', recruiterRecruitmentRoutes);
 app.use('/api/recruiter/recruitment', recruiterHistoryRoutes);
 app.use('/api/opportunities', opportunityRoutes);
+app.use('/api/announcements', announcementRoutes);
 
 // 404 Handler for undefined API routes
 app.use((req, res) => {

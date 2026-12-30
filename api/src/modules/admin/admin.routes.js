@@ -1,3 +1,4 @@
+const announcements = require('../announcements/announcementsStore');
 const personalKeys = require('../access/personalKeys');
 const apiKeyRegistry = require('../access/apiKeyRegistry');
 const edits = require('../students/profileEdits');
@@ -209,5 +210,15 @@ router.delete('/api-keys/:id', requirePermission('apikey.manage'), (req, res) =>
   await personalKeys.revoke(req.student, req.params.id);
   return { revoked: true };
 }));
+
+router.get('/announcements', requirePermission('announcement.manage'), (req, res) => send(res, async () => ({
+  items: await announcements.listAdmin(), roles: (await access.list()).map(({ id, name }) => ({ id, name }))
+})));
+router.post('/announcements', requirePermission('announcement.manage'), (req, res) => send(res, async () => ({
+  item: await announcements.save(req.student, null, req.body)
+})));
+router.patch('/announcements/:id', requirePermission('announcement.manage'), (req, res) => send(res, async () => ({
+  item: await announcements.save(req.student, req.params.id, req.body)
+})));
 
 module.exports = router;

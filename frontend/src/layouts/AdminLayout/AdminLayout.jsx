@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
-import { LayoutDashboard, BriefcaseBusiness, Building2, Users, UserRound, FileSearch, GraduationCap, ShieldCheck, Search, Share2, History, Target } from 'lucide-react';
+import { LayoutDashboard, BriefcaseBusiness, Building2, Users, UserRound, FileSearch, GraduationCap, ShieldCheck, Search, Share2, History, Target, Bell } from 'lucide-react';
 import { PortalShell } from '../PortalShell';
 import { adminSections, can, isRecruiter } from '../../app/config/roles';
 import { useAuth } from '../../app/providers/AuthProvider';
@@ -28,6 +28,7 @@ export function AdminLayout() {
     { section: 'Administration' },
     [ShieldCheck, 'Placement policy', '/admin/policy'],
     [UserRound, 'Users & Access', '/admin/users'],
+    [Bell, 'Announcements', '/admin/announcements'],
     [History, 'Logs', '/admin/logs']
   ].filter(item => !Array.isArray(item) || can(student, ...adminSections[item[2].split('/')[2]]) || (item[2] === '/admin/users' && (can(student, 'role.manage') || can(student, 'profile.lock.manage') || can(student, 'profile.change.approve') || can(student, 'apikey.manage'))));
 

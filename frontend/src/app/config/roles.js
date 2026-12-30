@@ -36,6 +36,7 @@ export const adminSections = {
   shares: ['share.view'],
   policy: ['policy.manage'],
   users: ['user.view'],
+  announcements: ['announcement.manage'],
   logs: ['audit.view']
 };
 

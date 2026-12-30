@@ -1,3 +1,4 @@
+import { AnnouncementsPage } from '../../modules/student/announcements/Announcements';
 import React, { useEffect, lazy, Suspense } from 'react';
 import { Route, Routes, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '../providers/AuthProvider';
@@ -76,6 +77,7 @@ export function AppRoutes() {
 
       {/* Student portal (role: any signed-in user) */}
       <Route element={<RequireAuth><StudentLayout /></RequireAuth>}>
+        <Route path="/announcements" element={<RequirePermission permission="announcement.view"><AnnouncementsPage /></RequirePermission>} />
         <Route path="/dashboard" element={<Suspense fallback={<LoadingScreen />}><DashboardPage /></Suspense>} />
         <Route path="/story/demo" element={<Navigate to="/story" replace />} />
         <Route path="/story" element={<RequirePermission permission="story.view"><Suspense fallback={<LoadingScreen />}><StoryPage /></Suspense></RequirePermission>} />

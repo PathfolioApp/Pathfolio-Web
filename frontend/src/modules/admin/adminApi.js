@@ -16,6 +16,8 @@ export const adminApi = {
   apiKeyDocs: () => request('/api-keys/documentation'),
   createPersonalKey: data => request('/api-keys', { method: 'POST', body: JSON.stringify(data) }),
   revokePersonalKey: id => request(`/api-keys/${id}`, { method: 'DELETE' }),
+  announcements: () => request('/announcements'),
+  saveAnnouncement: (id, data) => request(id ? `/announcements/${id}` : '/announcements', { method: id ? 'PATCH' : 'POST', body: JSON.stringify(data) }),
   usersPage: filters => request(`/users/page?${new URLSearchParams(filters)}`),
   usersOverview: () => request('/users/overview'),
   async exportUsers(filters) {

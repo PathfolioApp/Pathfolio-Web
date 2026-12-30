@@ -12,6 +12,7 @@ import { JobWorkspace, JobFormDrawer } from './components/JobWorkspace';
 import { ApplicationWorkspace } from './components/ApplicationWorkspace';
 import { PlacementPolicyWorkspace } from './components/PlacementPolicyWorkspace';
 import { UsersAccessWorkspace } from './components/UsersAccessWorkspace';
+import { AnnouncementsWorkspace } from './components/AnnouncementsWorkspace';
 import { JDWorkspace } from './components/JDWorkspace';
 import { StudentSearchWorkspace } from './components/StudentSearchWorkspace';
 import { SharesWorkspace } from './components/SharesWorkspace';
@@ -40,6 +41,7 @@ const SECTION_META = {
   recruitment: { icon: Target, label: 'Recruitment' },
   policy: { icon: ShieldCheck, label: 'Placement policy' },
   users: { icon: UserPlus, label: 'Users & Access' },
+  announcements: { icon: FileSearch, label: 'Announcements' },
   logs: { icon: History, label: 'Logs' },
   jd: { icon: FileSearch, label: 'JD analyser' }
 };
@@ -53,6 +55,7 @@ const SECTION_DESCRIPTIONS = {
   recruitment: 'Plan outreach, coordinate drives, and follow every company relationship.',
   policy: 'Configure placement rules, offer limits, and resume sharing preferences.',
   users: 'Find campus accounts and manage roles and access.',
+  announcements: 'Publish campus announcements and news.',
   logs: 'Follow administrative activity with a clear record of who changed what.',
   jd: 'Understand a role’s requirements and find candidates with relevant experience.',
 };
@@ -371,6 +374,7 @@ export function AdminPage() {
       )}
       {tab === 'policy' && <PlacementPolicyWorkspace />}
       {tab === 'users' && <UsersAccessWorkspace />}
+      {tab === 'announcements' && <AnnouncementsWorkspace />}
       {tab === 'jd' && <JDWorkspace />}
       </TabFade>
     </main>

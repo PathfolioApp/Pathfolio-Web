@@ -1,0 +1,12 @@
+﻿.pf-announcements { max-width: 860px; margin: 0 auto; display: grid; gap: 1rem; }
+.pf-announcement-filters, .pf-announcement-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.pf-announcement-filters [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 1px; }
+.pf-announcement { padding: 1rem 1.2rem; border: 1px solid var(--border-subtle, #dce1da); border-radius: .7rem; background: var(--surface, #fff); scroll-margin-top: 5rem; }
+.pf-announcement:target { outline: 2px solid var(--text-secondary); }
+.pf-announcement-meta { color: var(--text-secondary); font-size: .85rem; }
+.pf-announcement-meta span { display: inline-flex; align-items: center; gap: .2rem; }
+.pf-announcement-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pf-announcement-preview { margin-bottom: 1rem; }
+.pf-announcement-preview > a { display: grid; gap: .2rem; padding: .55rem 0; text-decoration: none; }
+.pf-announcement-preview > a:hover strong { text-decoration: underline; }
+.pf-announcement-preview small { color: var(--text-secondary); }

@@ -1,6 +1,7 @@
+import { AnnouncementsContext, useAnnouncementsFeed } from '../../modules/student/announcements/Announcements';
 import React from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, User, BookOpen, Briefcase, FileText, Settings, GraduationCap, Building2, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, User, BookOpen, Briefcase, FileText, Settings, Bell, GraduationCap, Building2, ShieldCheck } from 'lucide-react';
 import { PortalShell } from '../PortalShell';
 import { can, isAdmin, isRecruiter } from '../../app/config/roles';
 import { useAuth } from '../../app/providers/AuthProvider';
@@ -16,21 +17,24 @@ export function StudentLayout() {
   const { student } = useAuth();
   const location = useLocation();
 
+  const feed = useAnnouncementsFeed(can(student, 'announcement.view'));
+  const unread = feed.data?.unreadCount;
   const navItems = [
     [LayoutDashboard, 'Dashboard', '/dashboard'],
     [User, 'My Profile', '/profile', 'profile.view'],
     [BookOpen, 'Story', '/story', 'story.view'],
     [Briefcase, 'Placement Portal', '/placement', 'opportunity.view'],
     [FileText, 'Resumes', '/resume', 'resume.view'],
+    [Bell, unread ? `Announcements (${unread})` : 'Announcements', '/announcements', 'announcement.view'],
     [Settings, 'Settings', '/settings']
   ].filter(item => !item[3] || can(student, item[3]));
 
   return (
-    <PortalShell navItems={navItems} portalLinks={<PortalSwitcher student={student} />}>
+    <AnnouncementsContext.Provider value={feed}><PortalShell navItems={navItems} portalLinks={<PortalSwitcher student={student} />}>
       <TabFade tabKey={location.pathname}>
         <Outlet />
       </TabFade>
-    </PortalShell>
+    </PortalShell></AnnouncementsContext.Provider>
   );
 }
 
