@@ -164,7 +164,7 @@ router.post('/saved-searches', requirePermission('opportunity.view'), async (req
     }
     const entry = { id: `ss_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, name, query, createdAt: new Date().toISOString() };
     student.savedSearches = [...savedSearches, entry].slice(-12);
-    await studentStore.saveStudent(student);
+    await studentStore.saveStudentFields(student, ['profileSettings']);
     res.status(201).json({ success: true, savedSearch: entry });
   } catch (error) {
     res.status(error.statusCode || 400).json({ success: false, message: error.message });
@@ -176,7 +176,7 @@ router.delete('/saved-searches/:id', requirePermission('opportunity.view'), asyn
     const student = await studentStore.getStudentById(req.student.id);
     const before = (student.savedSearches || []).length;
     student.savedSearches = (student.savedSearches || []).filter(s => s.id !== req.params.id);
-    await studentStore.saveStudent(student);
+    await studentStore.saveStudentFields(student, ['profileSettings']);
     res.json({ success: true, deleted: before !== student.savedSearches.length });
   } catch (error) {
     res.status(error.statusCode || 400).json({ success: false, message: error.message });

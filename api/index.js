@@ -1,3 +1,4 @@
+const profileEdits = require('./src/modules/students/profileEdits');
 const accessStore = require('./src/modules/access/accessStore');
 /**
  * Vercel serverless entrypoint.
@@ -19,6 +20,7 @@ async function initialize() {
     ready = (async () => {
       await store.initialize();
       await accessStore.initialize();
+      await profileEdits.initialize();
       await storyStore.initialize();
       await adminContentStore.initialize();
       await recruiterShareService.initialize();

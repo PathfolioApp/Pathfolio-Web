@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Shield } from 'lucide-react';
 import { useAuth } from '../../../app/providers/AuthProvider';
@@ -9,6 +9,7 @@ import { EmptyState } from '../../../components/ui/EmptyState';
 import { RowMenu } from '../../../components/ui/DataRow';
 import { AdminModal as Modal } from './AdminDialogs';
 import { adminApi } from '../adminApi';
+import { ProfileReviewWorkspace } from './ProfileReviewWorkspace';
 import { UserWorkspace } from './UserWorkspace';
 import './UsersAccessWorkspace.css';
 
@@ -22,9 +23,10 @@ export function UsersAccessWorkspace() {
   const mayViewUsers = can(student, 'user.view');
   const tabs = [
     ...(mayViewUsers ? [['overview', 'Overview'], ['users', 'Users']] : []),
-    ...(mayManageRoles ? [['roles', 'Roles']] : [])
+    ...(mayManageRoles ? [['roles', 'Roles']] : []),
+    ...(can(student, 'profile.lock.manage') || can(student, 'profile.change.approve') ? [['profile', 'Profile editing']] : [])
   ];
-  const active = tabs.some(([id]) => id === params.get('access')) ? params.get('access') : mayViewUsers ? 'users' : 'roles';
+  const active = tabs.some(([id]) => id === params.get('access')) ? params.get('access') : mayViewUsers ? 'users' : tabs[0]?.[0];
 
   useEffect(() => {
     if (!mayManageRoles) return;
@@ -41,6 +43,7 @@ export function UsersAccessWorkspace() {
     </nav>
     {active === 'overview' && <UsersOverview />}
     {active === 'users' && <UserWorkspace catalogue={roles?.catalogue || []} />}
+    {active === 'profile' && <ProfileReviewWorkspace />}
     {active === 'roles' && <RolesWorkspace data={roles} error={rolesError} actor={student} reload={() => setRevision(value => value + 1)} />}
   </>;
 }

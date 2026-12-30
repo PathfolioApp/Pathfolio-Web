@@ -1,3 +1,4 @@
+const edits = require('../students/profileEdits');
 const directory = require('./userDirectory');
 const { requirePermission } = require('../../shared/permissions');
 const router = require('express').Router();
@@ -173,6 +174,24 @@ router.patch('/users/:id/permissions', requirePermission('role.manage', 'user.up
     return access.setOverrides(actor, account, req.body);
   });
   return { overrides };
+}));
+
+router.get('/profile-edit/rules', requirePermission('profile.lock.manage'), (req, res) => send(res, async () => ({ rules: await edits.listRules(), sections: edits.sections })));
+router.put('/profile-edit/rules', requirePermission('profile.lock.manage'), (req, res) => send(res, async () => {
+  await edits.setRule(req.student, req.body);
+  return { rules: await edits.listRules() };
+}));
+router.get('/profile-edit/requests', requirePermission('profile.change.approve'), (req, res) => send(res, async () => ({ requests: await edits.list({ status: req.query.status || 'pending' }) })));
+router.post('/profile-edit/requests/review', requirePermission('profile.change.approve'), (req, res) => send(res, async () => {
+  const { ids, decision, note } = req.body;
+  if (!['approve', 'reject'].includes(decision) || !Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some(id => typeof id !== 'string')) throw new Error('Select valid requests and a decision.');
+  let succeeded = 0;
+  const failures = [];
+  for (const id of new Set(ids)) {
+    try { await edits.decide(req.student, id, decision, note); succeeded++; }
+    catch (error) { failures.push({ id, message: error.message }); }
+  }
+  return { succeeded, failures };
 }));
 
 module.exports = router;

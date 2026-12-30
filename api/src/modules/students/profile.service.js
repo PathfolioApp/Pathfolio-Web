@@ -2,6 +2,30 @@ const crypto = require('crypto');
 const store = require('./studentStore');
 const auth = require('../auth/auth.service');
 const r2Service = require('../resumes/r2.service');
+const { active, context } = require('./profileDraft');
+
+async function readStudent(id) {
+  return active(id)?.student || store.getStudentById(id);
+}
+
+async function saveStudent(student, fields) {
+  if (active(student.id)) return;
+  if (fields && store.saveStudentFields) return store.saveStudentFields(student, fields);
+  return store.saveStudent(student);
+}
+
+async function putFile(buffer, key, contentType) {
+  const draft = context.getStore();
+  if (draft) draft.uploads.push(key);
+  return r2Service.uploadFile(buffer, key, contentType);
+}
+
+async function removeFile(key) {
+  const draft = context.getStore();
+  if (draft) draft.deletes.push(key);
+  else await r2Service.deleteFile(key);
+}
+
 const email = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value || '');
 const academicFields = [
   'department', 'batchYear', 'degreeProgram', 'graduationYear', 'currentSemester',
@@ -111,10 +135,10 @@ const sortProjects = (projects) => {
 };
 class ProfileService {
   async current(id) { return auth.getStudentForSession((await store.createSession(id))); }
-  async get(id) { return this.safe(await store.getStudentById(id)); }
+  async get(id) { return this.safe(await readStudent(id)); }
   safe(student) { return auth.publicStudent ? auth.publicStudent(student) : student; }
   async update(id, section, values) {
-    const student = await store.getStudentById(id); if (!student) throw new Error('Student not found.');
+    const student = await readStudent(id); if (!student) throw new Error('Student not found.');
     if (section === 'personal') {
       if (values.fullName !== undefined && values.fullName.trim().length < 2) throw new Error('Full name must be at least 2 characters.');
       if (values.dateOfBirth !== undefined && values.dateOfBirth !== '') {
@@ -180,11 +204,11 @@ class ProfileService {
     }
     else if (section === 'familyContext') { const details = String(values.details || '').trim(); if (details && !values.consentGiven) throw new Error('Explicit consent is required before saving sensitive context.'); student.familyContext = details ? { details, consentGiven: true } : { details: '', consentGiven: false }; }
     else if (section === 'profileSettings') student.profileSettings = { ...this.defaultSettings(), ...(student.profileSettings || {}), ...values, fieldVisibility: { ...(student.profileSettings?.fieldVisibility || {}), ...(values.fieldVisibility || {}) } };
-    await store.saveStudent(student); return this.safe(student);
+    await saveStudent(student, [section]); return this.safe(student);
   }
   defaultSettings() { return { visibility: 'private', fieldVisibility: { personal: 'student', academic: 'student', interests: 'shareable', achievements: 'shareable', familyContext: 'student' } }; }
   async achievement(id, achievement, achievementId) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     const tidy = {
       title: String(achievement.title || '').trim(),
       category: String(achievement.category || 'General').trim(),
@@ -200,11 +224,11 @@ class ProfileService {
     } else {
       student.achievements.push({ id: `ach_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, ...tidy, createdAt: now, updatedAt: now });
     }
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.safe(student);
   }
   async deleteAchievement(id, achievementId) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     const exists = student.achievements.some(a => a.id === achievementId);
     if (!exists) {
       const error = new Error('Achievement not found.');
@@ -212,20 +236,20 @@ class ProfileService {
       throw error;
     }
     student.achievements = student.achievements.filter(a => a.id !== achievementId);
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.safe(student);
   }
-  async changePassword(id, currentPassword, newPassword) { const student = await store.getStudentById(id); if (!currentPassword || !newPassword) throw new Error('Current and new passwords are required.'); if (newPassword.length < 8) throw new Error('New password must be at least 8 characters.'); if (!await auth.verifyPassword(currentPassword, student.passwordHash)) throw new Error('Your current password is incorrect.'); student.passwordHash = await auth.hashPassword(newPassword); await store.saveStudent(student); }
+  async changePassword(id, currentPassword, newPassword) { const student = await readStudent(id); if (!currentPassword || !newPassword) throw new Error('Current and new passwords are required.'); if (newPassword.length < 8) throw new Error('New password must be at least 8 characters.'); if (!await auth.verifyPassword(currentPassword, student.passwordHash)) throw new Error('Your current password is incorrect.'); student.passwordHash = await auth.hashPassword(newPassword); await saveStudent(student, ['passwordHash']); }
   async setAvatar(id, avatarUrl) {
-    const student = await store.getStudentById(id); if (!student) throw new Error('Student not found.');
+    const student = await readStudent(id); if (!student) throw new Error('Student not found.');
     const url = String(avatarUrl || '').trim();
     if (url && !/^https:\/\//.test(url)) throw new Error('Avatar must be a secure URL.');
     student.personal = { ...student.personal, avatarUrl: url };
-    await store.saveStudent(student); return this.safe(student);
+    await saveStudent(student); return this.safe(student);
   }
   safe(student) { return auth.publicStudent ? auth.publicStudent(student) : student; }
   async deleteAccount(id) {
-    const student = await store.getStudentById(id); if (!student) throw new Error('Student not found.');
+    const student = await readStudent(id); if (!student) throw new Error('Student not found.');
     if (student.isAdmin) throw new Error('The administrator account cannot be deleted here.');
     await store.deleteUser(id);
   }
@@ -238,7 +262,7 @@ class ProfileService {
     }
     validatePdfBuffer(file.buffer);
 
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -251,9 +275,9 @@ class ProfileService {
 
     if (type === 'tenth_marksheet') {
       const oldKey = student.academic.tenthMarksheet?.key;
-      const key = `students/${id}/academic/10th_marksheet_${Date.now()}.pdf`;
-      await r2Service.uploadFile(file.buffer, key, 'application/pdf');
-      if (oldKey) await r2Service.deleteFile(oldKey).catch(() => {});
+      const key = `students/${id}/academic/10th_marksheet_${crypto.randomUUID()}.pdf`;
+      await putFile(file.buffer, key, 'application/pdf');
+      if (oldKey) await removeFile(oldKey).catch(() => {});
       student.academic.tenthMarksheet = {
         fileId,
         key,
@@ -263,9 +287,9 @@ class ProfileService {
       };
     } else if (type === 'twelfth_marksheet') {
       const oldKey = student.academic.twelfthMarksheet?.key;
-      const key = `students/${id}/academic/12th_marksheet_${Date.now()}.pdf`;
-      await r2Service.uploadFile(file.buffer, key, 'application/pdf');
-      if (oldKey) await r2Service.deleteFile(oldKey).catch(() => {});
+      const key = `students/${id}/academic/12th_marksheet_${crypto.randomUUID()}.pdf`;
+      await putFile(file.buffer, key, 'application/pdf');
+      if (oldKey) await removeFile(oldKey).catch(() => {});
       student.academic.twelfthMarksheet = {
         fileId,
         key,
@@ -284,10 +308,10 @@ class ProfileService {
       let semIndex = semesters.findIndex(s => Number(s.semester) === semNum);
       const semId = semIndex >= 0 ? semesters[semIndex].id : `sem_${semNum}_${Date.now()}`;
       const oldKey = semIndex >= 0 ? semesters[semIndex].transcript?.key : null;
-      const key = `students/${id}/academic/sem_${semNum}_transcript_${Date.now()}.pdf`;
+      const key = `students/${id}/academic/sem_${semNum}_transcript_${crypto.randomUUID()}.pdf`;
 
-      await r2Service.uploadFile(file.buffer, key, 'application/pdf');
-      if (oldKey) await r2Service.deleteFile(oldKey).catch(() => {});
+      await putFile(file.buffer, key, 'application/pdf');
+      if (oldKey) await removeFile(oldKey).catch(() => {});
 
       const transcriptMeta = {
         fileId,
@@ -317,12 +341,12 @@ class ProfileService {
       throw error;
     }
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
   async deleteAcademicDocument(id, { type, semesterId, semester }) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -332,17 +356,17 @@ class ProfileService {
 
     if (type === 'tenth_marksheet') {
       const oldKey = student.academic.tenthMarksheet?.key;
-      if (oldKey) await r2Service.deleteFile(oldKey).catch(() => {});
+      if (oldKey) await removeFile(oldKey).catch(() => {});
       delete student.academic.tenthMarksheet;
     } else if (type === 'twelfth_marksheet') {
       const oldKey = student.academic.twelfthMarksheet?.key;
-      if (oldKey) await r2Service.deleteFile(oldKey).catch(() => {});
+      if (oldKey) await removeFile(oldKey).catch(() => {});
       delete student.academic.twelfthMarksheet;
     } else if (type === 'semester_transcript') {
       const semesters = Array.isArray(student.academic.semesters) ? [...student.academic.semesters] : [];
       const semIndex = semesters.findIndex(s => s.id === semesterId || Number(s.semester) === Number(semester));
       if (semIndex >= 0 && semesters[semIndex].transcript?.key) {
-        await r2Service.deleteFile(semesters[semIndex].transcript.key).catch(() => {});
+        await removeFile(semesters[semIndex].transcript.key).catch(() => {});
         semesters[semIndex] = { ...semesters[semIndex], transcript: null };
         student.academic.semesters = semesters;
       }
@@ -352,12 +376,12 @@ class ProfileService {
       throw error;
     }
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
   async getAcademicDocument(id, { type, semesterId, semester }) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -419,7 +443,7 @@ class ProfileService {
     const cleanCgpa = parseScore(cgpa, 'CGPA');
     const cleanYear = academicYear ? String(academicYear).trim().slice(0, 30) : '';
 
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -452,12 +476,12 @@ class ProfileService {
     semesters.sort((a, b) => Number(a.semester) - Number(b.semester));
     student.academic.semesters = semesters;
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
   async deleteSemester(id, semesterId) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -476,11 +500,11 @@ class ProfileService {
 
     const [removed] = semesters.splice(semIndex, 1);
     if (removed?.transcript?.key) {
-      await r2Service.deleteFile(removed.transcript.key).catch(() => {});
+      await removeFile(removed.transcript.key).catch(() => {});
     }
 
     student.academic.semesters = semesters;
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
@@ -593,7 +617,7 @@ class ProfileService {
   }
 
   async addInternship(id, data) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -613,12 +637,12 @@ class ProfileService {
     student.internships = Array.isArray(student.internships) ? [...student.internships] : [];
     student.internships = sortInternships([...student.internships, newInternship]);
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
   async editInternship(id, internshipId, data) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -644,12 +668,12 @@ class ProfileService {
     };
     student.internships = sortInternships(student.internships);
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
   async deleteInternship(id, internshipId) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -666,10 +690,10 @@ class ProfileService {
 
     const [removed] = student.internships.splice(index, 1);
     if (removed?.certificate?.key) {
-      await r2Service.deleteFile(removed.certificate.key).catch(() => {});
+      await removeFile(removed.certificate.key).catch(() => {});
     }
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
@@ -688,7 +712,7 @@ class ProfileService {
     }
     validatePdfBuffer(file.buffer);
 
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -708,10 +732,10 @@ class ProfileService {
     const ext = 'pdf';
     const sanitizedName = sanitizeDocFilename(file.originalname, `certificate_${internshipId}.pdf`);
     const fileId = `cert_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-    const key = `students/${id}/internships/cert_${internshipId}_${Date.now()}.pdf`;
+    const key = `students/${id}/internships/cert_${internshipId}_${crypto.randomUUID()}.pdf`;
 
-    await r2Service.uploadFile(file.buffer, key, 'application/pdf');
-    if (oldKey) await r2Service.deleteFile(oldKey).catch(() => {});
+    await putFile(file.buffer, key, 'application/pdf');
+    if (oldKey) await removeFile(oldKey).catch(() => {});
 
     student.internships[index] = {
       ...current,
@@ -726,12 +750,12 @@ class ProfileService {
       updatedAt: new Date().toISOString(),
     };
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
   async deleteInternshipCertificate(id, internshipId) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -748,7 +772,7 @@ class ProfileService {
 
     const current = student.internships[index];
     if (current.certificate?.key) {
-      await r2Service.deleteFile(current.certificate.key).catch(() => {});
+      await removeFile(current.certificate.key).catch(() => {});
     }
 
     student.internships[index] = {
@@ -757,12 +781,12 @@ class ProfileService {
       updatedAt: new Date().toISOString(),
     };
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
   async getInternshipCertificate(id, internshipId) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -864,7 +888,7 @@ class ProfileService {
   }
 
   async addProject(id, data) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -884,12 +908,12 @@ class ProfileService {
     student.projects = Array.isArray(student.projects) ? [...student.projects] : [];
     student.projects = sortProjects([...student.projects, newProject]);
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
   async editProject(id, projectId, data) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -915,12 +939,12 @@ class ProfileService {
     };
     student.projects = sortProjects(student.projects);
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
   async deleteProject(id, projectId) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -937,10 +961,10 @@ class ProfileService {
 
     const [removed] = student.projects.splice(index, 1);
     if (removed?.document?.key) {
-      await r2Service.deleteFile(removed.document.key).catch(() => {});
+      await removeFile(removed.document.key).catch(() => {});
     }
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
@@ -959,7 +983,7 @@ class ProfileService {
     }
     validatePdfBuffer(file.buffer);
 
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -978,10 +1002,10 @@ class ProfileService {
     const oldKey = current.document?.key;
     const sanitizedName = sanitizeDocFilename(file.originalname, `project_${projectId}.pdf`);
     const fileId = `projdoc_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-    const key = `students/${id}/projects/doc_${projectId}_${Date.now()}.pdf`;
+    const key = `students/${id}/projects/doc_${projectId}_${crypto.randomUUID()}.pdf`;
 
-    await r2Service.uploadFile(file.buffer, key, 'application/pdf');
-    if (oldKey) await r2Service.deleteFile(oldKey).catch(() => {});
+    await putFile(file.buffer, key, 'application/pdf');
+    if (oldKey) await removeFile(oldKey).catch(() => {});
 
     student.projects[index] = {
       ...current,
@@ -996,12 +1020,12 @@ class ProfileService {
       updatedAt: new Date().toISOString(),
     };
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
   async deleteProjectDocument(id, projectId) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;
@@ -1018,7 +1042,7 @@ class ProfileService {
 
     const current = student.projects[index];
     if (current.document?.key) {
-      await r2Service.deleteFile(current.document.key).catch(() => {});
+      await removeFile(current.document.key).catch(() => {});
     }
 
     student.projects[index] = {
@@ -1027,12 +1051,12 @@ class ProfileService {
       updatedAt: new Date().toISOString(),
     };
 
-    await store.saveStudent(student);
+    await saveStudent(student);
     return this.get(id);
   }
 
   async getProjectDocument(id, projectId) {
-    const student = await store.getStudentById(id);
+    const student = await readStudent(id);
     if (!student) {
       const error = new Error('Student not found.');
       error.statusCode = 404;

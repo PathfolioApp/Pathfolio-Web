@@ -1,8 +1,14 @@
 import { apiUrl, apiHeaders } from '../../../../app/services/apiClient.js';
 
-async function request(path, options = {}) { const res = await fetch(apiUrl(path), { ...options, credentials: 'include', headers: apiHeaders({ 'Content-Type': 'application/json', ...(options.headers || {}) }) }); const data = await res.json().catch(() => ({})); if (!res.ok) throw new Error(data.message || 'Unable to save your changes.'); return data; }
+async function request(path, options = {}) { const res = await fetch(apiUrl(path), { ...options, credentials: 'include', headers: apiHeaders({ 'Content-Type': 'application/json', ...(options.headers || {}) }) }); const data = await res.json().catch(() => ({})); if (!res.ok) throw new Error(data.message || 'Unable to save your changes.'); return reportPending(data); }
+function reportPending(data) {
+  if (data.pending) window.dispatchEvent(new window.Event('pathfolio:profile-change'));
+  return data;
+}
 export const profileApi = {
   get: () => request('/api/profile'),
+  editState: () => request('/api/profile/edit-state'),
+  requestDecision: (id, decision) => request(`/api/profile/change-requests/${id}/${decision}`, { method: 'POST' }),
   update: (section, data) => request(`/api/profile/${section}`, { method: 'PATCH', body: JSON.stringify(data) }),
   addAchievement: data => request('/api/profile/achievements', { method: 'POST', body: JSON.stringify(data) }),
   editAchievement: (id,data) => request(`/api/profile/achievements/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
@@ -46,7 +52,7 @@ export async function uploadAcademicDocument(file, type, semester) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.message || 'Unable to upload document.');
-  return data;
+  return reportPending(data);
 }
 
 export async function uploadAvatarImage(file) {
@@ -57,6 +63,10 @@ export async function uploadAvatarImage(file) {
   formData.append('timestamp', signed.timestamp);
   formData.append('folder', signed.folder);
   formData.append('signature', signed.signature);
+  if (signed.publicId) {
+    formData.append('public_id', signed.publicId);
+    formData.append('overwrite', 'false');
+  }
   const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: 'POST', body: formData });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error?.message || 'Unable to upload the image. Try a smaller file.');
@@ -71,6 +81,10 @@ export async function uploadCompanyLogo(file) {
   formData.append('timestamp', signed.timestamp);
   formData.append('folder', signed.folder);
   formData.append('signature', signed.signature);
+  if (signed.publicId) {
+    formData.append('public_id', signed.publicId);
+    formData.append('overwrite', 'false');
+  }
   const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: 'POST', body: formData });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error?.message || 'Unable to upload company logo. Try a smaller image.');
@@ -88,7 +102,7 @@ export async function uploadInternshipCertificate(internshipId, file) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.message || 'Unable to upload internship certificate.');
-  return data;
+  return reportPending(data);
 }
 
 export async function uploadProjectThumbnail(file) {
@@ -99,6 +113,10 @@ export async function uploadProjectThumbnail(file) {
   formData.append('timestamp', signed.timestamp);
   formData.append('folder', signed.folder);
   formData.append('signature', signed.signature);
+  if (signed.publicId) {
+    formData.append('public_id', signed.publicId);
+    formData.append('overwrite', 'false');
+  }
   const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: 'POST', body: formData });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error?.message || 'Unable to upload project thumbnail. Try a smaller image.');
@@ -116,6 +134,6 @@ export async function uploadProjectDocument(projectId, file) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.message || 'Unable to upload project document.');
-  return data;
+  return reportPending(data);
 }
 

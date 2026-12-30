@@ -257,7 +257,7 @@ class OnboardingService {
 
     student.completedAt = new Date().toISOString();
     student.status = 'onboarding_completed';
-    await studentStore.saveStudent(student);
+    await studentStore.saveStudentFields(student, ['onboarding', 'status']);
 
     return {
       success: true,

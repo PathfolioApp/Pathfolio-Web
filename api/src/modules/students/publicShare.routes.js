@@ -102,7 +102,7 @@ router.post('/me', auth, requirePermission('profile.share'), async (req, res) =>
     revoked: false
   };
   student.profileSettings = { ...(student.profileSettings || {}), publicShare: share };
-  await studentStore.saveStudent(student);
+  await studentStore.saveStudentFields(student, ['profileSettings']);
   await auditLog.record({
     actorId: student.id,
     actorName: student.personal?.fullName || 'Student',
@@ -126,7 +126,7 @@ router.patch('/me', auth, requirePermission('profile.share'), async (req, res) =
   if (req.body?.includeResume !== undefined) share.includeResume = Boolean(req.body.includeResume);
   if (req.body?.bio !== undefined) share.bio = clean(req.body.bio).slice(0, 500);
   student.profileSettings.publicShare = share;
-  await studentStore.saveStudent(student);
+  await studentStore.saveStudentFields(student, ['profileSettings']);
   res.json({ success: true, share: { enabled: true, createdAt: share.createdAt, viewCount: Number(share.viewCount || 0), includeResume: Boolean(share.includeResume), bio: share.bio || '' } });
 });
 
@@ -138,7 +138,7 @@ router.delete('/me', auth, requirePermission('profile.share'), async (req, res) 
   share.revokedAt = new Date().toISOString();
   share.tokenHash = null; // hard-invalidates the old link immediately
   student.profileSettings.publicShare = share;
-  await studentStore.saveStudent(student);
+  await studentStore.saveStudentFields(student, ['profileSettings']);
   await auditLog.record({
     actorId: student.id,
     actorName: student.personal?.fullName || 'Student',
@@ -167,7 +167,7 @@ router.get('/p/:token', async (req, res) => {
     share.viewCount = Number(share.viewCount || 0) + 1;
     share.lastViewedAt = new Date().toISOString();
     student.profileSettings.publicShare = share;
-    await studentStore.saveStudent(student);
+    await studentStore.saveStudentFields(student, ['profileSettings']);
   } catch { /* view counting is non-critical */ }
   const payload = { success: true, profile: publicProjection(student) };
   if (share.includeResume) {

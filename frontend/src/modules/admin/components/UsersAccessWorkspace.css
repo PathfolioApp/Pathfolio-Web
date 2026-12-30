@@ -41,3 +41,9 @@
 .pf-access-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .75rem; }
 .pf-access-totals div { padding: 1rem; border: 1px solid var(--border-subtle, #dce1da); border-radius: .7rem; }
 .pf-access-totals dd { margin: .2rem 0 0; font-size: 1.5rem; font-weight: 700; }
+.pf-change-request { padding: .7rem; border: 1px solid var(--border-subtle, #dce1da); border-radius: .5rem; }
+.pf-change-request summary { cursor: pointer; padding: .35rem; }
+.pf-change-comparison { display: grid; gap: .5rem; margin: .6rem 0; }
+.pf-change-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: .65rem; }
+.pf-change-values > div { min-width: 0; padding: .5rem; border: 1px solid var(--border-subtle, #dce1da); }
+.pf-change-values pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .25rem 0; }

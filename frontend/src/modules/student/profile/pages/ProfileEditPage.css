@@ -1,0 +1,6 @@
+﻿
+.pf-edit-policy-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.pf-edit-readonly .pf-doc-upload-dropzone { pointer-events: none; opacity: .65; }
+.pf-profile-change-list summary { padding: .35rem 0; cursor: pointer; }
+.pf-profile-change-list pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pf-profile-change-list .pf-change-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: .7rem; }

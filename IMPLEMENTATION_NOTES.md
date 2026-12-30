@@ -4,7 +4,7 @@
 
 - [x] 1. Permissions and roles
 - [x] 2. Users & Access
-- [ ] 3. Profile edit modes
+- [x] 3. Profile edit modes
 - [ ] 4. Personal API keys and documentation
 - [ ] 5. Announcements and news
 - [ ] 6. Production hardening and UI fixes
@@ -27,3 +27,10 @@ Phase 1 checks passed for build, copy, Story (34 pass, 1 skip), JD, resume parse
 The legacy full list remains at `GET /api/admin/users`; the workspace uses a dedicated paginated endpoint. The current app contained CSV import but no rendered add-user form. The workspace now includes both. Email verification records the time when a verification link is redeemed. Accounts without evidence of verification display as unverified. Last-seen data is throttled to five minutes and last-seen IP is present only on authorized directory and detail responses. CSV export excludes IP addresses and escapes formula-leading cells. The API keys tab will be introduced with its working page in Phase 4.
 
 Phase 2 build, copy, Story, JD, resume parser, async verification, T&P, recruitment and Users & Access HTTP checks passed.
+
+
+## Phase 3 decisions
+
+Added `profile_edit_rules` and `profile_change_requests`. User-section rules take priority over a user-wide mode. Department and batch rules use the stricter of their effective modes. The default remains open editing. Profile changes use existing service validation on a draft and store only the affected paths. Review compares those paths against the live record before applying the patch. R2 uploads are private and unreachable from the profile before review. Cloudinary approval uploads use signed, owner-bound IDs so rejection or withdrawal can clean up those uploads. If a hosted cleanup fails after the decision, the API logs it. Conflict requests must be withdrawn and recreated against the live values. Previously rejected or withdrawn non-file requests can be resubmitted if their original values still match.
+
+Phase 3 build, copy, Story, JD, resume parser, async verification, T&P, recruitment and the Access and Profile HTTP suites passed. The profile suite exercised 23 mutation routes in both modes, plus upload signing in Locked mode, file cleanup, conflict handling and approval beside an unrelated live edit. Lint reported 70 errors and 37 warnings.

@@ -1,3 +1,5 @@
+import { editSectionFor, useProfileEditState } from '../services/profileEditState';
+import { can } from '../../../../app/config/roles';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -84,6 +86,9 @@ function formatDateMonthYear(dateStr) {
 }
 
 export function ProfilePage() {
+  const editState = useProfileEditState();
+
+
   const { student } = useAuth();
   const personal = student.personal;
   const academic = student.academic;
@@ -228,9 +233,9 @@ export function ProfilePage() {
                   </a>
                 ))}
                 {!hasAnySocial && (
-                  <Link to="/profile/edit#social" className="pf-hero-add-social-btn">
+                  <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#social" className="pf-hero-add-social-btn">
                     <ExternalLink size={12} /> Add LinkedIn & Coding Profiles
-                  </Link>
+                  </ProfileEditLink>
                 )}
               </div>
             );
@@ -248,9 +253,9 @@ export function ProfilePage() {
             <div className="pf-completeness-fill" style={{ width: `${percent}%` }} />
           </div>
         </div>
-        <Link className="pf-hero-edit-btn" to="/profile/edit">
+        <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} className="pf-hero-edit-btn" to="/profile/edit">
           <Edit3 size={16} /> Edit profile
-        </Link>
+        </ProfileEditLink>
       </div>
     </section>
     <p className="pf-profile-intro">Everything you’ve shared so far, in one place.</p>
@@ -262,7 +267,7 @@ export function ProfilePage() {
             <UserCheck size={18} />
             <span>Personal information</span>
           </div>
-          <Link to="/profile/edit" className="pf-section-link">Edit</Link>
+          <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit" className="pf-section-link">Edit</ProfileEditLink>
         </div>
         <div className="pf-info-list">
           <div className="pf-info-row">
@@ -298,7 +303,7 @@ export function ProfilePage() {
             <GraduationCap size={18} />
             <span>Academic identity</span>
           </div>
-          <Link to="/profile/edit#academic" className="pf-section-link">Edit</Link>
+          <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#academic" className="pf-section-link">Edit</ProfileEditLink>
         </div>
         <div className="pf-info-list">
           <div className="pf-info-row">
@@ -411,7 +416,7 @@ export function ProfilePage() {
               Pre-requisite academic background records for recruitment screening
             </p>
           </div>
-          <Link to="/profile/edit#schooling" className="pf-section-link">Manage schooling & marksheets</Link>
+          <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#schooling" className="pf-section-link">Manage schooling & marksheets</ProfileEditLink>
         </div>
         <div className="pf-schooling-showcase">
           {/* 10th Standard */}
@@ -510,7 +515,7 @@ export function ProfilePage() {
               Semester-wise grade performance and official transcripts
             </p>
           </div>
-          <Link to="/profile/edit#semesters" className="pf-section-link">Manage semester results</Link>
+          <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#semesters" className="pf-section-link">Manage semester results</ProfileEditLink>
         </div>
         {academic.semesters && academic.semesters.length > 0 ? (
           <div className="pf-transcripts-table-wrapper" role="region" aria-label="Semester results and transcripts" tabIndex={0}>
@@ -567,9 +572,9 @@ export function ProfilePage() {
         ) : (
           <div className="pf-profile-empty-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', background: '#f4f7f4', border: '1px dashed #cfdacf', borderRadius: '10px', marginTop: '12px' }}>
             <p className="pf-empty" style={{ margin: 0 }}>No semester records or transcripts uploaded yet.</p>
-            <Link to="/profile/edit#semesters" className="pf-btn-subtle">
+            <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#semesters" className="pf-btn-subtle">
               Add semester results
-            </Link>
+            </ProfileEditLink>
           </div>
         )}
       </section>
@@ -581,7 +586,7 @@ export function ProfilePage() {
             <ShieldCheck size={18} />
             <span>Academic eligibility</span>
           </div>
-          <Link to="/profile/edit#eligibility" className="pf-section-link">Edit</Link>
+          <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#eligibility" className="pf-section-link">Edit</ProfileEditLink>
         </div>
         <div className="pf-eligibility-grid">
           <div><dt>Graduation year</dt><dd>{displayValue(academic.graduationYear)}</dd></div>
@@ -612,7 +617,7 @@ export function ProfilePage() {
               Verified online presence, algorithmic platforms, repositories, and portfolios
             </p>
           </div>
-          <Link to="/profile/edit#social" className="pf-section-link">Manage profiles</Link>
+          <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#social" className="pf-section-link">Manage profiles</ProfileEditLink>
         </div>
 
         {(() => {
@@ -626,9 +631,9 @@ export function ProfilePage() {
                 <Globe size={28} style={{ color: '#889e8e' }} />
                 <p>No social or coding profiles linked yet</p>
                 <span>Connect your LinkedIn, GitHub, LeetCode, and personal portfolio to showcase your online presence to recruiters.</span>
-                <Link to="/profile/edit#social" className="pf-btn-subtle" style={{ marginTop: '8px' }}>
+                <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#social" className="pf-btn-subtle" style={{ marginTop: '8px' }}>
                   Add profiles now
-                </Link>
+                </ProfileEditLink>
               </div>
             );
           }
@@ -702,9 +707,9 @@ export function ProfilePage() {
               Corporate internships, research engagements, and technical apprenticeships
             </p>
           </div>
-          <Link to="/profile/edit#internships" className="pf-section-link">
+          <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#internships" className="pf-section-link">
             {internships.length ? 'Edit' : 'Add internship'}
-          </Link>
+          </ProfileEditLink>
         </div>
 
         {internships.length ? (
@@ -848,9 +853,9 @@ export function ProfilePage() {
         ) : (
           <div className="pf-profile-empty-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', background: '#f4f7f4', border: '1px dashed #cfdacf', borderRadius: '10px', marginTop: '12px' }}>
             <p className="pf-empty" style={{ margin: 0 }}>No internships or corporate experience added yet.</p>
-            <Link to="/profile/edit#internships" className="pf-btn-subtle">
+            <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#internships" className="pf-btn-subtle">
               Add your first internship
-            </Link>
+            </ProfileEditLink>
           </div>
         )}
       </section>
@@ -896,7 +901,7 @@ export function ProfilePage() {
                 </button>
               </div>
             )}
-            <Link to="/profile/edit#projects" className="pf-section-link">Manage projects</Link>
+            <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#projects" className="pf-section-link">Manage projects</ProfileEditLink>
           </div>
         </div>
 
@@ -1075,9 +1080,9 @@ export function ProfilePage() {
         ) : (
           <div className="pf-profile-empty-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', background: '#f4f7f4', border: '1px dashed #cfdacf', borderRadius: '10px', marginTop: '12px' }}>
             <p className="pf-empty" style={{ margin: 0 }}>No projects added yet.</p>
-            <Link to="/profile/edit#projects" className="pf-btn-subtle">
+            <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#projects" className="pf-btn-subtle">
               Add your first project
-            </Link>
+            </ProfileEditLink>
           </div>
         )}
       </section>
@@ -1097,7 +1102,7 @@ export function ProfilePage() {
               Milestones, certifications, competitions, and recognized credentials
             </p>
           </div>
-          <Link to="/profile/edit#achievements" className="pf-section-link">Add achievement</Link>
+          <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#achievements" className="pf-section-link">Add achievement</ProfileEditLink>
         </div>
         {achievements.length ? (
           <>
@@ -1141,7 +1146,7 @@ export function ProfilePage() {
             <Compass size={18} />
             <span>Hobbies</span>
           </div>
-          <Link to="/profile/edit#interests" className="pf-section-link">Edit</Link>
+          <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#interests" className="pf-section-link">Edit</ProfileEditLink>
         </div>
         <Tags values={student.interests.hobbies} empty="Your interests will appear here as you add them." />
       </section>
@@ -1153,7 +1158,7 @@ export function ProfilePage() {
             <Sparkles size={18} />
             <span>Passions & interests</span>
           </div>
-          <Link to="/profile/edit#interests" className="pf-section-link">Edit</Link>
+          <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#interests" className="pf-section-link">Edit</ProfileEditLink>
         </div>
         <Tags values={student.interests.passions} empty="Your interests will appear here as you add them." />
       </section>
@@ -1189,4 +1194,9 @@ export function ProfilePage() {
       />
     </div>
   </div>;
+}
+function ProfileEditLink({ to, state, canEdit, children, ...props }) {
+  const section = editSectionFor(to.split('#')[1] || 'personal');
+  if (!canEdit || state?.modes[section] === 'locked') return <span className={props.className} aria-disabled="true" title="Editing is locked for this section.">Read only</span>;
+  return <Link to={to} {...props}>{children}</Link>;
 }

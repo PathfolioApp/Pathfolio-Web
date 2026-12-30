@@ -1,3 +1,6 @@
+import { useContext } from 'react';
+import { ProfileEditPolicy, editSectionFor, useProfileEditState } from '../services/profileEditState';
+import { ChangeComparison, sectionLabels } from '../../../../components/ui/ChangeComparison';
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -154,6 +157,7 @@ function AcademicDocUploader({ label, doc, onUpload, onDelete, uploading }) {
 
 export function ProfileEditPage() {
   const { student, refresh } = useAuth();
+  const editState = useProfileEditState();
   const location = useLocation();
   const navigate = useNavigate();
   const [message, setMessage] = useState('');
@@ -234,9 +238,9 @@ export function ProfileEditPage() {
     setMessage('');
     setSavingSection(section);
     try {
-      await profileApi.update(section, data);
+      const result = await profileApi.update(section, data);
       await refresh();
-      setMessage('Saved. Your profile is up to date.');
+      setMessage(result.pending ? 'Submitted for approval.' : 'Saved. Your profile is up to date.');
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -461,10 +465,12 @@ export function ProfileEditPage() {
     </div>
     {createPortal(<div className={`pf-edit-toast-region${toastLeaving ? ' pf-edit-toast-region--leaving' : ''}`} aria-live="polite">{message && <div className="pf-edit-toast" role="status">{message}</div>}{error && <div className="pf-edit-toast pf-edit-toast--error" role="alert">{error}</div>}</div>, document.body)}
 
+    <ProfileEditPolicy.Provider value={editState.state}>
+    <ProfileChangeRequests {...editState} />
     <section className="pf-edit-section">
       <h2>Profile picture</h2>
       <p style={{ marginBottom: '14px' }}>Used across your profile, portals, and applications.</p>
-      <AvatarEditor name={student.personal.fullName} currentUrl={student.personal.avatarUrl || ''} onSaved={refresh} />
+      <AvatarEditor name={student.personal.fullName} currentUrl={student.personal.avatarUrl || ''} disabled={editState.state?.modes.personal === 'locked'} onSaved={refresh} />
     </section>
 
     <EditSection id="personal" title="Personal information" note="Your email and roll number are linked to your institutional identity and can't be changed here." onSave={() => save('personal', personal)} saving={savingSection === 'personal'}>
@@ -1385,23 +1391,58 @@ export function ProfileEditPage() {
         setMessage(editingProjectData ? 'Project updated successfully.' : 'New project added successfully.');
       }}
     />
+    </ProfileEditPolicy.Provider>
   </div>;
 }
 
 function EditSection({ id, title, note, onSave, saveLabel = 'Save changes', saving = false, headerAction, children }) {
+  const state = useContext(ProfileEditPolicy);
+  const section = editSectionFor(id);
+  const mode = state?.modes[section];
+  const pending = state?.requests.filter(item => item.section === section && item.status === 'pending') || [];
   return (
-    <section id={id} className="pf-edit-section pf-edit-section--target">
+    <section id={id} className={`pf-edit-section pf-edit-section--target ${mode === 'locked' ? 'pf-edit-readonly' : ''}`}>
       <div className="pf-edit-section__heading">
         <h2>{title}</h2>
-        {headerAction}
+        {mode !== 'locked' && headerAction}
       </div>
+      {mode === 'locked' && <p className="pf-edit-section__note">Editing is locked for this section.</p>}
+      {mode === 'approval' && <p className="pf-edit-section__note">Changes need approval before appearing on your profile.</p>}
+      {!!pending.length && <p className="pf-edit-section__note" role="status">Pending approval ? {pending.length} {pending.length === 1 ? 'request' : 'requests'}</p>}
       {note && <p className="pf-edit-section__note">{note}</p>}
-      <div className="pf-edit-fields">{children}</div>
+      <fieldset className="pf-edit-policy-fields" disabled={mode === 'locked'}><div className="pf-edit-fields">{children}</div></fieldset>
       {onSave && (
-        <button className="pf-save" disabled={saving} onClick={onSave}>
-          {saving ? 'Saving...' : saveLabel}
+        <button className="pf-save" disabled={saving || mode === 'locked'} onClick={onSave}>
+          {saving ? 'Saving...' : mode === 'approval' ? 'Submit for approval' : saveLabel}
         </button>
       )}
     </section>
   );
+}
+
+function ProfileChangeRequests({ state, error, reload }) {
+  const [actionError, setActionError] = useState('');
+  const [working, setWorking] = useState('');
+  async function decide(request, decision) {
+    setActionError('');
+    setWorking(request.id);
+    try { await profileApi.requestDecision(request.id, decision); reload(); }
+    catch (failure) { setActionError(failure.message); }
+    finally { setWorking(''); }
+  }
+  if (error) return <p role="alert">{error} <button type="button" onClick={reload}>Try again</button></p>;
+  const requests = state?.requests.filter(request => request.status !== 'approved') || [];
+  if (!requests.length) return null;
+  return <details className="pf-edit-section pf-profile-change-list" open>
+    <summary>Profile change requests</summary>
+    {actionError && <p role="alert">{actionError}</p>}
+    {requests.map(request => <details key={request.id}>
+      <summary>{sectionLabels[request.section]} ? {request.status === 'pending' ? 'Pending approval' : request.status} ? {new Date(request.createdAt).toLocaleDateString()}</summary>
+      <ChangeComparison request={request} />
+      {request.note && <p>{request.note}</p>}
+      {request.status === 'conflict' && <p>Withdraw this request and edit the current values to submit it again.</p>}
+      {['pending', 'conflict'].includes(request.status) && <button type="button" disabled={Boolean(working)} onClick={() => decide(request, 'withdraw')}>Withdraw request</button>}
+      {request.canResubmit && <button type="button" disabled={Boolean(working)} onClick={() => decide(request, 'resubmit')}>Resubmit request</button>}
+    </details>)}
+  </details>;
 }

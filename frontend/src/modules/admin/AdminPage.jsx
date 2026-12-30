@@ -71,7 +71,7 @@ export function AdminPage() {
 
   // Use the parameter from the URL, default to overview if it doesn't match
   const tab = TAB_IDS.includes(tabParam) ? tabParam : 'overview';
-  const allowed = can(student, ...adminSections[tab]) || (tab === 'users' && can(student, 'role.manage'));
+  const allowed = can(student, ...adminSections[tab]) || (tab === 'users' && (can(student, 'role.manage') || can(student, 'profile.lock.manage') || can(student, 'profile.change.approve')));
   const [overview, setOverview] = useState(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [overviewError, setOverviewError] = useState('');
