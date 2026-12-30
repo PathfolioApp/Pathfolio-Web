@@ -1,11 +1,17 @@
 package `in`.potenfyr.pathfolio
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.messaging.FirebaseMessaging
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -13,7 +19,9 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var pendingPermission: MethodChannel.Result? = null
+    private var pendingGoogleSignIn: MethodChannel.Result? = null
     private var channel: MethodChannel? = null
+    private var authChannel: MethodChannel? = null
     private val notificationManager get() = NotificationManagerCompat.from(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -48,14 +56,45 @@ class MainActivity : FlutterActivity() {
         PathfolioMessagingService.events = { event ->
             runOnUiThread { channel?.invokeMethod(event, null) }
         }
+        authChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pathfolio/auth")
+        authChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "available" -> result.success(FirebaseApp.getApps(this).isNotEmpty())
+                "signInWithGoogle" -> startGoogleSignIn(result)
+                "signInWithEmail" -> {
+                    val email = call.argument<String>("email")?.trim().orEmpty()
+                    val password = call.argument<String>("password").orEmpty()
+                    signInWithFirebaseEmail(email, password, result)
+                }
+                "signOut" -> {
+                    if (FirebaseApp.getApps(this).isNotEmpty()) {
+                        FirebaseAuth.getInstance().signOut()
+                        val clientIdRes = resources.getIdentifier("default_web_client_id", "string", packageName)
+                        if (clientIdRes != 0) {
+                            val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                                .requestIdToken(getString(clientIdRes))
+                                .requestEmail()
+                                .build()
+                            GoogleSignIn.getClient(this, gso).signOut()
+                        }
+                    }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         PathfolioMessagingService.events = null
         pendingPermission?.success(false)
         pendingPermission = null
+        pendingGoogleSignIn?.error("cancelled", "Sign-in interrupted.", null)
+        pendingGoogleSignIn = null
         channel?.setMethodCallHandler(null)
         channel = null
+        authChannel?.setMethodCallHandler(null)
+        authChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -66,6 +105,106 @@ class MainActivity : FlutterActivity() {
             intent.removeExtra("screen")
             channel?.invokeMethod("opened", null)
         }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 1803) {
+            val pending = pendingGoogleSignIn ?: return
+            pendingGoogleSignIn = null
+            if (resultCode != Activity.RESULT_OK || data == null) {
+                pending.error("cancelled", "Google sign-in was cancelled.", null)
+                return
+            }
+            try {
+                val account = GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException::class.java)
+                val idToken = account.idToken
+                if (idToken.isNullOrBlank()) {
+                    pending.error("auth", "Google sign-in did not return an ID token.", null)
+                    return
+                }
+                FirebaseAuth.getInstance()
+                    .signInWithCredential(GoogleAuthProvider.getCredential(idToken, null))
+                    .addOnCompleteListener { authTask ->
+                        if (!authTask.isSuccessful) {
+                            pending.error("auth", authTask.exception?.message ?: "Firebase sign-in failed.", null)
+                            return@addOnCompleteListener
+                        }
+                        val user = FirebaseAuth.getInstance().currentUser
+                        if (user == null) {
+                            pending.error("auth", "Firebase user unavailable.", null)
+                            return@addOnCompleteListener
+                        }
+                        user.getIdToken(true).addOnCompleteListener { tokenTask ->
+                            if (tokenTask.isSuccessful && !tokenTask.result?.token.isNullOrBlank()) {
+                                pending.success(tokenTask.result?.token)
+                            } else {
+                                pending.error("token", tokenTask.exception?.message ?: "Unable to fetch Firebase ID token.", null)
+                            }
+                        }
+                    }
+            } catch (error: ApiException) {
+                pending.error("auth", "Google sign-in failed (code ${error.statusCode}).", null)
+            }
+        }
+    }
+
+    private fun startGoogleSignIn(result: MethodChannel.Result) {
+        if (FirebaseApp.getApps(this).isEmpty()) {
+            result.error("unavailable", "Firebase is unavailable in this build.", null)
+            return
+        }
+        val clientIdRes = resources.getIdentifier("default_web_client_id", "string", packageName)
+        if (clientIdRes == 0) {
+            result.error("unavailable", "Google Sign-In client ID is not configured.", null)
+            return
+        }
+        if (pendingGoogleSignIn != null) {
+            result.error("busy", "A Google sign-in is already in progress.", null)
+            return
+        }
+        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(getString(clientIdRes))
+            .requestEmail()
+            .build()
+        pendingGoogleSignIn = result
+        @Suppress("DEPRECATION")
+        startActivityForResult(GoogleSignIn.getClient(this, gso).signInIntent, 1803)
+    }
+
+    private fun signInWithFirebaseEmail(email: String, password: String, result: MethodChannel.Result) {
+        if (FirebaseApp.getApps(this).isEmpty()) {
+            result.error("unavailable", "Firebase is unavailable in this build.", null)
+            return
+        }
+        if (email.isEmpty() || password.isEmpty()) {
+            result.error("invalid", "Enter your email and password.", null)
+            return
+        }
+        FirebaseAuth.getInstance().signInWithEmailAndPassword(email, password)
+            .addOnCompleteListener { authTask ->
+                if (!authTask.isSuccessful) {
+                    result.error("auth", authTask.exception?.message ?: "Invalid institutional email or password.", null)
+                    return@addOnCompleteListener
+                }
+                val user = FirebaseAuth.getInstance().currentUser
+                if (user == null) {
+                    result.error("auth", "Firebase user unavailable.", null)
+                    return@addOnCompleteListener
+                }
+                if (!user.isEmailVerified) {
+                    user.sendEmailVerification()
+                    result.error("unverified", "Verify your email address using the link sent to your inbox, then sign in again.", null)
+                    return@addOnCompleteListener
+                }
+                user.getIdToken(true).addOnCompleteListener { tokenTask ->
+                    if (tokenTask.isSuccessful && !tokenTask.result?.token.isNullOrBlank()) {
+                        result.success(tokenTask.result?.token)
+                    } else {
+                        result.error("token", tokenTask.exception?.message ?: "Unable to fetch Firebase ID token.", null)
+                    }
+                }
+            }
     }
 
     private fun requestNotificationPermission(result: MethodChannel.Result) {

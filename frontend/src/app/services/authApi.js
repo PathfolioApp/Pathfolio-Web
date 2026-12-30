@@ -9,6 +9,7 @@ async function request(path, options = {}) {
 export const authApi = {
   me: () => request('/me'),
   login: (email, password) => request('/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  firebaseLogin: idToken => request('/firebase', { method: 'POST', body: JSON.stringify({ idToken }) }),
   logout: () => request('/logout', { method: 'POST' }),
   forgotPassword: email => request('/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
   resetPassword: (token, password) => request('/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),

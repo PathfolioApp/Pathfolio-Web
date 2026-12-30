@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'ui.dart';
+
+const authChannel = MethodChannel('pathfolio/auth');
 
 const email = FieldSpec(
   'email',
@@ -24,9 +27,58 @@ const confirmation = FieldSpec(
   min: 8,
 );
 
-class SignIn extends StatelessWidget {
+class SignIn extends StatefulWidget {
   const SignIn(this.session, {super.key});
   final Session session;
+
+  @override
+  State<SignIn> createState() => _SignInState();
+}
+
+class _SignInState extends State<SignIn> {
+  bool firebaseAvailable = false;
+  bool busy = false;
+  String? googleError;
+
+  @override
+  void initState() {
+    super.initState();
+    authChannel
+        .invokeMethod<bool>('available')
+        .then((value) {
+          if (mounted && value == true) {
+            setState(() => firebaseAvailable = true);
+          }
+        })
+        .catchError((Object _) {});
+  }
+
+  Future<void> signInWithGoogle() async {
+    setState(() {
+      busy = true;
+      googleError = null;
+    });
+    try {
+      final idToken = await authChannel.invokeMethod<String>(
+        'signInWithGoogle',
+      );
+      if (idToken == null || idToken.isEmpty) {
+        throw const ApiException('Google sign-in did not return a token.');
+      }
+      await widget.session.adoptFirebaseToken(idToken);
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(() => googleError = error.message ?? 'Google sign-in failed.');
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => googleError = error.toString());
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
@@ -80,30 +132,68 @@ class SignIn extends StatelessWidget {
                     ],
                     button: 'Sign in',
                     submit: (values) async {
-                      final result = await session.api.request(
-                        '/api/auth/login',
-                        method: 'POST',
-                        body: values,
-                        authenticated: false,
-                      );
-                      await session.adopt(record(result));
+                      try {
+                        final result = await widget.session.api.request(
+                          '/api/auth/login',
+                          method: 'POST',
+                          body: values,
+                          authenticated: false,
+                        );
+                        await widget.session.adopt(record(result));
+                      } on ApiException catch (error) {
+                        if (!firebaseAvailable || error.status != 401) rethrow;
+                        try {
+                          final idToken = await authChannel
+                              .invokeMethod<String>('signInWithEmail', {
+                                'email': str(values['email']),
+                                'password': str(values['password']),
+                              });
+                          if (idToken == null || idToken.isEmpty) rethrow;
+                          await widget.session.adoptFirebaseToken(idToken);
+                        } on PlatformException catch (fbError) {
+                          throw ApiException(
+                            fbError.message ?? error.message,
+                            error.status,
+                          );
+                        }
+                      }
                     },
                   ),
+                  if (firebaseAvailable) ...[
+                    if (googleError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        googleError!,
+                        style: const TextStyle(color: Color(0xFFB3261E)),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: busy ? null : signInWithGoogle,
+                      child: Text(
+                        busy ? 'Signing in…' : 'Continue with Google',
+                      ),
+                    ),
+                  ],
                   TextButton(
-                    onPressed: () =>
-                        openPage(context, AccountScreen(session, 'forgot')),
+                    onPressed: () => openPage(
+                      context,
+                      AccountScreen(widget.session, 'forgot'),
+                    ),
                     child: const Text('Forgot password?'),
                   ),
                 ],
               ),
               OutlinedButton(
-                onPressed: () =>
-                    openPage(context, AccountScreen(session, 'register')),
+                onPressed: () => openPage(
+                  context,
+                  AccountScreen(widget.session, 'register'),
+                ),
                 child: const Text('Create student account'),
               ),
               TextButton(
                 onPressed: () =>
-                    openPage(context, AccountScreen(session, 'verify')),
+                    openPage(context, AccountScreen(widget.session, 'verify')),
                 child: const Text('Verify institutional email'),
               ),
             ],

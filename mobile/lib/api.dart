@@ -292,4 +292,16 @@ class Session extends ChangeNotifier {
     await api.request('/api/auth/logout', method: 'POST');
     await clear();
   }
+
+  Future<void> adoptFirebaseToken(String idToken) async {
+    final result = record(
+      await api.request(
+        '/api/auth/firebase',
+        method: 'POST',
+        body: {'idToken': idToken},
+        authenticated: false,
+      ),
+    );
+    await adopt(result);
+  }
 }

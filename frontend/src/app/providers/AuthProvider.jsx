@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { authApi } from '../services/authApi';
+import { signOutFirebase } from '../services/firebaseAuth';
 
 // Initial session reads can share a short-lived request. Explicit refreshes
 // (including those after profile saves) must fetch fresh student data.
@@ -65,14 +66,21 @@ export function AuthProvider({ children }) {
     return data.student;
   };
 
+  const loginWithFirebase = async idToken => {
+    const data = await authApi.firebaseLogin(idToken);
+    meCacheRef.current = { at: Date.now(), promise: Promise.resolve({ student: data.student }) };
+    setStudent(data.student);
+    return data.student;
+  };
+
   const logout = async () => {
-    await authApi.logout();
-    meCacheRef.current = { at: 0, promise: null };
+    await Promise.allSettled([authApi.logout(), signOutFirebase()]);
+    meCacheRef.current = { at: Date.now(), promise: null };
     setStudent(null);
   };
 
   return (
-    <AuthContext.Provider value={{ student, loading, login, logout, refresh, authenticated: Boolean(student) }}>
+    <AuthContext.Provider value={{ student, loading, login, loginWithFirebase, logout, refresh, authenticated: Boolean(student) }}>
       {children}
     </AuthContext.Provider>
   );

@@ -19,7 +19,7 @@ const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 function checkCookieOrigin(req, res, next) {
   if (safeMethods.has(req.method)) return next();
   const sessionCookie = cookieToken(req) !== undefined;
-  const startsSession = ['/api/auth/login', '/api/onboarding/register', '/api/onboarding/verify-email'].includes(req.path);
+  const startsSession = ['/api/auth/login', '/api/auth/firebase', '/api/onboarding/register', '/api/onboarding/verify-email'].includes(req.path);
   if (!sessionCookie && !startsSession) return next();
   let origin = req.get('origin');
   if (!origin && req.get('referer')) {

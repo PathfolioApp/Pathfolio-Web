@@ -1,6 +1,7 @@
 const express = require('express');
 const authenticate = require('../../shared/authenticate');
 const auth = require('./auth.service');
+const firebaseService = require('./firebase.service');
 const store = require('../students/studentStore');
 const resets = require('./passwordResets');
 const config = require('../../config');
@@ -26,6 +27,20 @@ function sessionResponse(student) {
   } : active;
   return { success: true, student: visible, role: visible?.role || null, permissions: visible?.permissions || [] };
 }
+
+router.get('/providers', (req, res) => {
+  res.json({ success: true, firebase: { enabled: firebaseService.isConfigured() } });
+});
+
+router.post('/firebase', loginLimiter, async (req, res) => {
+  try {
+    const { student, token } = await auth.loginWithFirebase(req.body?.idToken, req.get('user-agent') || '');
+    await touchLastSeen(student, req.ip);
+    res.json({ ...sessionResponse(student), ...deliverSession(req, res, token, cookieOptions) });
+  } catch (error) {
+    res.status(error.statusCode || 401).json({ success: false, message: error.message });
+  }
+});
 
 router.post('/login', loginLimiter, async (req, res) => {
   try {

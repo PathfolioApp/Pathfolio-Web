@@ -1,7 +1,10 @@
 const crypto = require('crypto');
 const passwordResets = require('./passwordResets');
+const firebaseService = require('./firebase.service');
 const access = require('../access/accessStore');
 const studentStore = require('../students/studentStore');
+
+const INSTITUTIONAL_EMAIL_PATTERN = /^([a-z0-9]+)@kiit\.ac\.in$/i;
 
 const enrichAcademicDocuments = (academic) => {
   if (!academic) return academic;
@@ -178,6 +181,60 @@ class AuthService {
     return { student: await access.resolve(publicStudent(student)), token };
   }
   async register(student) { return { student: await access.resolve(publicStudent(student)), token: await studentStore.createSession(student.id) }; }
+  async loginWithFirebase(idToken, userAgent) {
+    const identity = await firebaseService.verifyIdToken(idToken);
+    let student = await studentStore.getStudentByEmail(identity.email);
+    if (student) {
+      if (student.blocked) {
+        throw Object.assign(new Error('This account has been blocked by the institution. Please contact your PathfolioApp administrator.'), { statusCode: 403 });
+      }
+      const token = await studentStore.createSession(student.id, userAgent);
+      if (!token) throw Object.assign(new Error('Unable to create session. Please try again.'), { statusCode: 401 });
+      return { student: await access.resolve(publicStudent(student)), token };
+    }
+
+    const match = identity.email.match(INSTITUTIONAL_EMAIL_PATTERN);
+    if (!match) {
+      throw Object.assign(new Error('Use your KIIT institutional email (@kiit.ac.in) to create a student account.'), { statusCode: 403 });
+    }
+    const rollNumber = match[1].toUpperCase();
+    if (await studentStore.getStudentByRollNumber(rollNumber)) {
+      throw Object.assign(new Error(`An account already exists for roll number ${rollNumber}. Sign in with that account instead.`), { statusCode: 409 });
+    }
+
+    const now = new Date().toISOString();
+    student = await studentStore.saveStudent({
+      personal: {
+        fullName: identity.name && identity.name.length >= 2 ? identity.name : rollNumber,
+        dateOfBirth: '',
+        email: identity.email,
+        phone: '',
+        ...(identity.picture ? { avatarUrl: identity.picture } : {})
+      },
+      academic: {
+        rollNumber,
+        department: 'Not specified',
+        batchYear: 'Not specified'
+      },
+      interests: { hobbies: [], passions: [] },
+      achievements: [],
+      internships: [],
+      projects: [],
+      social: { linkedin: '', links: [] },
+      familyContext: { details: '', consentGiven: false },
+      profileSettings: { visibility: 'private', fieldVisibility: { personal: 'student', academic: 'student', interests: 'shareable', achievements: 'shareable', familyContext: 'student' } },
+      passwordHash: null,
+      isAdmin: false,
+      isRecruiter: false,
+      emailVerifiedAt: now,
+      onboarding: { completed: true, completedAt: now },
+      status: 'active_onboarded',
+      createdAt: now
+    });
+    await studentStore.createNotification(student.id, { title: 'Account created', message: 'Your PathfolioApp account is ready.', type: 'account' });
+    const token = await studentStore.createSession(student.id, userAgent);
+    return { student: await access.resolve(publicStudent(student)), token };
+  }
   validateNewPassword(password) {
     if (typeof password !== 'string' || password.length < 8 || password.length > 1024) {
       throw Object.assign(new Error('Use a password between 8 and 1024 characters.'), { statusCode: 400 });

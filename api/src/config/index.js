@@ -56,6 +56,9 @@ module.exports = {
     configured: Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD)
   },
   geminiApiKey: process.env.GEMINI_API_KEY?.trim() || null,
+  firebase: {
+    projectId: (process.env.FIREBASE_PROJECT_ID || process.env.MOBILE_FCM_PROJECT_ID || '').trim() || null
+  },
   groqApiKey: process.env.GROQ_API_KEY?.trim() || null,
   groqModel: process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b',
   // Generic AI provider for the recruitment intelligence features. Defaults to
