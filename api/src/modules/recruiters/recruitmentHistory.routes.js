@@ -1,3 +1,4 @@
+const { requirePermission } = require('../../shared/permissions');
 const router = require('express').Router();
 const authenticate = require('../../shared/authenticate');
 const requireRecruiter = require('../../shared/requireRecruiter');
@@ -17,7 +18,7 @@ router.use(authenticate, requireRecruiter);
 
 const clean = value => String(value || '').trim();
 
-router.get('/history', async (req, res) => {
+router.get('/history', requirePermission('recruitment.participate'), async (req, res) => {
   try {
     const companies = await adminContentStore.listCompanies();
     const myToken = [req.student.personal?.fullName, req.student.personal?.email].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]/g, '');

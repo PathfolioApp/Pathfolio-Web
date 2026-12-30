@@ -173,8 +173,9 @@ test('routes use the authenticated student, validate regeneration, and expose pe
   const routes = {}; const auth = () => {}; const middleware = []; let received;
   const response = () => ({ code: 200, headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } });
   load('modules/students/story.routes.js', {
-    express: { Router: () => ({ use: value => middleware.push(value), get: (p, fn) => { routes.GET = fn; }, post: (p, fn) => { routes.POST = fn; } }) },
+    express: { Router: () => ({ use: value => middleware.push(value), get: (p, ...handlers) => { routes.GET = handlers.at(-1); }, post: (p, ...handlers) => { routes.POST = handlers.at(-1); } }) },
     '../../shared/authenticate': auth, '../../shared/logger': log,
+    '../../shared/permissions': require('../src/shared/permissions'),
     './story.service': { generate: async (s, force) => { received = { s, force }; return { status: 202, summary: null, pending: true, retryAfter: 2 }; } }
   });
   assert.equal(middleware[0], auth);

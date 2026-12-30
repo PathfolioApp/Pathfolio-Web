@@ -15,7 +15,7 @@ class StudentSearchService {
   }
 
   matchesStudent(student, filters) {
-    if (student.isAdmin) return false;
+    if (student.isAdmin || (student.roleId !== 'admin' && student.rolePortal === 'admin')) return false;
 
     if (filters.search) {
       const haystack = [

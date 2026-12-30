@@ -1,3 +1,4 @@
+const accessStore = require('./modules/access/accessStore');
 const app = require('./app');
 const config = require('./config');
 const log = require('./shared/logger');
@@ -55,6 +56,7 @@ async function start() {
 
   const steps = [
     ['Student store', () => studentStore.initialize()],
+    ['Access store', () => accessStore.initialize()],
     ['Story summary store', () => storyStore.initialize()],
     ['Admin content store', () => adminContentStore.initialize()],
     ['Resume store', () => resumeStore.initialize(studentStore.pool)],

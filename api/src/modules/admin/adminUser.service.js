@@ -1,10 +1,11 @@
+const access = require('../access/accessStore');
 const studentStore = require('../students/studentStore');
 const onboarding = require('../onboarding/onboarding.service');
 const auth = require('../auth/auth.service');
 const auditLog = require('../../shared/auditLog.service');
 
 const clean = value => String(value || '').trim();
-const publicUser = student => ({ id: student.id, fullName: student.personal?.fullName || '', email: student.personal?.email || '', phone: student.personal?.phone || '', dateOfBirth: student.personal?.dateOfBirth || '', avatarUrl: student.personal?.avatarUrl || '', department: student.academic?.department || '', batchYear: student.academic?.batchYear || '', rollNumber: student.academic?.rollNumber || student.rollNumber || '', cgpa: student.academic?.cgpa ?? null, activeBacklogs: student.academic?.activeBacklogs ?? null, role: student.isAdmin ? 'admin' : student.isRecruiter ? 'recruiter' : 'student', status: student.status || 'active', blocked: Boolean(student.blocked), achievementsCount: (student.achievements || []).length, internshipsCount: (student.internships || []).length, projectsCount: (student.projects || []).length, interestsCount: ((student.interests?.hobbies || []).length + (student.interests?.passions || []).length), createdAt: student.createdAt, updatedAt: student.updatedAt, onboarding: student.onboarding || {} });
+const publicUser = student => ({ id: student.id, fullName: student.personal?.fullName || '', email: student.personal?.email || '', phone: student.personal?.phone || '', dateOfBirth: student.personal?.dateOfBirth || '', avatarUrl: student.personal?.avatarUrl || '', department: student.academic?.department || '', batchYear: student.academic?.batchYear || '', rollNumber: student.academic?.rollNumber || student.rollNumber || '', cgpa: student.academic?.cgpa ?? null, activeBacklogs: student.academic?.activeBacklogs ?? null, role: student.roleId || (student.isAdmin ? 'admin' : student.isRecruiter ? 'recruiter' : 'student'), rolePortal: student.rolePortal || (student.isAdmin ? 'admin' : student.isRecruiter ? 'recruiter' : 'student'), status: student.status || 'active', blocked: Boolean(student.blocked), achievementsCount: (student.achievements || []).length, internshipsCount: (student.internships || []).length, projectsCount: (student.projects || []).length, interestsCount: ((student.interests?.hobbies || []).length + (student.interests?.passions || []).length), createdAt: student.createdAt, updatedAt: student.updatedAt, onboarding: student.onboarding || {} });
 
 class AdminUserService {
   async list() { return (await studentStore.listStudents()).map(publicUser).sort((a, b) => a.fullName.localeCompare(b.fullName)); }
@@ -137,7 +138,7 @@ class AdminUserService {
     };
   }
 
-  async create(input, { allowAdmin = false } = {}) {
+  async create(input, { allowAdmin = false, actor = null } = {}) {
     const fullName = clean(input.fullName || input.name);
     const email = clean(input.email).toLowerCase();
     const password = String(input.password || '');
@@ -145,36 +146,29 @@ class AdminUserService {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('A valid email is required.');
     if (password.length < 8) throw new Error('Password must be at least 8 characters.');
     if (await studentStore.getStudentByEmail(email)) throw new Error(`An account already exists for ${email}.`);
-    const role = clean(input.role).toLowerCase() || 'student';
-    if (!['student', 'recruiter', 'admin'].includes(role)) throw new Error('Role must be student or recruiter.');
-    if (role === 'admin' && !allowAdmin) throw new Error('Admin accounts can only be created through the bootstrap configuration.');
+    const role = clean(input.role) || 'student';
+    const assignedRole = actor ? await access.assignable(actor, role) : await access.role(role);
+    if (!assignedRole) throw new Error('Role not found.');
+    if (role === 'admin' && !(allowAdmin || actor?.isAdmin)) throw new Error('Admin accounts can only be created through the bootstrap configuration.');
     const now = new Date().toISOString();
     const record = await studentStore.saveStudent({
       personal: { fullName, dateOfBirth: clean(input.dateOfBirth) || '', email, phone: clean(input.phone) },
       academic: { rollNumber: clean(input.rollNumber) || `EXT-${Date.now()}`, department: clean(input.department) || 'Not specified', batchYear: clean(input.batchYear) || 'Not specified' },
       interests: { hobbies: [], passions: [] }, achievements: [], internships: [], familyContext: { details: '', consentGiven: false },
       profileSettings: { visibility: 'private', fieldVisibility: { personal: 'student', academic: 'student', interests: 'shareable', achievements: 'shareable', familyContext: 'student' } },
-      passwordHash: await auth.hashPassword(password), isAdmin: role === 'admin', isRecruiter: role === 'recruiter',
+      passwordHash: await auth.hashPassword(password), isAdmin: role === 'admin', isRecruiter: role === 'recruiter', roleId: role, rolePortal: assignedRole.portal,
       onboarding: { completed: true, completedAt: now }, status: 'active_onboarded', createdAt: now
     });
     await studentStore.createNotification(record.id, { title: 'Account created', message: 'Your PathfolioApp account is ready.', type: 'account' });
+    if (actor) await access.log(actor, 'user.role', 'user', record.id, email, assignedRole.name);
     return publicUser(record);
   }
 
-  async setRole(id, role, adminId) {
-    const nextRole = clean(role).toLowerCase();
-    if (!['student', 'recruiter'].includes(nextRole)) throw new Error('Role must be student or recruiter.');
+  async setRole(id, role, actor) {
     const student = await studentStore.getStudentById(id);
-    if (!student) { const error = new Error('User not found.'); error.statusCode = 404; throw error; }
-    if (student.isAdmin) throw new Error('The bootstrap admin cannot be changed here.');
-    student.isRecruiter = nextRole === 'recruiter';
-    await studentStore.saveStudent(student);
-    // Privilege changed: revoke every existing session so stale tokens (which
-    // may be held by other browsers) cannot ride the new role. The user simply
-    // signs in again on the device they are using.
-    await studentStore.deleteSessionsForUser(student.id);
-    await auditLog.record({ actorId: adminId, action: 'user.role', entityType: 'user', entityId: student.id, entityLabel: student.personal?.fullName || student.personal?.email, detail: `Role changed to ${nextRole}; all sessions revoked.` });
-    return publicUser(student);
+    if (!student) throw Object.assign(new Error('User not found.'), { statusCode: 404 });
+    const assigned = await access.assign(actor, student, clean(role));
+    return publicUser({ ...student, roleId: assigned.id, rolePortal: assigned.portal });
   }
 
   /** Sign the user out of every device (called from the user's own settings action). */
@@ -190,9 +184,9 @@ class AdminUserService {
     if (!student) { const error = new Error('User not found.'); error.statusCode = 404; throw error; }
     if (student.isAdmin) throw new Error('Administrators cannot be blocked.');
     if (student.id === adminId) throw new Error('You cannot block your own account.');
+    await studentStore.setStudentBlocked(id, Boolean(blocked));
+    if (blocked) await studentStore.deleteSessionsForUser(id);
     student.blocked = Boolean(blocked);
-    if (student.blocked) await studentStore.deleteSessionsForUser(student.id);
-    await studentStore.saveStudent(student);
     await auditLog.record({ actorId: adminId, action: blocked ? 'user.block' : 'user.unblock', entityType: 'user', entityId: student.id, entityLabel: student.personal?.fullName || student.personal?.email, detail: blocked ? 'Account access blocked.' : 'Account access restored.' });
     await studentStore.createNotification(student.id, {
       title: student.blocked ? 'Account access blocked' : 'Account access restored',
@@ -212,11 +206,11 @@ class AdminUserService {
     return { id: student.id, fullName: student.personal?.fullName || '' };
   }
 
-  async importRows(rows) {
+  async importRows(rows, actor = null) {
     if (!Array.isArray(rows) || !rows.length) throw new Error('CSV rows are required.');
     const summary = { imported: 0, errors: [], users: [] };
     for (let index = 0; index < rows.length; index += 1) {
-      try { const user = await this.create(rows[index]); summary.imported += 1; summary.users.push(user); }
+      try { const user = await this.create(rows[index], { actor }); summary.imported += 1; summary.users.push(user); }
       catch (error) { summary.errors.push({ row: index + 2, message: error.message }); }
     }
     return summary;
@@ -226,7 +220,7 @@ class AdminUserService {
     if (!config.bootstrapAdminEmail || !config.bootstrapAdminPassword) return null;
     const existing = await studentStore.getStudentByEmail(config.bootstrapAdminEmail);
     if (existing) {
-      if (!existing.isAdmin) { existing.isAdmin = true; await studentStore.saveStudent(existing); }
+      if (!existing.isAdmin) { await studentStore.setStudentRole(existing.id, 'admin', 'admin'); existing.isAdmin = true; existing.roleId = 'admin'; }
       return publicUser(existing);
     }
     return this.create({ fullName: config.bootstrapAdminName || 'Pathfolio Administrator', email: config.bootstrapAdminEmail, password: config.bootstrapAdminPassword, role: 'admin', department: 'Administration', batchYear: 'Operations' }, { allowAdmin: true });

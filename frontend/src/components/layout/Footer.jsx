@@ -1,3 +1,4 @@
+import { isAdmin, isRecruiter } from '../../app/config/roles';
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
@@ -29,8 +30,8 @@ export function Footer({ compact = false, minimal = false } = {}) {
 
   const portals = [
     { label: 'Student portal', action: () => navigate(studentDestination) },
-    { label: 'Recruiter portal', action: () => navigate(student?.isRecruiter || student?.isAdmin ? '/recruiter' : '/signin?portal=recruiter') },
-    { label: 'Admin portal', action: () => navigate(student?.isAdmin ? '/admin' : '/signin?portal=admin') }
+    { label: 'Recruiter portal', action: () => navigate(isRecruiter(student) ? '/recruiter' : '/signin?portal=recruiter') },
+    { label: 'Admin portal', action: () => navigate(isAdmin(student) ? '/admin' : '/signin?portal=admin') }
   ];
 
   return (

@@ -1,6 +1,6 @@
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../providers/AuthProvider';
-import { isAdmin, isRecruiter, homeFor } from '../config/roles';
+import { allowedPortals, can, isAdmin, isRecruiter, homeFor } from '../config/roles';
 
 export function LoadingScreen() {
   return (
@@ -36,8 +36,13 @@ export function RequireRole({ role, children }) {
     const portalParam = role === 'admin' || role === 'recruiter' ? `?portal=${role}` : '';
     return <Navigate to={`/signin${portalParam}`} replace state={{ from: location }} />;
   }
-  const allowed = role === 'admin' ? isAdmin(student) : role === 'recruiter' ? isRecruiter(student) : true;
+  const allowed = allowedPortals(student).includes(role);
   return allowed ? children : <Navigate to={homeFor(student)} replace />;
+}
+
+export function RequirePermission({ permission, children }) {
+  const { student } = useAuth();
+  return can(student, permission) ? children : <p role="status">You don?t have access to this page.</p>;
 }
 
 /**

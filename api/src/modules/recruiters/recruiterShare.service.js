@@ -118,7 +118,7 @@ class RecruiterShareService {
     const ids = [...new Set((Array.isArray(studentIds) ? studentIds : []).map(id => clean(id)).filter(Boolean))];
     if (!ids.length) throw new Error('Select at least one student to share.');
     const recruiter = await studentStore.getStudentById(recruiterId);
-    if (!recruiter || (!recruiter.isRecruiter && !recruiter.isAdmin)) throw new Error('The target account is not a recruiter.');
+    if (!recruiter || (!recruiter.isRecruiter && !recruiter.isAdmin && recruiter.rolePortal !== 'recruiter')) throw new Error('The target account is not a recruiter.');
     if (jobPostId) {
       const job = await require('../admin/adminContentStore').getJobPost(jobPostId);
       if (!job) { const error = new Error('Job post not found.'); error.statusCode = 404; throw error; }

@@ -1,7 +1,7 @@
 import React, { useEffect, lazy, Suspense } from 'react';
 import { Route, Routes, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '../providers/AuthProvider';
-import { RequireAuth, RequireRole, GuestRoute, OnboardingRoute, OnboardingCompleteRoute } from './guards';
+import { RequireAuth, RequireRole, RequirePermission, GuestRoute, OnboardingRoute, OnboardingCompleteRoute } from './guards';
 import { LoadingScreen } from './guards';
 
 import { LandingPage } from '../../modules/public/pages/LandingPage';
@@ -78,19 +78,19 @@ export function AppRoutes() {
       <Route element={<RequireAuth><StudentLayout /></RequireAuth>}>
         <Route path="/dashboard" element={<Suspense fallback={<LoadingScreen />}><DashboardPage /></Suspense>} />
         <Route path="/story/demo" element={<Navigate to="/story" replace />} />
-        <Route path="/story" element={<Suspense fallback={<LoadingScreen />}><StoryPage /></Suspense>} />
-        <Route path="/profile" element={<Suspense fallback={<LoadingScreen />}><ProfilePage /></Suspense>} />
-        <Route path="/profile/edit" element={<Suspense fallback={<LoadingScreen />}><ProfileEditPage /></Suspense>} />
+        <Route path="/story" element={<RequirePermission permission="story.view"><Suspense fallback={<LoadingScreen />}><StoryPage /></Suspense></RequirePermission>} />
+        <Route path="/profile" element={<RequirePermission permission="profile.view"><Suspense fallback={<LoadingScreen />}><ProfilePage /></Suspense></RequirePermission>} />
+        <Route path="/profile/edit" element={<RequirePermission permission="profile.update"><Suspense fallback={<LoadingScreen />}><ProfileEditPage /></Suspense></RequirePermission>} />
         <Route path="/profile/settings" element={<Suspense fallback={<LoadingScreen />}><ProfileSettingsPage /></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<LoadingScreen />}><SettingsPage /></Suspense>} />
         <Route path="/settings/security" element={<Suspense fallback={<LoadingScreen />}><SecurityPageLazy /></Suspense>} />
         <Route path="/settings/privacy" element={<Suspense fallback={<LoadingScreen />}><PrivacyPageLazy /></Suspense>} />
-        <Route path="/placement" element={<Suspense fallback={<LoadingScreen />}><PlacementPage /></Suspense>} />
-        <Route path="/resume" element={<Suspense fallback={<LoadingScreen />}><ResumePage /></Suspense>} />
-        <Route path="/resumes" element={<Suspense fallback={<LoadingScreen />}><ResumePage /></Suspense>} />
-        <Route path="/resume/studio" element={<Suspense fallback={<LoadingScreen />}><ResumeStudioPage /></Suspense>} />
-        <Route path="/resume/:resumeId" element={<Suspense fallback={<LoadingScreen />}><ResumeDetailsPage /></Suspense>} />
-        <Route path="/resume/:resumeId/studio" element={<Suspense fallback={<LoadingScreen />}><ResumeStudioPage /></Suspense>} />
+        <Route path="/placement" element={<RequirePermission permission="opportunity.view"><Suspense fallback={<LoadingScreen />}><PlacementPage /></Suspense></RequirePermission>} />
+        <Route path="/resume" element={<RequirePermission permission="resume.view"><Suspense fallback={<LoadingScreen />}><ResumePage /></Suspense></RequirePermission>} />
+        <Route path="/resumes" element={<RequirePermission permission="resume.view"><Suspense fallback={<LoadingScreen />}><ResumePage /></Suspense></RequirePermission>} />
+        <Route path="/resume/studio" element={<RequirePermission permission="resume.create"><Suspense fallback={<LoadingScreen />}><ResumeStudioPage /></Suspense></RequirePermission>} />
+        <Route path="/resume/:resumeId" element={<RequirePermission permission="resume.view"><Suspense fallback={<LoadingScreen />}><ResumeDetailsPage /></Suspense></RequirePermission>} />
+        <Route path="/resume/:resumeId/studio" element={<RequirePermission permission="resume.update"><Suspense fallback={<LoadingScreen />}><ResumeStudioPage /></Suspense></RequirePermission>} />
       </Route>
 
         {/* Recruiter portal (role: recruiter or admin) */}

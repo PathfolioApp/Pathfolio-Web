@@ -1,3 +1,4 @@
+const { requirePermission } = require('../../shared/permissions');
 const crypto = require('crypto');
 const router = require('express').Router();
 const auth = require('../../shared/authenticate');
@@ -65,7 +66,7 @@ function publicProjection(student) {
 
 // ------------------------------------------------------------------ student side (auth required, the PUBLIC view route below is not)
 
-router.get('/me', auth, async (req, res) => {
+router.get('/me', auth, requirePermission('profile.share'), async (req, res) => {
   const student = await studentStore.getStudentById(req.student.id);
   const share = student?.profileSettings?.publicShare;
   if (!share?.tokenHash || share.revoked) {
@@ -87,7 +88,7 @@ router.get('/me', auth, async (req, res) => {
   });
 });
 
-router.post('/me', auth, async (req, res) => {
+router.post('/me', auth, requirePermission('profile.share'), async (req, res) => {
   const student = await studentStore.getStudentById(req.student.id);
   if (!student) return res.status(404).json({ success: false, message: 'Student not found.' });
   const token = newToken();
@@ -118,7 +119,7 @@ router.post('/me', auth, async (req, res) => {
   });
 });
 
-router.patch('/me', auth, async (req, res) => {
+router.patch('/me', auth, requirePermission('profile.share'), async (req, res) => {
   const student = await studentStore.getStudentById(req.student.id);
   const share = student?.profileSettings?.publicShare;
   if (!share?.tokenHash || share.revoked) return res.status(404).json({ success: false, message: 'No active public link.' });
@@ -129,7 +130,7 @@ router.patch('/me', auth, async (req, res) => {
   res.json({ success: true, share: { enabled: true, createdAt: share.createdAt, viewCount: Number(share.viewCount || 0), includeResume: Boolean(share.includeResume), bio: share.bio || '' } });
 });
 
-router.delete('/me', auth, async (req, res) => {
+router.delete('/me', auth, requirePermission('profile.share'), async (req, res) => {
   const student = await studentStore.getStudentById(req.student.id);
   const share = student?.profileSettings?.publicShare;
   if (!share?.tokenHash) return res.status(404).json({ success: false, message: 'No active public link.' });

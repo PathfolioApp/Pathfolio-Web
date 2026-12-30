@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { BriefcaseBusiness, Building2, FileSearch, LayoutDashboard, UserPlus, Users, Search, Share2, History, Plus, Upload, ShieldCheck, Target, ArrowUpRight, RefreshCw } from 'lucide-react';
+import { adminSections, can } from '../../app/config/roles';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { OverviewCards } from '../../components/ui/StatCard';
@@ -70,6 +71,7 @@ export function AdminPage() {
 
   // Use the parameter from the URL, default to overview if it doesn't match
   const tab = TAB_IDS.includes(tabParam) ? tabParam : 'overview';
+  const allowed = can(student, ...adminSections[tab]);
   const [overview, setOverview] = useState(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [overviewError, setOverviewError] = useState('');
@@ -100,7 +102,10 @@ export function AdminPage() {
   const loadBase = async () => {
     setLoading(true); setError('');
     try {
-      const [companyData, jobData] = await Promise.all([adminApi.companies(), adminApi.jobPosts(jobFilter)]);
+      const [companyData, jobData] = await Promise.all([
+        can(student, 'company.view') ? adminApi.companies() : { companies: [] },
+        can(student, 'job.view') ? adminApi.jobPosts(jobFilter) : { jobPosts: [] }
+      ]);
       setCompanies(companyData.companies); setJobs(jobData.jobPosts);
     } catch (err) { setError(err.message); } finally { setLoading(false); }
   };
@@ -151,7 +156,7 @@ export function AdminPage() {
       navigate('/admin/overview', { replace: true });
     }
   }, [location.hash, navigate]);
-  useEffect(() => { if (tab === 'overview' || tab === 'applications') loadOverview(); }, [tab]);
+  useEffect(() => { if ((tab === 'overview' || tab === 'applications') && can(student, ...adminSections.overview)) loadOverview(); }, [tab]);
 
   const resetCompany = () => { setCompanyForm({ ...emptyCompany }); setLogoFile(null); setEditingCompany(null); };
   const resetJob = () => { setJobForm({ ...emptyJob, companyId: companies[0]?.id || '' }); setNamedAttachments([]); setEditingJob(null); };
@@ -254,6 +259,8 @@ export function AdminPage() {
     (!applicationJobFilter || application.jobPostId === applicationJobFilter)
     && (!applicationFilter || application.status === applicationFilter));
   const meta = SECTION_META[tab];
+  if (!allowed) return <p role="status">Choose a workspace you have access to from the sidebar.</p>;
+
   const headerCount = tab === 'jobs' ? jobs.length
     : tab === 'companies' ? companies.length
     : tab === 'users' ? users.length
@@ -270,9 +277,9 @@ export function AdminPage() {
         count={headerCount}
         subtitle={headerSubtitle}
         action={
-          tab === 'jobs' ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={openNewJob}><Plus size={16} /> New post</button>
-          : tab === 'companies' ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={openNewCompany}><Plus size={16} /> Add company</button>
-          : tab === 'users' ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={() => setUserImportOpen(true)}><Upload size={16} /> Import CSV</button>
+          tab === 'jobs' && can(student, 'job.create') ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={openNewJob}><Plus size={16} /> New post</button>
+          : tab === 'companies' && can(student, 'company.manage') ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={openNewCompany}><Plus size={16} /> Add company</button>
+          : tab === 'users' && can(student, 'user.create') ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={() => setUserImportOpen(true)}><Upload size={16} /> Import CSV</button>
           : tab === 'overview' ? <button type="button" className="pf-btn pf-btn--secondary pf-btn--md" onClick={loadOverview} disabled={overviewLoading}><RefreshCw size={15} /> {overviewLoading ? 'Updating…' : 'Refresh overview'}</button> : undefined
         }
       />

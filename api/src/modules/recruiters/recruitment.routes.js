@@ -1,3 +1,4 @@
+const { requirePermission } = require('../../shared/permissions');
 const router = require('express').Router();
 const authenticate = require('../../shared/authenticate');
 const requireRecruiter = require('../../shared/requireRecruiter');
@@ -16,7 +17,7 @@ router.use(authenticate, requireRecruiter);
 
 const send = async (res, action) => { try { res.json({ success: true, ...(await action()) }); } catch (error) { res.status(error.statusCode || 400).json({ success: false, message: error.message }); } };
 
-router.get('/engagements', (req, res) => send(res, async () => {
+router.get('/engagements', requirePermission('recruitment.participate'), (req, res) => send(res, async () => {
   const engagements = await store.listEngagements({});
   const companies = await adminContentStore.listCompanies();
   const companyById = new Map(companies.map(company => [company.id, company]));
@@ -46,7 +47,7 @@ router.get('/engagements', (req, res) => send(res, async () => {
   };
 }));
 
-router.get('/engagements/:id', (req, res) => send(res, async () => {
+router.get('/engagements/:id', requirePermission('recruitment.participate'), (req, res) => send(res, async () => {
   const engagement = await assertCompanyEngagement(req);
   const messages = await store.listMessages(engagement.id);
   const company = await adminContentStore.getCompany(engagement.companyId);
@@ -96,23 +97,23 @@ router.get('/engagements/:id', (req, res) => send(res, async () => {
   };
 }));
 
-router.post('/engagements/:id/respond', (req, res) => send(res, async () => {
+router.post('/engagements/:id/respond', requirePermission('recruitment.participate'), (req, res) => send(res, async () => {
   const engagement = await assertCompanyEngagement(req);
   return { engagement: await recruitment.companyRespond(engagement.id, req.student.id, req.body) };
 }));
 
-router.post('/engagements/:id/messages', (req, res) => send(res, async () => {
+router.post('/engagements/:id/messages', requirePermission('recruitment.participate'), (req, res) => send(res, async () => {
   const engagement = await assertCompanyEngagement(req);
   return { message: await recruitment.postMessage(engagement.id, 'company', req.student.id, req.body) };
 }));
 
-router.get('/engagements/:id/summary', (req, res) => send(res, async () => {
+router.get('/engagements/:id/summary', requirePermission('recruitment.participate'), (req, res) => send(res, async () => {
   const engagement = await assertCompanyEngagement(req);
   return { summary: await recruitment.summarizeCommunication(engagement.id) };
 }));
 
 // Student-controlled resume policy: the student picks which resume to submit.
-router.post('/shares/:id/select-resume', (req, res) => send(res, async () => {
+router.post('/shares/:id/select-resume', requirePermission('recruitment.participate'), (req, res) => send(res, async () => {
   const share = await store.getShare(req.params.id);
   if (!share) { const error = new Error('Share not found.'); error.statusCode = 404; throw error; }
   if (share.policyMode !== 'student_controlled') {
@@ -126,7 +127,7 @@ router.post('/shares/:id/select-resume', (req, res) => send(res, async () => {
 }));
 
 // Candidate list for the company (access-level enforced, logged on open).
-router.get('/candidates', (req, res) => send(res, async () => {
+router.get('/candidates', requirePermission('recruitment.participate'), (req, res) => send(res, async () => {
   const shares = await store.listShares({});
   const companies = await adminContentStore.listCompanies();
   const companyById = new Map(companies.map(company => [company.id, company]));
@@ -157,8 +158,8 @@ router.get('/candidates', (req, res) => send(res, async () => {
   return { shares: mine.sort((a, b) => new Date(b.sharedAt) - new Date(a.sharedAt)) };
 }));
 
-router.get('/shared-candidates/:shareId', (req, res) => send(res, async () => recruitment.getShareForRecruiter(req.params.shareId, req.student.id)));
-router.post('/shared-candidates/:shareId/feedback', (req, res) => send(res, async () => ({ share: await recruitment.recordShareFeedback(req.params.shareId, req.student.id, req.body) })));
+router.get('/shared-candidates/:shareId', requirePermission('recruitment.participate'), (req, res) => send(res, async () => recruitment.getShareForRecruiter(req.params.shareId, req.student.id)));
+router.post('/shared-candidates/:shareId/feedback', requirePermission('recruitment.participate'), (req, res) => send(res, async () => ({ share: await recruitment.recordShareFeedback(req.params.shareId, req.student.id, req.body) })));
 
 // ------------------------------------------------------------------ helpers
 

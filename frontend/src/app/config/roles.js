@@ -14,13 +14,31 @@ export const ROLES = Object.freeze({
 
 export const roleOf = student => {
   if (!student) return null;
+  if (student.role?.portal) return student.role.portal;
   if (student.isAdmin) return ROLES.ADMIN;
   if (student.isRecruiter) return ROLES.RECRUITER;
   return ROLES.STUDENT;
 };
 
 export const isAdmin = student => roleOf(student) === ROLES.ADMIN;
-export const isRecruiter = student => roleOf(student) === ROLES.RECRUITER || isAdmin(student);
+export const isRecruiter = student => roleOf(student) === ROLES.RECRUITER || student?.isAdmin;
+export const can = (student, ...permissions) =>
+  Boolean(student && permissions.every(permission => student.permissions?.includes(permission)));
+
+export const adminSections = {
+  overview: ['portal.overview', 'user.view', 'job.view', 'company.view', 'application.view'],
+  recruitment: ['recruitment.manage'],
+  companies: ['company.view'],
+  jobs: ['job.view'],
+  applications: ['application.view'],
+  students: ['student.search'],
+  jd: ['jd.analyze'],
+  shares: ['share.view'],
+  policy: ['policy.manage'],
+  users: ['user.view'],
+  logs: ['audit.view']
+};
+
 export const isStudent = student => Boolean(student);
 
 /** Portals a given user may enter, used by the portal switcher and guards. */

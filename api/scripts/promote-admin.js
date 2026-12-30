@@ -15,7 +15,7 @@ async function run() {
   });
 
   try {
-    const [result] = await connection.execute('UPDATE students SET is_admin = TRUE WHERE email = ?', [email]);
+    const [result] = await connection.execute("UPDATE students SET is_admin=TRUE,is_recruiter=FALSE,role_id='admin',role_portal='admin' WHERE email=?", [email]);
     if (result.affectedRows !== 1) throw new Error(`No student account found for ${email}.`);
     console.log(`Admin access enabled for ${email}.`);
   } finally {
