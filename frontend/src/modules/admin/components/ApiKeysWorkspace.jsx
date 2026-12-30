@@ -130,7 +130,7 @@ export function ApiKeyDocumentation({ back }) {
           <h3>{endpoint.title}</h3>
           <p><code>{endpoint.method} {endpoint.path}</code> · Scope <code>{endpoint.scope}</code></p>
           <p>{endpoint.parameters.length ? endpoint.parameters.join(', ') : 'No request parameters.'}</p>
-          <h4>Example request</h4><pre>{`curl -H "Authorization: Bearer $PATHFOLIO_API_KEY" "${url}"`}</pre>
+          <h4>Example request</h4><pre>{`curl -H "Authorization: Bearer $PATHFOLIO_PERSONAL_API_KEY" "${url}"`}</pre>
           <h4>Example response</h4><pre>{JSON.stringify(endpoint.sample, null, 2)}</pre>
         </article>;
       })}

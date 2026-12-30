@@ -4,7 +4,7 @@ const { once } = require('node:events');
 
 Object.assign(process.env, {
   NODE_ENV: 'test', USE_DATABASE: 'false', SMTP_HOST: '', AI_PROVIDER: 'none',
-  API_KEY: 'mobile-fixture', CLIENT_ORIGIN: 'http://localhost:5173', MOBILE_PUSH_ENABLED: 'false'
+  CLIENT_ORIGIN: 'http://localhost:5173', MOBILE_PUSH_ENABLED: 'false'
 });
 const app = require('../src/app');
 const auth = require('../src/modules/auth/auth.service');
@@ -31,7 +31,7 @@ test('native sessions, push devices and private student records use the existing
   async function call(path, status, { token, method = 'GET', body, headers } = {}) {
     const response = await fetch(base + path, {
       method, body: body === undefined ? undefined : JSON.stringify(body),
-      headers: { 'X-API-Key': 'mobile-fixture', 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }), ...headers }
+      headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }), ...headers }
     });
     const data = await response.json();
     assert.equal(response.status, status, `${method} ${path}: ${data.message || ''}`);
@@ -43,6 +43,7 @@ test('native sessions, push devices and private student records use the existing
   const version = await fetch(base + '/mobile/version');
   assert.equal(version.status, 200);
   assert.equal((await version.json()).minimumBuild, 1);
+  await call('/profile', 401);
   const web = await login(student, { Origin: 'http://localhost:5173', 'X-Client': 'mobile' });
   assert.equal(web.data.token, undefined);
   const cookie = web.response.headers.get('set-cookie').split(';')[0];
@@ -51,6 +52,14 @@ test('native sessions, push devices and private student records use the existing
   assert.match(token, /^[a-f0-9]{64}$/);
   assert.equal(native.response.headers.get('set-cookie'), null);
   assert.equal((await call('/auth/me', 200, { token })).data.student.id, student.id);
+  const ticket = (await call('/notifications/stream-ticket', 200, { token, method: 'POST' })).data.ticket;
+  assert.match(ticket, /^[A-Za-z0-9_-]+$/);
+  const streamController = new AbortController();
+  const streamRequest = fetch(base + `/notifications/stream?ticket=${encodeURIComponent(ticket)}`, { signal: streamController.signal });
+  const streamResponse = await streamRequest;
+  assert.equal(streamResponse.status, 200);
+  streamController.abort();
+  await call(`/notifications/stream?ticket=${encodeURIComponent(ticket)}`, 401);
   const current = (await call('/auth/sessions', 200, { token })).data.sessions.find(item => item.current);
   assert.ok(current);
   await call('/auth/logout', 403, { token, method: 'POST', headers: { Cookie: cookie, Origin: 'https://untrusted.example' } });

@@ -3,15 +3,12 @@
  *
  * - VITE_API_BASE_URL lets the app be hosted separately from the API
  *   (empty = same origin, requests stay relative like `/api/...`).
- * - VITE_API_KEY is the shared application key the backend requires in the
- *   `X-API-Key` header whenever API_KEY is configured on the server. It is a
- *   public-web application key, not a user secret; real authorization still
- *   happens per user through the pf_session cookie on every route.
+ * Requests authenticate as the individual user through the pf_session cookie.
+ * Personal API keys use Authorization: Bearer and are separate from this client.
  */
 
 const RAW_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 export const API_BASE = `${RAW_BASE}/api`;
-const API_KEY = (import.meta.env.VITE_API_KEY || '').trim();
 
 /**
  * Resolve a path to an absolute API URL. Accepts both styles used across the
@@ -25,5 +22,5 @@ export function apiUrl(path) {
 
 /** Headers every API request should carry (extra headers win on conflict). */
 export function apiHeaders(extra = {}) {
-  return { ...(API_KEY ? { 'X-API-Key': API_KEY } : {}), ...extra };
+  return { ...extra };
 }

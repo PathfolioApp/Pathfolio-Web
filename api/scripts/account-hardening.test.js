@@ -4,7 +4,7 @@ const test = require('node:test');
 
 Object.assign(process.env, {
   NODE_ENV: 'test', USE_DATABASE: 'false', AI_PROVIDER: 'none', SMTP_HOST: '',
-  CLOUDINARY_CLOUD_NAME: '', R2_ACCESS_KEY_ID: '', API_KEY: 'hardening-fixture',
+  CLOUDINARY_CLOUD_NAME: '', R2_ACCESS_KEY_ID: '',
   CLIENT_ORIGIN: 'http://localhost:5173', TRUST_PROXY_HOPS: '1'
 });
 const app = require('../src/app');
@@ -24,7 +24,7 @@ test('password reset revokes sessions and temporary passwords restrict access', 
   mail.isConfigured = () => true;
   mail.sendPasswordResetEmail = async (_config, args) => { delivered.push(args); };
   async function call(path, expected, { cookie, method = 'GET', body, source = origin, forwarded } = {}) {
-    const headers = { 'X-API-Key': 'hardening-fixture', 'Content-Type': 'application/json' };
+    const headers = { 'Content-Type': 'application/json' };
     if (cookie) headers.Cookie = cookie;
     if (source) headers.Origin = source;
     if (forwarded) headers['X-Forwarded-For'] = forwarded;

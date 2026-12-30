@@ -13,7 +13,7 @@ flutter analyze
 flutter test
 ```
 
-Use `adb reverse tcp:5000 tcp:5000` and `http://127.0.0.1:5000` for a USB-connected device. The fixture student is `student@example.test` with password `Pathfolio-local-fixture`. Production API defaults to `https://pathfolio.potenfyr.in`. `PATHFOLIO_API_KEY` is optional and visible to APK recipients. Authorization uses the user session.
+Use `adb reverse tcp:5000 tcp:5000` and `http://127.0.0.1:5000` for a USB-connected device. The fixture student is `student@example.test` with password `Pathfolio-local-fixture`. Production API defaults to `https://pathfolio.potenfyr.in`. Authorization uses an opaque bearer user-session token stored in Android secure storage; no shared application key is embedded in the APK.
 
 ## Firebase push
 
@@ -25,7 +25,7 @@ On a device with Google Play services, sign in and open **More → Settings and 
 
 ## GitHub Android release
 
-In the `android-release` environment, set the `PATHFOLIO_ANDROID_API_URL` variable to the same HTTPS API base as the web client. Include any path prefix required by the production proxy. Set `PATHFOLIO_ANDROID_API_KEY` to the public app key used by the web client when the API requires it. Publishing checks that this configuration reaches the live authentication endpoint. Use the existing signing secrets `PATHFOLIO_KEYSTORE_BASE64`, `PATHFOLIO_KEYSTORE_PASSWORD`, `PATHFOLIO_KEY_ALIAS`, and `PATHFOLIO_KEY_PASSWORD`.
+In the `android-release` environment, set the `PATHFOLIO_ANDROID_API_URL` variable to the same HTTPS API base as the web client. Include any path prefix required by the production proxy. Publishing checks that this configuration reaches the live authentication endpoint without embedding a shared API key. Use the existing signing secrets `PATHFOLIO_KEYSTORE_BASE64`, `PATHFOLIO_KEYSTORE_PASSWORD`, `PATHFOLIO_KEY_ALIAS`, and `PATHFOLIO_KEY_PASSWORD`.
 
 Run **Android APK and App Bundle** with the next version code. With publication disabled, the workflow builds and verifies signatures without uploading files. With publication enabled and Firebase client configuration supplied, it publishes `Pathfolio.apk`, `Pathfolio.aab`, and `SHA256SUMS` to the existing `android-latest` release. Android installs `in.potenfyr.pathfolio` separately from the former app. Retain the signing key and increase the version code for future releases of the new package.
 

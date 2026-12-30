@@ -85,8 +85,7 @@ export function ResumeDetailsPage() {
   const [replacing, setReplacing] = useState(false);
   const [openingDocument, setOpeningDocument] = useState(false);
   const [error, setError] = useState('');
-  // Blob URL for the authorized document preview (iframe requests cannot
-  // carry the X-API-Key header, so the file is fetched here instead).
+  // Blob URL for the cookie/bearer-authorized document preview.
   const [fileObjectUrl, setFileObjectUrl] = useState('');
   const [tags, setTags] = useState([]);
   const [tagInput, setTagInput] = useState('');
@@ -318,8 +317,7 @@ export function ResumeDetailsPage() {
           <Preview data={normalizeExtractedData(resume.extractedData, null)} template="classic" />
         </div>
       ) : fileObjectUrl ? (
-        /* The API requires the X-API-Key header, which an iframe cannot attach;
-           the document is fetched with credentials + key and served from a blob. */
+        /* The document is fetched with the authenticated session and served from a blob. */
         <iframe src={`${fileObjectUrl}#toolbar=1&view=FitH`} title={resume.filename} />
       ) : (
         <div className="pf-detail-empty"><p>Loading document…</p></div>

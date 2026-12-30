@@ -4,7 +4,7 @@ const test = require('node:test');
 
 Object.assign(process.env, {
   USE_DATABASE: 'false', CLIENT_ORIGIN: 'http://localhost:5173', NODE_ENV: 'test', AI_PROVIDER: 'none', SMTP_HOST: '',
-  CLOUDINARY_CLOUD_NAME: '', R2_ACCESS_KEY_ID: '', API_KEY: 'access-test'
+  CLOUDINARY_CLOUD_NAME: '', R2_ACCESS_KEY_ID: ''
 });
 
 const app = require('../src/app');
@@ -25,7 +25,7 @@ test('existing portal access and live permission enforcement', async () => {
   }
   async function request(user, path, status, method = 'GET', body) {
     const response = await fetch(base + path, {
-      method, headers: { Cookie: user.cookie, 'X-API-Key': 'access-test', Origin: 'http://localhost:5173', 'Content-Type': 'application/json' },
+      method, headers: { Cookie: user.cookie, Origin: 'http://localhost:5173', 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
     const result = await response.json();
@@ -81,7 +81,7 @@ test('existing portal access and live permission enforcement', async () => {
     assert.equal(blocked.users[0].id, support.id);
     const dangerous = await fixture('student', '=formula');
     const csv = await fetch(base + '/admin/users/export?search=formula', {
-      headers: { Cookie: admin.cookie, 'X-API-Key': 'access-test' }
+      headers: { Cookie: admin.cookie }
     });
     assert.equal(csv.status, 200);
     assert.match(await csv.text(), /"'=formula"/);

@@ -31,7 +31,6 @@ Add these environment secrets:
 - `PATHFOLIO_KEYSTORE_PASSWORD`: keystore password
 - `PATHFOLIO_KEY_ALIAS`: `pathfolio`
 - `PATHFOLIO_KEY_PASSWORD`: key password
-- `PATHFOLIO_ANDROID_API_KEY`: only if the deployed API requires an application key
 
 The current workflow also requires push setup to publish: an Expo project UUID in variable `PATHFOLIO_EAS_PROJECT_ID` and Firebase Android config in secret `PATHFOLIO_GOOGLE_SERVICES_BASE64`. Register a Firebase Android app for `com.potenfyr.pathfolio`, download its `google-services.json`, and Base64-encode it with:
 

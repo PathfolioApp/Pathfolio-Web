@@ -4,7 +4,7 @@ const test = require('node:test');
 
 Object.assign(process.env, {
   NODE_ENV: 'test', USE_DATABASE: 'false', AI_PROVIDER: 'none',
-  R2_ACCESS_KEY_ID: '', SMTP_HOST: '', CLOUDINARY_CLOUD_NAME: '', API_KEY: 'profile-test'
+  R2_ACCESS_KEY_ID: '', SMTP_HOST: '', CLOUDINARY_CLOUD_NAME: ''
 });
 const app = require('../src/app');
 const store = require('../src/modules/students/studentStore');
@@ -32,7 +32,7 @@ test('all profile mutations obey edit rules and review applies only approved fie
     return form;
   };
   async function call(actor, method, path, expected, body) {
-    const headers = { Origin: process.env.CLIENT_ORIGIN?.split(',')[0].trim() || 'http://localhost:5173', 'X-API-Key': 'profile-test', Cookie: cookies[actor] };
+    const headers = { Origin: process.env.CLIENT_ORIGIN?.split(',')[0].trim() || 'http://localhost:5173', Cookie: cookies[actor] };
     if (!(body instanceof FormData)) headers['Content-Type'] = 'application/json';
     const response = await fetch(url + path, {
       method, headers, body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body)

@@ -55,7 +55,6 @@ class PathfolioApi {
               .replaceFirst(RegExp(r'/+$'), '');
   final http.Client client;
   final String origin;
-  static const apiKey = String.fromEnvironment('PATHFOLIO_API_KEY');
   VoidCallback? onUnauthorized;
   VoidCallback? onPasswordRequired;
   String? token;
@@ -68,7 +67,6 @@ class PathfolioApi {
   Map<String, String> headers({bool json = false, bool authenticated = true}) =>
       {
         'X-Client': 'mobile',
-        if (apiKey.isNotEmpty) 'X-API-Key': apiKey,
         if (authenticated && token != null) 'Authorization': 'Bearer $token',
         if (json) 'Content-Type': 'application/json',
       };

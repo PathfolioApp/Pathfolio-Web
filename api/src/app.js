@@ -31,10 +31,8 @@ const opportunityRoutes = require('./modules/applications/opportunity.routes');
 const app = express();
 app.set('trust proxy', config.trustProxyHops);
 
-// Middleware
-// Application-level API authentication: machine clients must present the
-// shared key (X-API-Key or Authorization: Bearer) when API_KEY is configured.
-// Transparent when unset, so local/volatile development needs no key.
+// Personal API-key routing. This does not gate the application: protected
+// routes still require an individual session and authenticate/permission checks.
 app.use(apiKeyAuth);
 
 // CORS policy. `CLIENT_ORIGIN` stays the explicit allowlist. Additionally,
@@ -48,7 +46,7 @@ app.use(apiKeyAuth);
 const corsBaseOptions = {
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Client']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Client']
 };
 
 app.use(cors((req, callback) => {

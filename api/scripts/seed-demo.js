@@ -16,7 +16,7 @@ let cookie = '';
 async function call(method, apiPath, body) {
   const response = await fetch(`${BASE}${apiPath}`, {
     method,
-    headers: { Origin: process.env.CLIENT_ORIGIN?.split(',')[0].trim() || 'http://localhost:5173', 'Content-Type': 'application/json', ...(process.env.API_KEY ? { 'X-API-Key': process.env.API_KEY } : {}), ...(cookie ? { Cookie: cookie } : {}) },
+    headers: { Origin: process.env.CLIENT_ORIGIN?.split(',')[0].trim() || 'http://localhost:5173', 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
     body: body ? JSON.stringify(body) : undefined
   });
   const setCookie = response.headers.get('set-cookie');

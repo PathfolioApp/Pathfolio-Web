@@ -268,9 +268,8 @@ The production deployment serves the frontend and the API on the SAME
 hostname: `https://pathfolio.potenfyr.in/` (frontend) and
 `https://pathfolio.potenfyr.in/api/` (API behind the reverse proxy). Keep
 `VITE_API_BASE_URL` empty so the built bundle calls relative `/api/...`
-requests against its own origin. If `API_KEY` is set in `api/.env`, set
-`VITE_API_KEY` in `frontend/.env` to exactly the same value before building,
-or every request will be rejected with 401.
+requests against its own origin. Authentication uses the existing `pf_session`
+cookie and must not be replaced by a shared client secret.
 
 ---
 

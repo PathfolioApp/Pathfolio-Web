@@ -11,17 +11,12 @@ export function NotificationPanel(){
 	const ref=useRef();
 	const load=async()=>{setLoading(true);setError('');try{setData(await notificationApi.list())}catch(e){setError(e.message)}finally{setLoading(false)}};
 	useEffect(()=>{if(open)load()},[open]);
-	// Live updates: SSE stream pushes a refresh signal whenever any notification
-	// is created for this user. EventSource cannot send the X-API-Key header,
-	// so the key rides in the query string (the stream is auth-cookie protected
-	// and carries no data of its own). Falls back silently to the on-open
-	// polling the panel always had (e.g. on Vercel serverless where streams
-	// cannot persist).
+	// Live updates use the existing same-origin authenticated cookie.
+	// Falls back silently to the on-open polling the panel always had.
 	useEffect(()=>{
 		let source; let closed=false; let retryTimer;
 		const connect=()=>{
-			const key=(import.meta.env.VITE_API_KEY||'').trim();
-			const url=apiUrl('/api/notifications/stream')+(key?`?apiKey=${encodeURIComponent(key)}`:'');
+			const url=apiUrl('/api/notifications/stream');
 			try{ source=new EventSource(url,{ withCredentials:true }); }catch{ return; }
 			source.addEventListener('notification',()=>{ load().catch(()=>{}); });
 			source.onerror=()=>{ source.close(); if(!closed){ retryTimer=setTimeout(connect,30_000); } };

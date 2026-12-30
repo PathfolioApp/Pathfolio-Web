@@ -32,7 +32,6 @@ jobs:
       ANDROID_VERSION_NAME: ${{ inputs.version }}
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
       PATHFOLIO_API_URL: ${{ vars.PATHFOLIO_ANDROID_API_URL }}
-      PATHFOLIO_API_KEY: ${{ secrets.PATHFOLIO_ANDROID_API_KEY }}
       CI: 'true'
     defaults:
       run:
@@ -70,15 +69,12 @@ jobs:
               raise SystemExit('Invalid Android version code')
           if os.environ['PUBLISH_ANDROID'] == 'true':
               headers = {'X-Client': 'mobile'}
-              key = os.environ['PATHFOLIO_API_KEY']
-              if key:
-                  headers['X-API-Key'] = key
               connection = http.client.HTTPSConnection(url.hostname, port=url.port, timeout=15)
               try:
                   connection.request('GET', f"{url.path.rstrip('/')}/api/auth/me", headers=headers)
                   response = connection.getresponse()
                   if response.status != 200:
-                      raise SystemExit(f'Mobile authentication check failed with HTTP {response.status}. Verify the Android API base URL and client key.')
+                      raise SystemExit(f'Mobile authentication check failed with HTTP {response.status}. Verify the Android API base URL.')
                   payload = json.load(response)
                   if payload.get('success') is not True or 'student' not in payload:
                       raise SystemExit('The Android API base URL did not return a Pathfolio authentication response.')
@@ -116,7 +112,6 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$PATHFOLIO_KEYSTORE"
           args=(--release --no-pub --build-name="$ANDROID_VERSION_NAME" --build-number="$ANDROID_VERSION_CODE"
             --dart-define="PATHFOLIO_API_URL=$PATHFOLIO_API_URL"
-            --dart-define="PATHFOLIO_API_KEY=$PATHFOLIO_API_KEY"
             --dart-define="PATHFOLIO_BUILD=$ANDROID_VERSION_CODE")
           flutter build apk "${args[@]}"
           flutter build appbundle "${args[@]}"
