@@ -8,7 +8,7 @@ Pathfolio uses a unified **Warm Academic & Calm Editorial** design language acro
 
 1. **Calm Editorial Hierarchy**: Pair warm paper backgrounds (`#FBF9F5`) with crisp white content cards (`#FFFFFF`) and an editorial serif (`Newsreader`) for page titles, balanced by a clean sans-serif (`Inter`) for dense data and controls.
 2. **Restrained Forest & Sage Accents**: Reserve deep forest green (`#264E36`) for primary actions and active identity, and soft sage (`#DCE8DF`, `#EBF3ED`, `#4A7A5D`) for selection states, pills, and subtle highlights.
-3. **Copy & Punctuation Discipline**: Avoid em-dash filler (`—`) in UI copy and documentation; use commas, parentheses, colons, or `·` / `-` separators, enforced by [check-copy.js](scripts/check-copy.js).
+3. **Copy & Punctuation Discipline**: Avoid em-dash filler in UI copy and documentation; use commas, parentheses, colons, or `·` / `-` separators, enforced by [check-copy.js](scripts/check-copy.js).
 4. **Cross-Platform Parity**: Web (`tokens.css`) and Android (`ui.dart`) share identical color hexes, font families, and component roles so students move between desktop and mobile seamlessly.
 
 ---
