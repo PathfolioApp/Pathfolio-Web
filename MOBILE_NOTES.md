@@ -1,26 +1,33 @@
 ﻿# Pathfolio mobile implementation
 
+## Open items
+
+- The Android project and JavaScript bundle were generated. APK/AAB compilation, emulator installation, Maestro, Android back navigation, slow/offline recovery, uploads to disposable storage, and font scaling on-device remain unverified. This machine has no Java, Android SDK/emulator or Maestro configured. No signed build was generated or published in this session.
+- Automatic approval rejected the command that would use the supplied credential against the external Firebase project. Firebase app registration, the Android client configuration, the separate Expo FCM credential, and real push delivery remain pending. The server-side registration, batching, dead-token and revoked-session logic were exercised locally with a mocked Expo response.
+- Native feature parity remains partial. Profile photo editing, detailed interest controls, school and job pickers, story timeline polish, placement search criteria, announcement scheduling and audience editing, CSV import/export, nested company views, full recruitment proposal/candidate/resume workflows, and recruiter history need further native work. Resume Studio supports native sections and a structured preview. Template-faithful device preview, every web editor control, and a device comparison of the exported PDF remain open.
+- MySQL migrations, remote SMTP, Cloudinary/R2 and the GitHub release job remain unverified. Use staging credentials for those checks. Expo push dispatch and receipt checks are process-local and require the long-running Express host for reliable delivery.
+
 | Phase | Scope | Verification |
 | --- | --- | --- |
 | 0 | Web and API inventory | Static source inventory |
-| 1 | Native session, push and minimum version | Pending |
-| 2 | Expo foundation | Pending |
-| 3 | Student portal | Pending |
-| 4 | Recruiter portal | Pending |
-| 5 | Admin portal | Pending |
-| 6 | Resume Studio and PDF | Pending |
-| 7 | Device verification and release | Pending |
+| 1 | Native session, push and minimum version | Loopback tests passed. Real push and MySQL pending. |
+| 2 | Expo foundation | TypeScript, lint, form test, Android bundle and prebuild exercised. Emulator pending. |
+| 3 | Student portal | Core screens implemented. Parity and on-device testing pending. |
+| 4 | Recruiter portal | Core screens implemented. Recruitment parity and on-device testing pending. |
+| 5 | Admin portal | Browser and API covered private records, audit details and custom-role access. Native parity pending. |
+| 6 | Resume Studio and PDF | Shared formatter and API PDF tests passed. Native editor and visual parity unverified. |
+| 7 | Device verification and release | Release prebuild and workflow YAML checked. Build, signing, upload and device flows pending. |
 
 ## Parity matrix
 
-Each row starts pending. A feature is verified only after it has been exercised against the local API.
+The evidence column distinguishes API or browser checks from the pending native device flows. The source inventory below is the pre-implementation baseline.
 
 | Web feature | Permission | Endpoint | Native destination | Evidence |
 | --- | --- | --- | --- | --- |
-| Sign-in, sign-out, restore | Public/session | /api/auth/login, logout, me | Sign-in and app shell | Pending |
-| Password recovery and forced change | Public/session | /api/auth/forgot-password, reset-password, change-password | Account | Pending |
+| Sign-in, sign-out, restore | Public/session | /api/auth/login, logout, me | Sign-in and app shell | Bearer login, restore and logout exercised over HTTP. Form validation tested in Jest. |
+| Password recovery and forced change | Public/session | /api/auth/forgot-password, reset-password, change-password | Account | API tests exercised reset and temporary accounts. Native device flow pending. |
 | Student and recruiter onboarding, verification, completion | Public | /api/onboarding | Registration | Pending |
-| Dashboard and announcements | Session, announcement.view | /api/profile, /api/opportunities/read-model, /api/announcements | Home | Pending |
+| Dashboard and announcements | Session, announcement.view | /api/profile, /api/opportunities/stats, /api/announcements | Home | Pending |
 | Profile, every section, files, edit modes and pending changes | profile.view, profile.update | /api/profile | Profile | Pending |
 | Story and generation | story.view, story.generate | /api/story | More › Story | Pending |
 | Placements, saved opportunities, applications, saved searches | opportunity.view, application.view, application.create | /api/opportunities, /api/profile | Placements | Pending |
@@ -31,9 +38,31 @@ Each row starts pending. A feature is verified only after it has been exercised 
 | Recruiter overview, job posts, shared candidates and recruitment | portal.overview, job.*, share.*, recruitment.participate | /api/recruiter | Recruiter portal | Pending |
 | Admin overview, jobs, companies and applications | portal.overview, job.*, company.*, application.* | /api/admin | Admin portal | Pending |
 | Admin users, roles, overrides, API key docs and profile approvals/edit rules | user.*, role.manage, apikey.manage, profile.change.approve, profile.lock.manage | /api/admin | Admin › Users and access | Pending |
-| Admin student search/details, shares and JD analyser | student.search, share.*, jd.analyze | /api/admin | Admin › Students, Shares and JD | Pending |
+| Admin student search/details, shares and JD analyser | student.search, student.detail.view, share.*, jd.analyze | /api/admin/students, /api/admin/students/:id/record, /api/admin/shares, /api/admin/jd/analyze | Admin › Students, Shares and JD | Browser and API covered private record access, resume listing, audit trail and restricted roles. Native device flow pending. |
 | Admin recruitment, policy, announcements and audit | recruitment.manage, policy.manage, announcement.manage, audit.view | /api/admin | Admin portal | Pending |
 | Landing, privacy, terms, cookies and fallback | Public | Static | Public screens | Pending |
+
+## Implementation decisions
+
+- Expo SDK 58 was the npm stable tag. SDK 59 was still marked next. Mobile runs independently from the existing web/API npm installs.
+- The public record link stays on the web origin. Mobile uses existing Pathfolio email/password sessions and SecureStore. The device receives generic notification text.
+- Admin student search stays compact. Opening the new record and its downloads requires `student.detail.view`. Last seen IP continues to require `user.view_ip`.
+- The release workflow keeps build outputs on the runner and publishes APK, AAB and checksums as GitHub Release assets. The rolling tag is `android-latest`. The app and website use the named APK at that tag.
+- This branch is local. The supplied prompt files remain unmodified.
+
+## Verification run
+
+| Command or check | Result |
+| --- | --- |
+| `npm run typecheck`, `npm run lint`, `npm test -- --runInBand` in mobile | Passed. One Jest form test covered invalid and valid login input. |
+| `npx expo export --platform android` in mobile | Passed. Metro emitted the Hermes bundle and assets. |
+| `npx expo prebuild --platform android --clean --no-install` | Passed for development and release configuration. The release check used a placeholder HTTPS origin and confirmed the signing block, version code, and disabled cleartext traffic. |
+| `npm run build` and `npm run check:copy` | Passed. |
+| `npm --prefix frontend run lint` | Repository-wide lint reported existing failures in unrelated web files. |
+| `node api/scripts/verify-async-safety.js` | Passed. All registered async handlers forwarded rejections. |
+| Selected existing API and frontend tests with `node --test` | 154 passed and one MySQL-dependent test skipped. A final focused run of the mobile API, announcement, access and placement tests passed all 23. |
+| Chrome against the volatile fixture API and Vite | Passed mobile/desktop download visibility check, student record and PDF delivery, audit detail, and limited-role control. The harness is `mobile/scripts/verify-web.cjs`. |
+| Workflow and Maestro YAML parsing | Passed. GitHub Actions execution and the four Maestro device flows remain pending. |
 
 ## Source inventory
 

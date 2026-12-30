@@ -1,0 +1,119 @@
+name: Android APK and App Bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Android version name such as 1.0.0
+        required: true
+        type: string
+      version_code:
+        description: Integer greater than the last published Android version code
+        required: true
+        type: string
+      publish:
+        description: Publish signed files to the Android GitHub Release
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pathfolio-android-release
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    environment: android-release
+    env:
+      PATHFOLIO_RELEASE: 'true'
+      ANDROID_VERSION_NAME: ${{ inputs.version }}
+      ANDROID_VERSION_CODE: ${{ inputs.version_code }}
+      EXPO_PUBLIC_API_URL: ${{ vars.PATHFOLIO_ANDROID_API_URL }}
+      EXPO_PUBLIC_API_KEY: ${{ secrets.PATHFOLIO_ANDROID_API_KEY }}
+      EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars.PATHFOLIO_EAS_PROJECT_ID }}
+      CI: 'true'
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK Platform 37 and build tools
+        run: sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.1.12297006'
+      - name: Validate release inputs
+        run: |
+          node -e 'if (new URL(process.env.EXPO_PUBLIC_API_URL).protocol !== "https:") throw Error("HTTPS API URL required"); if (!/^\d+\.\d+\.\d+$/.test(process.env.ANDROID_VERSION_NAME) || !/^[1-9]\d*$/.test(process.env.ANDROID_VERSION_CODE)) throw Error("Invalid Android version");'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test -- --runInBand
+      - name: Generate native Android project
+        env:
+          ANDROID_GOOGLE_SERVICES: ${{ secrets.PATHFOLIO_GOOGLE_SERVICES_BASE64 }}
+          PUBLISH_ANDROID: ${{ inputs.publish }}
+        run: |
+          if [[ "$PUBLISH_ANDROID" == true ]]; then
+            : "${ANDROID_GOOGLE_SERVICES:?Publishing requires the Firebase Android client config}"
+            : "${EXPO_PUBLIC_EAS_PROJECT_ID:?Publishing requires the Expo project ID}"
+          fi
+          if [[ -n "$ANDROID_GOOGLE_SERVICES" ]]; then
+            printf '%s' "$ANDROID_GOOGLE_SERVICES" | base64 --decode > google-services.json
+            node -e 'if (!require("./google-services.json").client?.some(client => client.client_info?.android_client_info?.package_name === "com.potenfyr.pathfolio")) throw Error("Firebase package does not match the app");'
+          fi
+          npx expo prebuild --platform android --clean --no-install
+      - name: Build signed APK and AAB
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.PATHFOLIO_KEYSTORE_BASE64 }}
+          PATHFOLIO_KEYSTORE_PASSWORD: ${{ secrets.PATHFOLIO_KEYSTORE_PASSWORD }}
+          PATHFOLIO_KEY_ALIAS: ${{ secrets.PATHFOLIO_KEY_ALIAS }}
+          PATHFOLIO_KEY_PASSWORD: ${{ secrets.PATHFOLIO_KEY_PASSWORD }}
+        run: |
+          set -eu
+          : "${ANDROID_KEYSTORE_BASE64:?Missing Android signing keystore}"
+          : "${PATHFOLIO_KEYSTORE_PASSWORD:?Missing keystore password}"
+          : "${PATHFOLIO_KEY_ALIAS:?Missing key alias}"
+          : "${PATHFOLIO_KEY_PASSWORD:?Missing key password}"
+          export PATHFOLIO_KEYSTORE="$RUNNER_TEMP/pathfolio-release.jks"
+          trap 'rm -f -- "$PATHFOLIO_KEYSTORE"' EXIT
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$PATHFOLIO_KEYSTORE"
+          cd android
+          ./gradlew --no-daemon assembleRelease bundleRelease
+          cd ..
+          mkdir -p release
+          cp android/app/build/outputs/apk/release/app-release.apk release/Pathfolio.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab release/Pathfolio.aab
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          "$APKSIGNER" verify release/Pathfolio.apk
+          jarsigner -verify release/Pathfolio.aab
+          (cd release && sha256sum Pathfolio.apk Pathfolio.aab > SHA256SUMS)
+      - name: Publish Android release assets
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: |
+          set -eu
+          tag=android-latest
+          notes="Android $ANDROID_VERSION_NAME (build $ANDROID_VERSION_CODE), source commit $RELEASE_COMMIT."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/Pathfolio.apk release/Pathfolio.aab release/SHA256SUMS --clobber
+            gh release edit "$tag" --title "Pathfolio Android $ANDROID_VERSION_NAME" --notes "$notes"
+          else
+            gh release create "$tag" release/Pathfolio.apk release/Pathfolio.aab release/SHA256SUMS \
+              --target "$RELEASE_COMMIT" --title "Pathfolio Android $ANDROID_VERSION_NAME" --notes "$notes" --latest=false
+          fi
