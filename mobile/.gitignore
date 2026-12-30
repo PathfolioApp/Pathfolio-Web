@@ -1,0 +1,13 @@
+# Flutter SDK and plugin state
+/.dart_tool/
+/.flutter-plugins
+/.flutter-plugins-dependencies
+/.metadata
+/.packages
+/.expo/
+
+# Local release output
+/release/
+*.apk
+*.aab
+*.apks

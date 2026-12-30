@@ -1,0 +1,11 @@
+/.gradle/
+/.kotlin/
+/captures/
+/local.properties
+/app/google-services.json
+GeneratedPluginRegistrant.java
+.cxx/
+
+# Local signing configuration
+/key.properties
+/app/key.properties

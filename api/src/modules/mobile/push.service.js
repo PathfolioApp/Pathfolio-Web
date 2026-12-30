@@ -1,5 +1,6 @@
 const logger = require('../../shared/logger');
 const store = require('../students/studentStore');
+const fcm = require('./fcm.service');
 
 const memory = new Map();
 const pending = new Set();
@@ -15,42 +16,55 @@ async function initialize() {
     session_hash CHAR(64) NOT NULL,
     FOREIGN KEY (session_hash) REFERENCES sessions(token_hash) ON DELETE CASCADE
   )`);
+  await store.pool.execute(`CREATE TABLE IF NOT EXISTS mobile_fcm_devices (
+    token VARCHAR(512) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+    session_hash CHAR(64) NOT NULL,
+    FOREIGN KEY (session_hash) REFERENCES sessions(token_hash) ON DELETE CASCADE
+  )`);
   await store.pool.execute('DELETE FROM sessions WHERE expires_at <= NOW()');
 }
 
-async function register(sessionToken, token) {
+function deviceTable(provider) {
+  return provider === 'fcm' ? 'mobile_fcm_devices' : 'mobile_push_devices';
+}
+
+async function register(sessionToken, token, provider = 'expo') {
   const hash = store.sessionHash(sessionToken);
   if (store.pool) {
-    const [result] = await store.pool.execute(`INSERT INTO mobile_push_devices (token, session_hash)
+    const [result] = await store.pool.execute(`INSERT INTO ${deviceTable(provider)} (token, session_hash)
       SELECT ?, s.token_hash FROM sessions s JOIN students u ON u.id=s.student_id
       WHERE s.token_hash=? AND s.expires_at>NOW() AND u.blocked=FALSE
       ON DUPLICATE KEY UPDATE session_hash=VALUES(session_hash)`, [token, hash]);
     return Boolean(result.affectedRows || await store.getSession(sessionToken));
   }
   if (!await store.getSession(sessionToken)) return false;
-  memory.set(token, hash);
+  memory.set(token, { hash, provider });
   return true;
 }
 
-async function remove(token, hash) {
-  if (store.pool) await store.pool.execute('DELETE FROM mobile_push_devices WHERE token=? AND session_hash=?', [token, hash]);
-  else if (memory.get(token) === hash) memory.delete(token);
+async function remove(token, hash, provider = 'expo') {
+  if (store.pool) await store.pool.execute(`DELETE FROM ${deviceTable(provider)} WHERE token=? AND session_hash=?`, [token, hash]);
+  else {
+    const device = memory.get(token);
+    if (device?.hash === hash && device.provider === provider) memory.delete(token);
+  }
 }
 
 function removeVolatileSession(hash) {
-  for (const [token, registeredHash] of memory) if (registeredHash === hash) memory.delete(token);
+  for (const [token, device] of memory) if (device.hash === hash) memory.delete(token);
 }
 
-async function activeDevices(ids) {
+async function activeDevices(ids, provider = 'expo') {
   if (store.pool) {
-    const [rows] = await store.pool.execute(`SELECT d.token, d.session_hash AS hash FROM mobile_push_devices d
+    const [rows] = await store.pool.execute(`SELECT d.token, d.session_hash AS hash FROM ${deviceTable(provider)} d
       JOIN sessions s ON s.token_hash=d.session_hash JOIN students u ON u.id=s.student_id
       WHERE s.expires_at>NOW() AND u.blocked=FALSE AND s.student_id IN (${ids.map(() => '?').join(',')})`, ids);
     return rows;
   }
   const users = new Set(ids);
   const rows = [];
-  for (const [token, hash] of memory) {
+  for (const [token, { hash, provider: registeredProvider }] of memory) {
+    if (registeredProvider !== provider) continue;
     const session = store.sessions.get(hash);
     if (!session || +session.expiresAt <= Date.now()) memory.delete(token);
     else if (users.has(session.studentId) && !store.students.get(session.studentId)?.blocked) rows.push({ token, hash });
@@ -71,6 +85,21 @@ async function expo(path, body, fetcher = fetch) {
 }
 
 async function dispatch(ids, fetcher = fetch) {
+  const deliveries = [dispatchExpo(ids, fetcher)];
+  if (fcm.configured()) deliveries.push(dispatchFcm(ids, fetcher));
+  const results = await Promise.allSettled(deliveries);
+  for (const result of results) {
+    if (result.status === 'rejected') throw result.reason;
+  }
+}
+
+async function dispatchFcm(ids, fetcher) {
+  for (let index = 0; index < ids.length; index += 250) {
+    await fcm.send(await activeDevices(ids.slice(index, index + 250), 'fcm'), remove, fetcher);
+  }
+}
+
+async function dispatchExpo(ids, fetcher) {
   const devices = [];
   for (let i = 0; i < ids.length; i += 250) devices.push(...await activeDevices(ids.slice(i, i + 250)));
   for (let i = 0; i < devices.length; i += 100) {
@@ -112,7 +141,7 @@ function enqueue(ids) {
     const batch = [...pending];
     pending.clear();
     try { await dispatch(batch); }
-    catch (error) { logger.api.warn('Unable to deliver Expo push:', error.message); }
+    catch (error) { logger.api.warn('Unable to deliver mobile push:', error.message); }
     if (!receiptTimer && receipts.size) {
       receiptTimer = setTimeout(checkReceipts, 15 * 60_000);
       receiptTimer.unref();

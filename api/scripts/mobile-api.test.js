@@ -77,6 +77,21 @@ test('native sessions, push devices and private student records use the existing
   assert.equal(sends, 1);
 
   const secondToken = (await login(student)).data.token;
+  const firebaseDevice = { provider: 'fcm', token: 'fixture-device:firebase-registration-token' };
+  await call('/mobile/devices', 503, { token: secondToken, method: 'POST', body: firebaseDevice });
+  process.env.MOBILE_PUSH_ENABLED = 'true';
+  process.env.MOBILE_FCM_PROJECT_ID = 'fixture-project';
+  try {
+    await call('/mobile/devices', 400, { token: secondToken, method: 'POST', body: { ...firebaseDevice, token: device } });
+    await call('/mobile/devices', 200, { token: secondToken, method: 'POST', body: firebaseDevice });
+    await call('/mobile/devices', 200, { token: secondToken, method: 'DELETE', body: firebaseDevice });
+    await push.dispatch([student.id], () => {
+      assert.fail('A removed FCM device must not receive push');
+    });
+  } finally {
+    process.env.MOBILE_PUSH_ENABLED = 'false';
+    delete process.env.MOBILE_FCM_PROJECT_ID;
+  }
   await call('/mobile/devices', 200, { token: secondToken, method: 'POST', body: { token: device } });
   await call('/mobile/devices', 200, { token: secondToken, method: 'DELETE', body: { token: device } });
   await push.dispatch([student.id], fake);

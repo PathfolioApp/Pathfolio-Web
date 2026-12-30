@@ -1,9 +1,0 @@
-appId: com.potenfyr.pathfolio
----
-- tapOn: Email
-- inputText: ${TEST_EMAIL}
-- tapOn: Password
-- inputText: Pathfolio-local-fixture
-- hideKeyboard
-- tapOn: Sign in
-- assertVisible: "Welcome, .*"

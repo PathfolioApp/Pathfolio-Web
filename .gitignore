@@ -1,28 +1,17 @@
 # Dependencies
 node_modules/
-api/node_modules/
-frontend/node_modules/
 .pnp
 .pnp.js
 
 # Environment Variables
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-api/.env
-frontend/.env
-frontend/.env.local
+.env.*
 !.env.example
-!api/.env.example
-!frontend/.env.example
+!.env.*.example
 
 # Production & Build Outputs
 dist/
 build/
-frontend/dist/
-frontend/build/
 
 # Logs & Runtime
 npm-debug.log*
@@ -35,10 +24,9 @@ lerna-debug.log*
 # Editor & OS Artifacts
 .DS_Store
 Thumbs.db
-.vscode/*
-!.vscode/extensions.json
-!.vscode/settings.json
+.vscode/
 .idea/
+*.iml
 *.sublime-workspace
 *.sublime-project
 
@@ -51,7 +39,6 @@ Thumbs.db
 .nuxt
 .cache/
 .vite/
-frontend/.vite/
 
 # Coverage
 coverage/
@@ -62,13 +49,14 @@ tmp/
 temp/
 scratch/
 
-# Uploaded credential files (never commit)
+# Local credentials
+.secrets/
 freellmapi-keys.env
+*-firebase-adminsdk-*.json
+service-account*.json
 
-# Expo generated projects and Android signing inputs
-mobile/.expo/
-mobile/android/
-mobile/ios/
-mobile/google-services.json
+# Signing keys
 *.jks
 *.keystore
+*.p12
+*.pfx

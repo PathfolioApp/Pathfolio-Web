@@ -29,12 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: android-release
     env:
-      PATHFOLIO_RELEASE: 'true'
       ANDROID_VERSION_NAME: ${{ inputs.version }}
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
-      EXPO_PUBLIC_API_URL: ${{ vars.PATHFOLIO_ANDROID_API_URL }}
-      EXPO_PUBLIC_API_KEY: ${{ secrets.PATHFOLIO_ANDROID_API_KEY }}
-      EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars.PATHFOLIO_EAS_PROJECT_ID }}
+      PATHFOLIO_API_URL: ${{ vars.PATHFOLIO_ANDROID_API_URL }}
+      PATHFOLIO_API_KEY: ${{ secrets.PATHFOLIO_ANDROID_API_KEY }}
       CI: 'true'
     defaults:
       run:
@@ -43,45 +41,55 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          package-manager-cache: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android SDK Platform 37 and build tools
-        run: sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.1.12297006'
-      - name: Validate release inputs
-        run: |
-          node -e 'if (new URL(process.env.EXPO_PUBLIC_API_URL).protocol !== "https:") throw Error("HTTPS API URL required"); if (!/^\d+\.\d+\.\d+$/.test(process.env.ANDROID_VERSION_NAME) || !/^[1-9]\d*$/.test(process.env.ANDROID_VERSION_CODE)) throw Error("Invalid Android version");'
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test -- --runInBand
-      - name: Generate native Android project
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.9'
+          cache: false
+      - name: Install Android SDK platforms and build tools
+        run: sdkmanager 'platforms;android-35' 'platforms;android-36' 'build-tools;35.0.0' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+      - name: Validate release inputs and configure Firebase
         env:
           ANDROID_GOOGLE_SERVICES: ${{ secrets.PATHFOLIO_GOOGLE_SERVICES_BASE64 }}
           PUBLISH_ANDROID: ${{ inputs.publish }}
         run: |
+          python3 - <<'PY'
+          import os, re
+          from urllib.parse import urlsplit
+          url = urlsplit(os.environ['PATHFOLIO_API_URL'])
+          if url.scheme != 'https' or not url.hostname or url.path not in ('', '/') or url.query or url.fragment or url.username:
+              raise SystemExit('PATHFOLIO_ANDROID_API_URL must be an HTTPS origin')
+          if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', os.environ['ANDROID_VERSION_NAME']):
+              raise SystemExit('Invalid Android version name')
+          code = os.environ['ANDROID_VERSION_CODE']
+          if not re.fullmatch(r'[1-9][0-9]*', code) or int(code) > 2100000000:
+              raise SystemExit('Invalid Android version code')
+          PY
           if [[ "$PUBLISH_ANDROID" == true ]]; then
             : "${ANDROID_GOOGLE_SERVICES:?Publishing requires the Firebase Android client config}"
-            : "${EXPO_PUBLIC_EAS_PROJECT_ID:?Publishing requires the Expo project ID}"
           fi
           if [[ -n "$ANDROID_GOOGLE_SERVICES" ]]; then
-            printf '%s' "$ANDROID_GOOGLE_SERVICES" | base64 --decode > google-services.json
-            node -e 'if (!require("./google-services.json").client?.some(client => client.client_info?.android_client_info?.package_name === "com.potenfyr.pathfolio")) throw Error("Firebase package does not match the app");'
+            printf '%s' "$ANDROID_GOOGLE_SERVICES" | base64 --decode > android/app/google-services.json
+            jq -e '.client[] | select(.client_info.android_client_info.package_name == "in.potenfyr.pathfolio")' android/app/google-services.json > /dev/null
           fi
-          npx expo prebuild --platform android --clean --no-install
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
       - name: Build signed APK and AAB
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.PATHFOLIO_KEYSTORE_BASE64 }}
           PATHFOLIO_KEYSTORE_PASSWORD: ${{ secrets.PATHFOLIO_KEYSTORE_PASSWORD }}
           PATHFOLIO_KEY_ALIAS: ${{ secrets.PATHFOLIO_KEY_ALIAS }}
           PATHFOLIO_KEY_PASSWORD: ${{ secrets.PATHFOLIO_KEY_PASSWORD }}
+          PATHFOLIO_RELEASE: 'true'
         run: |
           set -eu
+          chmod +x android/gradlew
           : "${ANDROID_KEYSTORE_BASE64:?Missing Android signing keystore}"
           : "${PATHFOLIO_KEYSTORE_PASSWORD:?Missing keystore password}"
           : "${PATHFOLIO_KEY_ALIAS:?Missing key alias}"
@@ -90,14 +98,16 @@ jobs:
           trap 'rm -f -- "$PATHFOLIO_KEYSTORE"' EXIT
           umask 077
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$PATHFOLIO_KEYSTORE"
-          cd android
-          ./gradlew --no-daemon assembleRelease bundleRelease
-          cd ..
+          args=(--release --no-pub --build-name="$ANDROID_VERSION_NAME" --build-number="$ANDROID_VERSION_CODE"
+            --dart-define="PATHFOLIO_API_URL=$PATHFOLIO_API_URL"
+            --dart-define="PATHFOLIO_API_KEY=$PATHFOLIO_API_KEY"
+            --dart-define="PATHFOLIO_BUILD=$ANDROID_VERSION_CODE")
+          flutter build apk "${args[@]}"
+          flutter build appbundle "${args[@]}"
           mkdir -p release
-          cp android/app/build/outputs/apk/release/app-release.apk release/Pathfolio.apk
-          cp android/app/build/outputs/bundle/release/app-release.aab release/Pathfolio.aab
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          "$APKSIGNER" verify release/Pathfolio.apk
+          cp build/app/outputs/flutter-apk/app-release.apk release/Pathfolio.apk
+          cp build/app/outputs/bundle/release/app-release.aab release/Pathfolio.aab
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify release/Pathfolio.apk
           jarsigner -verify release/Pathfolio.aab
           (cd release && sha256sum Pathfolio.apk Pathfolio.aab > SHA256SUMS)
       - name: Publish Android release assets
