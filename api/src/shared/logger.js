@@ -2,10 +2,12 @@
  * Structured, colorized logger for PathfolioApp API.
  *
  * Format:
- *   [API] [2026-12-31 05:11:11.123] [INFO ] | [auth] Message
+ *   [API] [12-31 05:25:14] [127.0.0.1] [INFO ] | [auth] Message
  */
+const { AsyncLocalStorage } = require('node:async_hooks');
 
 const LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
+const requestContext = new AsyncLocalStorage();
 
 const ignoredScopes = new Set(
   String(process.env.LOG_IGNORE || '')
@@ -31,6 +33,7 @@ const ANSI = {
   yellow: '\x1b[33m',
   red: '\x1b[31m',
   magenta: '\x1b[35m',
+  blue: '\x1b[34m',
   gray: '\x1b[90m'
 };
 
@@ -47,19 +50,28 @@ function colorize(text, ...codes) {
 }
 
 function formatTime() {
+  // MM-DD HH:mm:ss in IST (+05:30)
   return new Date(Date.now() + 330 * 60 * 1000)
     .toISOString()
-    .replace('T', ' ')
-    .replace('Z', '');
+    .slice(5, 19)
+    .replace('T', ' ');
+}
+
+function currentIp() {
+  const store = requestContext.getStore();
+  return store?.ip || '-';
 }
 
 function write(stream, level, scope, args) {
   const sourceTag = colorize('[API]', ANSI.bold, ANSI.cyan);
   const timeTag = colorize(`[${formatTime()}]`, ANSI.gray);
+  const ipTag = colorize(`[${currentIp()}]`, ANSI.blue);
   const typeTag = colorize(`[${level.toUpperCase().padEnd(5, ' ')}]`, ANSI.bold, LEVEL_COLOR[level] || ANSI.green);
   const sep = colorize('|', ANSI.gray);
   const scopePrefix = scope && scope !== 'app' ? colorize(`[${scope.toLowerCase()}]`, ANSI.cyan) : null;
-  const parts = scopePrefix ? [sourceTag, timeTag, typeTag, sep, scopePrefix, ...args] : [sourceTag, timeTag, typeTag, sep, ...args];
+  const parts = scopePrefix
+    ? [sourceTag, timeTag, ipTag, typeTag, sep, scopePrefix, ...args]
+    : [sourceTag, timeTag, ipTag, typeTag, sep, ...args];
   stream(...parts);
 }
 
@@ -75,6 +87,10 @@ function makeScope(scope) {
 
 const log = makeScope('app');
 log.scoped = makeScope;
+log.runWithRequest = (req, fn) => {
+  const ip = String(req.ip || req.socket?.remoteAddress || '-').replace(/^::ffff:/, '');
+  return requestContext.run({ ip }, fn);
+};
 
 log.api = makeScope('api');
 log.db = makeScope('db');

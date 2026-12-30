@@ -70,15 +70,17 @@ app.use(express.urlencoded({ extended: true }));
 
 if (config.nodeEnv !== 'test') {
   app.use((req, res, next) => {
-    const started = Date.now();
-    res.on('finish', () => {
-      const ms = Date.now() - started;
-      const line = `${req.method} ${req.originalUrl} -> ${res.statusCode} (${ms}ms)`;
-      if (res.statusCode >= 500) log.api.error(line);
-      else if (res.statusCode >= 400) log.api.warn(line);
-      else log.api.info(line);
+    log.runWithRequest(req, () => {
+      const started = Date.now();
+      res.on('finish', () => {
+        const ms = Date.now() - started;
+        const line = `${req.method} ${req.originalUrl} -> ${res.statusCode} (${ms}ms)`;
+        if (res.statusCode >= 500) log.api.error(line);
+        else if (res.statusCode >= 400) log.api.warn(line);
+        else log.api.info(line);
+      });
+      next();
     });
-    next();
   });
 }
 

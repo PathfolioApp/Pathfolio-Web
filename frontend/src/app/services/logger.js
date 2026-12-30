@@ -19,8 +19,8 @@ const STYLES = {
 function formatTime() {
   return new Date(Date.now() + 330 * 60 * 1000)
     .toISOString()
-    .replace('T', ' ')
-    .replace('Z', '');
+    .slice(5, 19)
+    .replace('T', ' ');
 }
 
 function emit(level, scope, args) {
