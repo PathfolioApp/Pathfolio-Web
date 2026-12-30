@@ -42,12 +42,12 @@ exports.deleteInternshipCertificate = async (req, res) => {
     res.status(e.statusCode || 400).json({ success: false, message: e.message });
   }
 };
-exports.getInternshipCertificateFile = async (req, res) => {
+exports.getInternshipCertificateFile = async (req, res, next, ownerId = req.student.id) => {
   try {
     const { id } = req.params;
     const { mode } = req.query;
     const { body, contentType, contentLength, filename } = await profile.getInternshipCertificate(
-      req.student.id,
+      ownerId,
       id
     );
     const safeFilename = String(filename || 'certificate.pdf').replace(/"/g, '');
@@ -83,12 +83,12 @@ exports.deleteProjectDocument = async (req, res) => {
     res.status(e.statusCode || 400).json({ success: false, message: e.message });
   }
 };
-exports.getProjectDocumentFile = async (req, res) => {
+exports.getProjectDocumentFile = async (req, res, next, ownerId = req.student.id) => {
   try {
     const { id } = req.params;
     const { mode } = req.query;
     const { body, contentType, contentLength, filename } = await profile.getProjectDocument(
-      req.student.id,
+      ownerId,
       id
     );
     const safeFilename = String(filename || 'project_document.pdf').replace(/"/g, '');
@@ -132,12 +132,12 @@ exports.deleteAcademicDocument = async (req, res) => {
     res.status(e.statusCode || 400).json({ success: false, message: e.message });
   }
 };
-exports.getAcademicDocumentFile = async (req, res) => {
+exports.getAcademicDocumentFile = async (req, res, next, ownerId = req.student.id) => {
   try {
     const { docType } = req.params;
     const { mode, semester, semesterId } = req.query;
     const { body, contentType, contentLength, filename } = await profile.getAcademicDocument(
-      req.student.id,
+      ownerId,
       { type: docType, semester, semesterId }
     );
     const safeFilename = String(filename || 'document.pdf').replace(/"/g, '');
@@ -156,12 +156,12 @@ exports.getAcademicDocumentFile = async (req, res) => {
     res.status(e.statusCode || 404).json({ success: false, message: e.message });
   }
 };
-exports.getSemesterTranscriptFile = async (req, res) => {
+exports.getSemesterTranscriptFile = async (req, res, next, ownerId = req.student.id) => {
   try {
     const { semesterId } = req.params;
     const { mode } = req.query;
     const { body, contentType, contentLength, filename } = await profile.getAcademicDocument(
-      req.student.id,
+      ownerId,
       { type: 'semester_transcript', semesterId }
     );
     const safeFilename = String(filename || 'transcript.pdf').replace(/"/g, '');

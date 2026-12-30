@@ -60,6 +60,7 @@ async function start() {
 
   const steps = [
     ['Student store', () => studentStore.initialize()],
+    ['Mobile push devices', () => require('./modules/mobile/push.service').initialize()],
     ['Access store', () => accessStore.initialize()],
     ['Personal keys', () => personalKeys.initialize()],
     ['Password reset tokens', () => passwordResets.initialize()],

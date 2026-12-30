@@ -1,5 +1,6 @@
 const onboardingService = require('./onboarding.service');
 const authService = require('../auth/auth.service');
+const { deliverSession } = require('../../shared/sessionToken');
 const config = require('../../config');
 // Session cookie flags are config-driven (see auth.routes.js) so the cookie
 // survives cross-site requests when the frontend is hosted separately.
@@ -36,11 +37,11 @@ class OnboardingController {
 
       const student = await require('../students/studentStore').getStudentById(result.id);
       const session = await authService.register(student);
-      res.cookie('pf_session', session.token, sessionCookieOptions);
       return res.status(201).json({
         success: true,
         message: 'Onboarding profile registered successfully.',
-        data: session.student
+        data: session.student,
+        ...deliverSession(req, res, session.token, sessionCookieOptions)
       });
     } catch (error) {
       return res.status(error.statusCode || 400).json({
@@ -57,7 +58,7 @@ class OnboardingController {
       if (result.success && result.student) {
         const student = await require('../students/studentStore').getStudentById(result.student.id);
         const session = await authService.register(student);
-        res.cookie('pf_session', session.token, sessionCookieOptions);
+        return res.status(200).json({ ...result, ...deliverSession(req, res, session.token, sessionCookieOptions) });
       }
       return res.status(result.success ? 200 : 400).json(result);
     } catch (error) {

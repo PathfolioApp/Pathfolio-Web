@@ -59,7 +59,7 @@ class PasswordResets {
       student.mustChangePassword = false;
       this.resets.delete(id);
       const keep = keepToken && students.sessionHash(keepToken);
-      for (const [hash, value] of students.sessions) if (value.studentId === id && hash !== keep) students.sessions.delete(hash);
+      for (const [hash, value] of students.sessions) if (value.studentId === id && hash !== keep) students.deleteVolatileSession(hash);
       return true;
     }
     const connection = await this.pool.getConnection();

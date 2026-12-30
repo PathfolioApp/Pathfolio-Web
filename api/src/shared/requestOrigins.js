@@ -1,4 +1,5 @@
-﻿const config = require('../config');
+﻿const { cookieToken } = require('./sessionToken');
+const config = require('../config');
 
 function originAllowed(req, origin) {
   if (config.clientOrigins.includes(origin)) return true;
@@ -17,7 +18,7 @@ function originAllowed(req, origin) {
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 function checkCookieOrigin(req, res, next) {
   if (safeMethods.has(req.method)) return next();
-  const sessionCookie = /(?:^|;\s*)pf_session=/.test(req.headers.cookie || '');
+  const sessionCookie = cookieToken(req) !== undefined;
   const startsSession = ['/api/auth/login', '/api/onboarding/register', '/api/onboarding/verify-email'].includes(req.path);
   if (!sessionCookie && !startsSession) return next();
   let origin = req.get('origin');

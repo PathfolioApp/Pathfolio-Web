@@ -176,7 +176,7 @@ class AdminUserService {
     const student = await studentStore.getStudentById(id);
     if (!student) { const error = new Error('User not found.'); error.statusCode = 404; throw error; }
     await studentStore.deleteSessionsForUser(id);
-    await auditLog.record({ actorId: adminId, action: 'user.sessions.revoke', entityType: 'user', entityId: id, entityLabel: student.personal?.fullName || student.personal?.email, detail: 'User signed out of all devices.' });
+    await auditLog.record({ actorId: adminId, actorName: (await studentStore.getStudentById(adminId))?.personal?.fullName, action: 'user.sessions.revoke', entityType: 'user', entityId: id, entityLabel: student.personal?.fullName || student.personal?.email, detail: 'User signed out of all devices.' });
   }
 
   async setBlocked(id, blocked, adminId) {
@@ -189,7 +189,7 @@ class AdminUserService {
     await studentStore.setStudentBlocked(id, Boolean(blocked));
     if (blocked) await studentStore.deleteSessionsForUser(id);
     student.blocked = Boolean(blocked);
-    await auditLog.record({ actorId: adminId, action: blocked ? 'user.block' : 'user.unblock', entityType: 'user', entityId: student.id, entityLabel: student.personal?.fullName || student.personal?.email, detail: blocked ? 'Account access blocked.' : 'Account access restored.' });
+    await auditLog.record({ actorId: adminId, actorName: (await studentStore.getStudentById(adminId))?.personal?.fullName, action: blocked ? 'user.block' : 'user.unblock', entityType: 'user', entityId: student.id, entityLabel: student.personal?.fullName || student.personal?.email, detail: blocked ? 'Account access blocked.' : 'Account access restored.' });
     await studentStore.createNotification(student.id, {
       title: student.blocked ? 'Account access blocked' : 'Account access restored',
       message: student.blocked ? 'Your account has been blocked by the institution. Contact your PathfolioApp administrator for help.' : 'Your account has been unblocked. Welcome back!',
@@ -204,7 +204,7 @@ class AdminUserService {
     await access.protectAdministrator(student, (await studentStore.getStudentById(adminId))?.isAdmin);
     if (student.id === adminId) throw new Error('Use account settings to delete your own account.');
     await studentStore.deleteUser(student.id);
-    await auditLog.record({ actorId: adminId, action: 'user.delete', entityType: 'user', entityId: student.id, entityLabel: student.personal?.fullName || student.personal?.email, detail: 'Account permanently deleted.' });
+    await auditLog.record({ actorId: adminId, actorName: (await studentStore.getStudentById(adminId))?.personal?.fullName, action: 'user.delete', entityType: 'user', entityId: student.id, entityLabel: student.personal?.fullName || student.personal?.email, detail: 'Account permanently deleted.' });
     return { id: student.id, fullName: student.personal?.fullName || '' };
   }
 

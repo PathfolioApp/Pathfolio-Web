@@ -64,3 +64,11 @@ scratch/
 
 # Uploaded credential files (never commit)
 freellmapi-keys.env
+
+# Expo generated projects and Android signing inputs
+mobile/.expo/
+mobile/android/
+mobile/ios/
+mobile/google-services.json
+*.jks
+*.keystore

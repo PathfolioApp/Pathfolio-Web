@@ -22,6 +22,8 @@ async function initialize() {
   if (!ready) {
     ready = (async () => {
       await store.initialize();
+      await require('./src/modules/mobile/push.service').initialize();
+      await require('./src/modules/resumes/resumeStore').initialize(store.pool);
       await accessStore.initialize();
       await personalKeys.initialize();
       await passwordResets.initialize();

@@ -141,6 +141,7 @@ router.put('/placement-policy', requirePermission('policy.manage'), (req, res) =
 // equivalent endpoint anywhere in the API).
 // ---------------------------------------------------------------------------
 router.get('/students', requirePermission('student.search'), (req, res) => send(res, async () => studentSearch.search(req.query)));
+router.use('/students/:studentId/record', require('./studentRecord.routes'));
 router.get('/students/:id', requirePermission('student.search'), (req, res) => send(res, async () => ({ student: await studentSearch.getStudentDetail(req.params.id) })));
 
 // ---------------------------------------------------------------------------
@@ -151,7 +152,10 @@ router.post('/shares', requirePermission('share.create'), (req, res) => send(res
 router.get('/recruiters', requirePermission('share.create'), (req, res) => send(res, async () => ({ recruiters: await users.list().then(list => list.filter(user => user.rolePortal === 'recruiter')) })));
 
 // Audit trail for administrative and workflow events.
-router.get('/logs', requirePermission('audit.view'), (req, res) => send(res, async () => ({ logs: await auditLog.list(req.query), actions: await auditLog.actions() })));
+router.get('/logs', requirePermission('audit.view'), (req, res) => send(res, async () => {
+  const [logs, actions] = await Promise.all([auditLog.list(req.query), auditLog.actions()]);
+  return { logs, actions };
+}));
 
 router.get('/roles', requirePermission('role.manage'), (req, res) => send(res, async () => {
   const [roles, accounts] = await Promise.all([access.list(), users.list()]);

@@ -17,7 +17,7 @@ router.post('/', async (req, res) => {
   if (!VALID.has(choice)) return res.status(400).json({ success: false, message: 'Choice must be "all" or "minimal".' });
   // Record against the signed-in account when possible; otherwise accept silently.
   try {
-    const token = (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('pf_session='))?.slice(11);
+    const token = require('../../shared/sessionToken').sessionToken(req);
     const auth = require('../auth/auth.service');
     const student = await auth.getStudentForSession(token);
     if (student) await studentStore.saveConsentChoice(student.id, 'cookies', choice);

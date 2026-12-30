@@ -122,17 +122,21 @@ class StudentStore {
       removed = Boolean(result.affectedRows);
     } else {
       const entry = [...this.sessions].find(([, item]) => item.studentId === studentId && item.id === id);
-      if (entry) removed = this.sessions.delete(entry[0]);
+      if (entry) removed = this.deleteVolatileSession(entry[0]);
     }
     return { removed, current: removed && session?.id === id };
   }
   async getStudentById(id){if(this.pool){const[r]=await db.withRetry(()=>this.pool.execute('SELECT * FROM students WHERE id=?',[id]),{label:'getStudentById'});return this.row(r[0]);}return this.students.get(id)||null;}
   async getStudentByRollNumber(rollNumber){if(!rollNumber)return null;const roll=String(rollNumber).trim().toUpperCase();if(this.pool){const[r]=await db.withRetry(()=>this.pool.execute('SELECT * FROM students WHERE roll_number=?',[roll]),{label:'getStudentByRollNumber'});return this.row(r[0]);}return [...this.students.values()].find(s=>s.academic?.rollNumber?.toUpperCase()===roll)||null;}
   async getStudentByEmail(email){if(!email)return null;const value=String(email).toLowerCase().trim();if(this.pool){const[r]=await db.withRetry(()=>this.pool.execute('SELECT * FROM students WHERE email=?',[value]),{label:'getStudentByEmail'});return this.row(r[0]);}return [...this.students.values()].find(s=>s.personal.email.toLowerCase()===value)||null;}
-  async deleteSession(token){if(this.pool)await this.pool.execute('DELETE FROM sessions WHERE token_hash=?',[this.sessionHash(token)]);else this.sessions.delete(this.sessionHash(token));}
-  async deleteSessionsForUser(studentId){if(this.pool)await this.pool.execute('DELETE FROM sessions WHERE student_id=?',[studentId]);else for(const [token,session] of [...this.sessions.entries()])if(session.studentId===studentId)this.sessions.delete(token);}
+  deleteVolatileSession(hash) {
+    require('../mobile/push.service').removeVolatileSession(hash);
+    return this.sessions.delete(hash);
+  }
+  async deleteSession(token){if(this.pool)await this.pool.execute('DELETE FROM sessions WHERE token_hash=?',[this.sessionHash(token)]);else this.deleteVolatileSession(this.sessionHash(token));}
+  async deleteSessionsForUser(studentId){if(this.pool)await this.pool.execute('DELETE FROM sessions WHERE student_id=?',[studentId]);else for(const [token,session] of [...this.sessions.entries()])if(session.studentId===studentId)this.deleteVolatileSession(token);}
   async saveConsentChoice(studentId, kind, choice){const student=await this.getStudentById(studentId);if(!student)return;student.consentChoices={...(student.consentChoices||{}),[kind]:choice,updatedAt:new Date().toISOString()};await this.saveStudentFields(student,['profileSettings']);}
-  async deleteUser(studentId){if(this.pool){await this.pool.execute('DELETE FROM notifications WHERE student_id=?',[studentId]);await this.pool.execute('DELETE FROM sessions WHERE student_id=?',[studentId]);await this.pool.execute('DELETE FROM students WHERE id=?',[studentId]);}else{this.students.delete(studentId);for(const [token,session] of [...this.sessions.entries()])if(session.studentId===studentId)this.sessions.delete(token);for(const [id,notification] of [...this.notifications.entries()])if(notification.studentId===studentId)this.notifications.delete(id);}}
+  async deleteUser(studentId){if(this.pool){await this.pool.execute('DELETE FROM notifications WHERE student_id=?',[studentId]);await this.pool.execute('DELETE FROM sessions WHERE student_id=?',[studentId]);await this.pool.execute('DELETE FROM students WHERE id=?',[studentId]);}else{this.students.delete(studentId);for(const [token,session] of [...this.sessions.entries()])if(session.studentId===studentId)this.deleteVolatileSession(token);for(const [id,notification] of [...this.notifications.entries()])if(notification.studentId===studentId)this.notifications.delete(id);}}
   async getNotifications(studentId){if(this.pool){const[r]=await this.pool.execute('SELECT id,title,message,type,is_read isRead,created_at createdAt FROM notifications WHERE student_id=? ORDER BY created_at DESC LIMIT 30',[studentId]);return r.map(n=>({...n,isRead:Boolean(n.isRead),createdAt:new Date(n.createdAt).toISOString()}));}return [...this.notifications.values()].filter(n=>n.studentId===studentId).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).slice(0,30).map(({studentId:ownerId,...notification})=>notification)}
   async markNotificationRead(studentId,id){if(this.pool)await this.pool.execute('UPDATE notifications SET is_read=TRUE WHERE id=? AND student_id=?',[id,studentId]);else {const notification=this.notifications.get(Number(id));if(notification?.studentId===studentId)notification.isRead=true;}return this.getNotifications(studentId)}
   async markAllNotificationsRead(studentId){if(this.pool)await this.pool.execute('UPDATE notifications SET is_read=TRUE WHERE student_id=?',[studentId]);else for(const notification of this.notifications.values())if(notification.studentId===studentId)notification.isRead=true;return this.getNotifications(studentId)}

@@ -117,7 +117,8 @@ class AccessStore {
     };
     if (this.pool) await this.pool.execute('INSERT INTO access_roles (id,data) VALUES (?,?) ON DUPLICATE KEY UPDATE data=VALUES(data)', [role.id, JSON.stringify(role)]);
     else this.roles.set(role.id, role);
-    await this.log(actor, 'role.save', 'role', role.id, role.name, permissions.join(', '));
+    await this.log(actor, old ? 'role.save' : 'role.create', 'role', role.id, role.name,
+      old ? 'Updated role settings.' : 'Created a role.', { portal, before: old?.permissions || [], after: permissions });
     return role;
   }
 
@@ -151,7 +152,8 @@ class AccessStore {
     mayGrant(actor, current.permissions);
     mayGrant(actor, (await this.getOverrides(user.id)).grant);
     await students.setStudentRole(user.id, role.id, role.portal);
-    await this.log(actor, 'user.role', 'user', user.id, user.personal?.email, role.name);
+    await this.log(actor, 'user.role', 'user', user.id, user.personal?.email, 'Changed the assigned role.',
+      { before: current.role?.name || null, after: role.name, roleId: role.id });
     return role;
   }
 
@@ -172,15 +174,17 @@ class AccessStore {
     if (actor.id === user.id || user.isAdmin) fail('This account’s permissions are protected.', 403);
     const overrides = { grant: permissionList(input.grant), deny: permissionList(input.deny) };
     mayGrant(actor, [...overrides.grant, ...overrides.deny, ...(await this.resolve(user)).permissions]);
-    mayGrant(actor, (await this.getOverrides(user.id)).grant);
+    const previous = await this.getOverrides(user.id);
+    mayGrant(actor, previous.grant);
     if (this.pool) await this.pool.execute('INSERT INTO access_overrides (student_id,data) VALUES (?,?) ON DUPLICATE KEY UPDATE data=VALUES(data)', [user.id, JSON.stringify(overrides)]);
     else this.overrides.set(user.id, overrides);
-    await this.log(actor, 'user.permissions', 'user', user.id, user.personal?.email, JSON.stringify(overrides));
+    await this.log(actor, 'user.permissions', 'user', user.id, user.personal?.email, 'Updated permission overrides.',
+      { before: previous, after: overrides });
     return overrides;
   }
 
-  async log(actor, action, entityType, entityId, entityLabel, detail) {
-    await audit.record({ actorId: actor.id, actorName: actor.personal?.fullName, action, entityType, entityId, entityLabel, detail });
+  async log(actor, action, entityType, entityId, entityLabel, detail, context) {
+    await audit.record({ actorId: actor.id, actorName: actor.personal?.fullName, action, entityType, entityId, entityLabel, detail, context });
   }
 }
 

@@ -251,9 +251,9 @@ const resumeController = {
     }
   },
 
-  async getFile(req, res, next) {
+  async getFile(req, res, next, ownerId = req.student.id) {
     try {
-      const resume = await resumeStore.findOwnedResume(req.student.id, req.params.resumeId);
+      const resume = await resumeStore.findOwnedResume(ownerId, req.params.resumeId);
       if (!resume) throw notFound();
       if (!resume.filepath) {
         if (resume.extractedData) {

@@ -1,3 +1,4 @@
+const { sessionToken } = require('./sessionToken');
 const access = require('../modules/access/accessStore');
 const keys = require('../modules/access/personalKeys');
 const registry = require('../modules/access/apiKeyRegistry');
@@ -24,7 +25,7 @@ async function touchLastSeen(student, ip) {
 }
 
 module.exports = async (req, res, next) => {
-  const token = (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('pf_session='))?.slice(11);
+  const token = sessionToken(req);
   let student;
   let key;
   try {

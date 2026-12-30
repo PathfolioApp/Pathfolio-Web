@@ -1,3 +1,7 @@
+const auth = require('../auth/auth.service');
+const access = require('../access/accessStore');
+const content = require('./adminContentStore');
+const resumes = require('../resumes/resumeStore');
 const studentStore = require('../students/studentStore');
 
 const clean = value => String(value || '').trim();/**
@@ -130,12 +134,54 @@ class StudentSearchService {
     };
   }
 
+  async getFullRecord(id, includeIp = false) {
+    const student = await studentStore.getStudentById(id);
+    if (!student) {
+      const error = new Error('Student not found.');
+      error.statusCode = 404;
+      throw error;
+    }
+    const [profile, applications, resumeList] = await Promise.all([
+      access.resolve(auth.publicStudent(student)),
+      content.listStudentApplications(id),
+      resumes.list(id)
+    ]);
+    const jobs = new Map((await content.getJobPostsByIds(applications.map(item => item.jobPostId))).map(job => [job.id, job]));
+    const base = `/api/admin/students/${encodeURIComponent(id)}/record`;
+    const remapFiles = value => {
+      if (Array.isArray(value)) return value.map(remapFiles);
+      if (typeof value === 'string' && value.startsWith('/api/profile/')) return base + value.slice('/api/profile'.length);
+      if (!value || typeof value !== 'object') return value;
+      return Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'fileId').map(([key, entry]) => [key, remapFiles(entry)]));
+    };
+    const { personal, academic, familyContext, interests, achievements, internships, projects, social,
+      profileSettings, onboarding, status, emailVerifiedAt, updatedAt, lastSeenAt, role,
+      profileEditMode, mustChangePassword, consentChoices, savedSearches, permissions } = profile;
+    return {
+      ...this.project(student),
+      ...remapFiles({ personal, academic, familyContext, interests, achievements, internships, projects, social }),
+      account: { status, role, permissions, emailVerifiedAt, updatedAt, lastSeenAt, profileEditMode,
+        mustChangePassword, blocked: Boolean(student.blocked), ...(includeIp && { lastSeenIp: student.lastSeenIp }) },
+      activity: { onboarding, consentChoices, savedSearches },
+      preferences: Object.fromEntries(Object.entries(profileSettings || {}).filter(([key]) =>
+        !['publicShare', 'publicProfile', 'savedSearches', 'consentChoices'].includes(key))),
+      applications: applications.map(({ id, jobPostId, resumeId, status, answers, internalNote, createdAt, updatedAt }) => ({
+        id, jobPostId, resumeId, status, answers, internalNote, createdAt, updatedAt,
+        jobTitle: jobs.get(jobPostId)?.title, companyName: jobs.get(jobPostId)?.companyName
+      })),
+      resumes: resumeList.map(({ id: resumeId, filename, tags, category, analysis, extractedData, isDefault, uploadedAt, updatedAt, filepath, driveLink }) => ({
+        id: resumeId, filename, tags, category, analysis, extractedData, isDefault, uploadedAt, updatedAt, driveLink,
+        downloadUrl: filepath || extractedData ? `${base}/resumes/${resumeId}/file?mode=download` : null
+      }))
+    };
+  }
+
   async getStudentDetail(id) {
     const student = await studentStore.getStudentById(id);
     if (!student) {
       const error = new Error('Student not found.'); error.statusCode = 404; throw error;
     }
-    const applications = await require('./adminContentStore').listApplications();
+    const applications = await content.listStudentApplications(id);
     return {
       ...this.project(student),
       email: student.personal?.email || '',
@@ -145,7 +191,6 @@ class StudentSearchService {
       achievements: (student.achievements || []).map(item => ({ title: item.title, category: item.category, description: item.description, year: item.year })),
       internships: (student.internships || []).map(item => ({ companyName: item.companyName, role: item.role, startDate: item.startDate, endDate: item.endDate, currentlyWorking: item.currentlyWorking, location: item.location, skills: item.skills || [] })),
       applications: applications
-        .filter(application => application.studentId === id)
         .map(application => ({ id: application.id, jobPostId: application.jobPostId, status: application.status, createdAt: application.createdAt }))
     };
   }

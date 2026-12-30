@@ -18,11 +18,13 @@ const settingsRoutes = require('./modules/students/settings.routes');
 const notificationRoutes = require('./modules/notifications/notification.routes');
 const preferenceRoutes = require('./modules/preferences/preference.routes');
 const resumeRoutes = require('./modules/resumes/resume.routes');
+const studentRecordRoutes = require('./modules/admin/studentRecord.routes');
 const adminRoutes = require('./modules/admin/admin.routes');
 const recruitmentRoutes = require('./modules/admin/recruitment.routes');
 const recruiterRoutes = require('./modules/recruiters/recruiter.routes');
 const recruiterRecruitmentRoutes = require('./modules/recruiters/recruitment.routes');
 const recruiterHistoryRoutes = require('./modules/recruiters/recruitmentHistory.routes');
+const mobileRoutes = require('./modules/mobile/mobile.routes');
 const announcementRoutes = require('./modules/announcements/announcements.routes');
 const opportunityRoutes = require('./modules/applications/opportunity.routes');
 
@@ -46,7 +48,7 @@ app.use(apiKeyAuth);
 const corsBaseOptions = {
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Client']
 };
 
 app.use(cors((req, callback) => {
@@ -85,12 +87,13 @@ app.get('/api/health', (req, res) => {
 // rewrites each registered handler to hand its rejection to `next(err)`, which
 // lands in the error handler below instead of the crash dump. Mounting happens
 // after wrapping because a mounted sub-router is referenced by its parent layer.
-for (const router of [onboardingRoutes, authRoutes, profileRoutes, publicShareRoutes, storyRoutes, settingsRoutes, notificationRoutes, preferenceRoutes, resumeRoutes, adminRoutes, recruitmentRoutes, recruiterRoutes, recruiterRecruitmentRoutes, recruiterHistoryRoutes, opportunityRoutes, announcementRoutes]) {
+for (const router of [onboardingRoutes, authRoutes, profileRoutes, publicShareRoutes, storyRoutes, settingsRoutes, notificationRoutes, preferenceRoutes, resumeRoutes, studentRecordRoutes, adminRoutes, recruitmentRoutes, recruiterRoutes, recruiterRecruitmentRoutes, recruiterHistoryRoutes, opportunityRoutes, announcementRoutes, mobileRoutes]) {
   wrapRouter(router);
 }
 
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/mobile', mobileRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/public-profile', publicShareRoutes);
 app.use('/api/story', storyRoutes);

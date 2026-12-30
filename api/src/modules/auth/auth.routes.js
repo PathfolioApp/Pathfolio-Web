@@ -6,6 +6,7 @@ const resets = require('./passwordResets');
 const config = require('../../config');
 const rateLimit = require('../../shared/rateLimit');
 const { requirePermission } = require('../../shared/permissions');
+const { sessionToken, deliverSession } = require('../../shared/sessionToken');
 const router = express.Router();
 const { touchLastSeen } = authenticate;
 
@@ -16,8 +17,6 @@ const resetLimiter = rateLimit({ windowMs: 15 * 60_000, max: 20, message: 'Too m
 const passwordLimiter = rateLimit({ windowMs: 15 * 60_000, max: 10, keyBy: req => req.student.id });
 const cookieOptions = { httpOnly: true, sameSite: config.sessionCookie.sameSite, secure: config.sessionCookie.secure, maxAge: 7 * 86400000, path: '/' };
 const clearOptions = { httpOnly: true, sameSite: config.sessionCookie.sameSite, secure: config.sessionCookie.secure, path: '/' };
-const tokenFrom = req => (req.headers.cookie || '').split(';').map(value => value.trim())
-  .find(value => value.startsWith('pf_session='))?.slice('pf_session='.length);
 
 function sessionResponse(student) {
   const active = student && !student.blocked ? student : null;
@@ -32,20 +31,20 @@ router.post('/login', loginLimiter, async (req, res) => {
   try {
     const { student, token } = await auth.login(req.body?.email, req.body?.password, req.get('user-agent') || '');
     await touchLastSeen(student, req.ip);
-    res.set('Cache-Control', 'no-store').cookie('pf_session', token, cookieOptions).json(sessionResponse(student));
+    res.json({ ...sessionResponse(student), ...deliverSession(req, res, token, cookieOptions) });
   } catch (error) {
     res.status(401).json({ success: false, message: error.message });
   }
 });
 
 router.post('/logout', async (req, res) => {
-  const token = tokenFrom(req);
+  const token = sessionToken(req);
   if (token) await store.deleteSession(token);
   res.clearCookie('pf_session', clearOptions).json({ success: true });
 });
 
 router.get('/me', async (req, res) => {
-  const student = await auth.getStudentForSession(tokenFrom(req));
+  const student = await auth.getStudentForSession(sessionToken(req));
   await touchLastSeen(student, req.ip);
   res.set('Cache-Control', 'no-store').json(sessionResponse(student));
 });
@@ -66,16 +65,16 @@ router.post('/change-password', authenticate, passwordLimiter, async (req, res, 
   if (!req.student.mustChangePassword) return requirePermission('account.manage')(req, res, next);
   next();
 }, async (req, res) => {
-  await auth.changePassword(req.student.id, req.body?.currentPassword, req.body?.newPassword, tokenFrom(req));
+  await auth.changePassword(req.student.id, req.body?.currentPassword, req.body?.newPassword, sessionToken(req));
   res.json({ success: true, message: 'Password updated securely.' });
 });
 
 router.get('/sessions', authenticate, requirePermission('account.manage'), async (req, res) => {
-  res.set('Cache-Control', 'no-store').json({ success: true, sessions: await store.listSessions(req.student.id, tokenFrom(req)) });
+  res.set('Cache-Control', 'no-store').json({ success: true, sessions: await store.listSessions(req.student.id, sessionToken(req)) });
 });
 
 router.delete('/sessions/:id', authenticate, requirePermission('account.manage'), async (req, res) => {
-  const result = await store.revokeSession(req.student.id, req.params.id, tokenFrom(req));
+  const result = await store.revokeSession(req.student.id, req.params.id, sessionToken(req));
   if (!result.removed) return res.status(404).json({ success: false, message: 'Session not found.' });
   if (result.current) res.clearCookie('pf_session', clearOptions);
   res.json({ success: true, current: result.current });

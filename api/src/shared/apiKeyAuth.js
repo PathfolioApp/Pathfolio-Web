@@ -45,7 +45,7 @@ function presentedKey(req) {
 function apiKeyAuth(req, res, next) {
   if (req.method === 'OPTIONS') return next();
   // Healthcheck stays open: uptime probes never carry the secret.
-  if (req.method === 'GET' && req.path === '/api/health') return next();
+  if (req.method === 'GET' && ['/api/health', '/api/mobile/version'].includes(req.path)) return next();
 
   const bearer = req.headers.authorization?.match(/^Bearer\s+(pfk_\S+)\s*$/i);
   if (bearer) {

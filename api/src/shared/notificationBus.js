@@ -34,6 +34,7 @@ function subscribe(studentId, res) {
 
 /** Push a payload to every live connection of one student. Fire-and-forget. */
 function emit(studentId, payload) {
+  require('../modules/mobile/push.service').enqueue([studentId]);
   const set = subscribers.get(studentId);
   if (!set || !set.size) return 0;
   const frame = `event: notification\ndata: ${JSON.stringify(payload)}\n\n`;
