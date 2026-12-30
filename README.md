@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/License-MIT-5F6B65?style=for-the-badge" alt="MIT License" />
 </p>
 
-[Portals](#-three-portals-one-platform) · [Showcase](#-product-showcase) · [Architecture](#-architecture--workflow) · [Quick Start](#-quick-start) · [Android App](#-android-app-mobile) · [API Reference](#-api-reference)
+[Portals](#-three-portals-one-platform) · [Showcase](#-product-showcase) · [Design System](DESIGN.md) · [Architecture](#-architecture--workflow) · [Quick Start](#-quick-start) · [Android App](#-android-app-mobile) · [API Reference](#-api-reference)
 
 </div>
 
