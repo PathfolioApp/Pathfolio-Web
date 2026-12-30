@@ -81,6 +81,9 @@ export function Header() {
               <a href="#privacy" onClick={(e) => scrollToSection(e, 'privacy')} className="pf-nav__link">
                 Privacy
               </a>
+              <a href="#meet-the-team" onClick={(e) => scrollToSection(e, 'meet-the-team')} className="pf-nav__link">
+                Meet the team
+              </a>
               <div className={`pf-portal-menu${portalOpen ? ' is-open' : ''}`} onMouseLeave={() => setPortalOpen(false)}>
                 <button
                   type="button"

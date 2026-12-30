@@ -19,9 +19,83 @@ import {
   Users,
   User,
   FileSearch,
-  Building2
+  Building2,
+  Linkedin,
+  Github,
+  Instagram,
+  GraduationCap
 } from 'lucide-react';
 import './LandingPage.css';
+
+const TEAM_MENTOR = {
+  name: 'Faculty Mentor',
+  role: 'Project Mentor · Guidance & Architecture',
+  bio: 'Guiding PathfolioApp from an academic concept into a reliable student lifecycle and campus placement platform.',
+  image: '/images/team/mentor.svg',
+  socials: {
+    linkedin: 'https://www.linkedin.com',
+    github: 'https://github.com/PathfolioApp',
+    instagram: 'https://www.instagram.com'
+  }
+};
+
+const TEAM_MEMBERS = [
+  {
+    name: 'Akarshan Gupta',
+    role: 'Product & Frontend',
+    bio: 'Shapes the student onboarding journey, editorial interface, and portfolio experience.',
+    image: '/images/team/akarshan.svg',
+    socials: {
+      linkedin: 'https://www.linkedin.com',
+      github: 'https://github.com',
+      instagram: 'https://www.instagram.com'
+    }
+  },
+  {
+    name: 'Ashutosh Das',
+    role: 'Full-Stack & Android',
+    bio: 'Leads backend architecture, Flutter Android app delivery, and release automation.',
+    image: '/images/team/ashutosh.svg',
+    socials: {
+      linkedin: 'https://www.linkedin.com',
+      github: 'https://github.com/dashutosh04',
+      instagram: 'https://www.instagram.com'
+    }
+  },
+  {
+    name: 'Ayman',
+    role: 'Backend & API Systems',
+    bio: 'Builds role-based portal endpoints, eligibility checks, and database workflows.',
+    image: '/images/team/ayman.svg',
+    socials: {
+      linkedin: 'https://www.linkedin.com',
+      github: 'https://github.com',
+      instagram: 'https://www.instagram.com'
+    }
+  },
+  {
+    name: 'Amrit',
+    role: 'UI/UX & Design',
+    bio: 'Crafts the calm academic design tokens, typography hierarchy, and responsive layouts.',
+    image: '/images/team/amrit.svg',
+    socials: {
+      linkedin: 'https://www.linkedin.com',
+      github: 'https://github.com',
+      instagram: 'https://www.instagram.com'
+    }
+  },
+  {
+    name: 'Aman',
+    role: 'Testing & Operations',
+    bio: 'Drives end-to-end verification, placement workflow audits, and deployment reliability.',
+    image: '/images/team/aman.svg',
+    socials: {
+      linkedin: 'https://www.linkedin.com',
+      github: 'https://github.com',
+      instagram: 'https://www.instagram.com'
+    }
+  }
+];
 
 export function LandingPage() {
   const navigate = useNavigate();
@@ -335,6 +409,68 @@ export function LandingPage() {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* MEET THE TEAM SECTION */}
+        <section id="meet-the-team" className="pf-section pf-team-section">
+          <div className="container">
+            <div className="pf-section-header">
+              <span className="editorial-eyebrow">Meet the team</span>
+              <h2 className="pf-section-title">Built by students, guided by mentorship.</h2>
+              <p className="pf-section-subtitle">
+                One mentor and five builders behind PathfolioApp across web, backend, and Android.
+              </p>
+            </div>
+
+            <article className="pf-team-mentor">
+              <div className="pf-team-mentor__media">
+                <img src={TEAM_MENTOR.image} alt={TEAM_MENTOR.name} loading="lazy" />
+              </div>
+              <div className="pf-team-mentor__body">
+                <span className="pf-team-role-pill">
+                  <GraduationCap size={14} /> Project Mentor
+                </span>
+                <h3 className="pf-team-mentor__name">{TEAM_MENTOR.name}</h3>
+                <p className="pf-team-mentor__role">{TEAM_MENTOR.role}</p>
+                <p className="pf-team-mentor__bio">{TEAM_MENTOR.bio}</p>
+              </div>
+              <div className="pf-team-socials" aria-label={`${TEAM_MENTOR.name} social links`}>
+                <a href={TEAM_MENTOR.socials.linkedin} target="_blank" rel="noreferrer" aria-label={`${TEAM_MENTOR.name} on LinkedIn`}>
+                  <Linkedin size={16} />
+                </a>
+                <a href={TEAM_MENTOR.socials.github} target="_blank" rel="noreferrer" aria-label={`${TEAM_MENTOR.name} on GitHub`}>
+                  <Github size={16} />
+                </a>
+                <a href={TEAM_MENTOR.socials.instagram} target="_blank" rel="noreferrer" aria-label={`${TEAM_MENTOR.name} on Instagram`}>
+                  <Instagram size={16} />
+                </a>
+              </div>
+            </article>
+
+            <div className="pf-team-grid">
+              {TEAM_MEMBERS.map((member) => (
+                <article key={member.name} className="pf-team-card">
+                  <div className="pf-team-card__avatar">
+                    <img src={member.image} alt={member.name} loading="lazy" />
+                  </div>
+                  <h3 className="pf-team-card__name">{member.name}</h3>
+                  <p className="pf-team-card__role">{member.role}</p>
+                  <p className="pf-team-card__bio">{member.bio}</p>
+                  <div className="pf-team-socials" aria-label={`${member.name} social links`}>
+                    <a href={member.socials.linkedin} target="_blank" rel="noreferrer" aria-label={`${member.name} on LinkedIn`}>
+                      <Linkedin size={15} />
+                    </a>
+                    <a href={member.socials.github} target="_blank" rel="noreferrer" aria-label={`${member.name} on GitHub`}>
+                      <Github size={15} />
+                    </a>
+                    <a href={member.socials.instagram} target="_blank" rel="noreferrer" aria-label={`${member.name} on Instagram`}>
+                      <Instagram size={15} />
+                    </a>
+                  </div>
+                </article>
+              ))}
             </div>
           </div>
         </section>
