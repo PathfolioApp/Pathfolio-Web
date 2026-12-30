@@ -186,7 +186,7 @@ function AttachmentList({ namedAttachments, setNamedAttachments }) {
             <li key={item.id} className="pf-admin-attachment-item">
               <Paperclip size={14} className="pf-admin-attach-icon" />
               <input className="pf-admin-attachment-name" value={item.name} onChange={e => rename(item.id, e.target.value)} placeholder="Attachment name" />
-              {item.url && !item.file && <a href={item.url} target="_blank" rel="noreferrer" className="pf-admin-attach-link">View</a>}
+              {item.url && !item.file && /^https?:\/\//i.test(item.url) && <a href={item.url} target="_blank" rel="noopener noreferrer" className="pf-admin-attach-link">View</a>}
               <button type="button" className="pf-admin-icon-button" aria-label="Remove attachment" onClick={() => remove(item.id)}><X size={14} /></button>
             </li>
           ))}

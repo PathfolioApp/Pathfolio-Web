@@ -3,6 +3,14 @@ const studentStore = require('../students/studentStore');
 const auditLog = require('../../shared/auditLog.service');
 
 const clean = value => String(value || '').trim();
+const safeHttpUrl = value => {
+  const raw = clean(value);
+  if (!raw) return '';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^https?:/i.test(raw)) {
+    throw Object.assign(new Error('Only http:// or https:// URLs are allowed.'), { statusCode: 400 });
+  }
+  return raw;
+};
 const slugify = value => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const missing = (value, label) => { if (!clean(value)) throw new Error(`${label} is required.`); };
 const notFound = label => { const error = new Error(`${label} not found.`); error.statusCode = 404; return error; };
@@ -15,7 +23,7 @@ const ensureLegacyInterests = interests => {
   return { hobbies: normalize(source.hobbies), passions: normalize(source.passions) };
 };
 const allowedApplicationFields = new Set(['fullName', 'email', 'rollNumber', 'department', 'batchYear', 'resumeUrl', 'portfolioUrl', 'skills', 'cgpa']);
-const normalizeAttachments = attachments => Array.isArray(attachments) ? attachments.map(item => ({ name: clean(item.name), url: clean(item.url), type: clean(item.type) })).filter(item => item.name && item.url).slice(0, 10) : [];
+const normalizeAttachments = attachments => Array.isArray(attachments) ? attachments.map(item => ({ name: clean(item.name), url: safeHttpUrl(item.url), type: clean(item.type) })).filter(item => item.name && item.url).slice(0, 10) : [];
 const normalizeForm = form => ({ fields: Array.isArray(form?.fields) ? form.fields.map((field, index) => ({ id: clean(field.id) || `field_${index + 1}`, label: clean(field.label), type: ['text', 'textarea', 'url'].includes(field.type) ? field.type : 'text', required: Boolean(field.required) })).filter(field => field.label).slice(0, 20) : [] });
 const placementPolicy = require('./placementPolicy.service');
 const resumeStore = require('../resumes/resumeStore');

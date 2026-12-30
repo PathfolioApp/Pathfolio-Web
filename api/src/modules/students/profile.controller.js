@@ -51,7 +51,8 @@ exports.getInternshipCertificateFile = async (req, res, next, ownerId = req.stud
       id
     );
     const safeFilename = String(filename || 'certificate.pdf').replace(/"/g, '');
-    res.setHeader('Content-Type', contentType || 'application/pdf');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (contentLength) res.setHeader('Content-Length', String(contentLength));
     res.setHeader('Content-Disposition', `${mode === 'download' ? 'attachment' : 'inline'}; filename="${safeFilename}"`);
     if (typeof body.pipe === 'function') {
@@ -92,7 +93,8 @@ exports.getProjectDocumentFile = async (req, res, next, ownerId = req.student.id
       id
     );
     const safeFilename = String(filename || 'project_document.pdf').replace(/"/g, '');
-    res.setHeader('Content-Type', contentType || 'application/pdf');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (contentLength) res.setHeader('Content-Length', String(contentLength));
     res.setHeader('Content-Disposition', `${mode === 'download' ? 'attachment' : 'inline'}; filename="${safeFilename}"`);
     if (typeof body.pipe === 'function') {
@@ -141,7 +143,8 @@ exports.getAcademicDocumentFile = async (req, res, next, ownerId = req.student.i
       { type: docType, semester, semesterId }
     );
     const safeFilename = String(filename || 'document.pdf').replace(/"/g, '');
-    res.setHeader('Content-Type', contentType || 'application/pdf');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (contentLength) res.setHeader('Content-Length', String(contentLength));
     res.setHeader('Content-Disposition', `${mode === 'download' ? 'attachment' : 'inline'}; filename="${safeFilename}"`);
     if (typeof body.pipe === 'function') {
@@ -165,7 +168,8 @@ exports.getSemesterTranscriptFile = async (req, res, next, ownerId = req.student
       { type: 'semester_transcript', semesterId }
     );
     const safeFilename = String(filename || 'transcript.pdf').replace(/"/g, '');
-    res.setHeader('Content-Type', contentType || 'application/pdf');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (contentLength) res.setHeader('Content-Length', String(contentLength));
     res.setHeader('Content-Disposition', `${mode === 'download' ? 'attachment' : 'inline'}; filename="${safeFilename}"`);
     if (typeof body.pipe === 'function') {

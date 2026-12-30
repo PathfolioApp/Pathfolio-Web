@@ -21,12 +21,7 @@ router.get('/engagements', requirePermission('recruitment.participate'), (req, r
   const engagements = await store.listEngagements({});
   const companies = await adminContentStore.listCompanies();
   const companyById = new Map(companies.map(company => [company.id, company]));
-  const myToken = tokenOf(req.student);
-  const mine = engagements.filter(engagement => {
-    const company = companyById.get(engagement.companyId);
-    const companyToken = tokenOfName(company?.name || '');
-    return companyToken.length >= 4 && myToken.includes(companyToken);
-  });
+  const mine = engagements.filter(engagement => recruiterMatchesCompany(req.student, companyById.get(engagement.companyId), engagement));
   const messageCounts = await Promise.all(mine.map(engagement => store.listMessages(engagement.id)));
   return {
     engagements: mine.map((engagement, index) => ({
@@ -119,6 +114,9 @@ router.post('/shares/:id/select-resume', requirePermission('recruitment.particip
   if (share.policyMode !== 'student_controlled') {
     throw { statusCode: 403, message: 'Resume selection is controlled by the university for this share.' };
   }
+  if (share.studentId !== req.student.id) {
+    throw { statusCode: 403, message: 'You can only select a resume for your own share.' };
+  }
   const resume = await resumeStore.findOwnedResume(req.student.id, req.body.resumeId);
   if (!resume) throw { statusCode: 404, message: 'Resume not found.' };
   const updated = await store.saveShare({ ...share, resumeId: String(resume.id), updatedAt: new Date().toISOString() });
@@ -131,11 +129,9 @@ router.get('/candidates', requirePermission('recruitment.participate'), (req, re
   const shares = await store.listShares({});
   const companies = await adminContentStore.listCompanies();
   const companyById = new Map(companies.map(company => [company.id, company]));
-  const myToken = tokenOf(req.student);
   const mine = [];
   for (const share of shares) {
-    const companyToken = tokenOfName(companyById.get(share.companyId)?.name || '');
-    const addressed = share.recruiterId === req.student.id || (companyToken.length >= 4 && myToken.includes(companyToken));
+    const addressed = share.recruiterId === req.student.id || recruiterMatchesCompany(req.student, companyById.get(share.companyId));
     if (!addressed) continue;
     const student = await studentStore.getStudentById(share.studentId);
     mine.push({
@@ -163,11 +159,28 @@ router.post('/shared-candidates/:shareId/feedback', requirePermission('recruitme
 
 // ------------------------------------------------------------------ helpers
 
-function tokenOf(user) {
-  return [user?.personal?.fullName, user?.personal?.email].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]/g, '');
+function emailDomainOf(user) {
+  const email = String(user?.personal?.email || '').trim().toLowerCase();
+  const at = email.indexOf('@');
+  return at >= 0 ? email.slice(at + 1) : '';
 }
-function tokenOfName(name) {
-  return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function websiteHostOf(website) {
+  try {
+    const url = new URL(/^https?:\/\//i.test(website) ? website : `https://${website}`);
+    return url.hostname.replace(/^www\./, '').toLowerCase();
+  } catch { return ''; }
+}
+function recruiterMatchesCompany(user, company, engagement = null) {
+  if (!user || !company) return false;
+  if (user.companyId && user.companyId === company.id) return true;
+  const userEmail = String(user.personal?.email || '').trim().toLowerCase();
+  if (engagement?.companyContact && userEmail && engagement.companyContact.trim().toLowerCase() === userEmail) return true;
+  const domain = emailDomainOf(user);
+  const host = websiteHostOf(company.website || '');
+  if (domain && host && (domain === host || domain.endsWith(`.${host}`))) return true;
+  const companySlug = String(company.slug || company.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const domainLabel = domain.split('.')[0]?.replace(/[^a-z0-9]/g, '') || '';
+  return companySlug.length >= 4 && domainLabel === companySlug;
 }
 function initialsOf(name) {
   return String(name || 'S').split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase();
@@ -177,9 +190,7 @@ async function assertCompanyEngagement(req) {
   const engagement = await store.getEngagement(req.params.id);
   if (!engagement) { const error = new Error('Recruitment engagement not found.'); error.statusCode = 404; throw error; }
   const company = await adminContentStore.getCompany(engagement.companyId);
-  const companyToken = tokenOfName(company?.name || '');
-  const myToken = tokenOf(req.student);
-  if (!(companyToken.length >= 4 && myToken.includes(companyToken))) {
+  if (!recruiterMatchesCompany(req.student, company, engagement)) {
     throw { statusCode: 403, message: 'This recruitment engagement is not addressed to your company.' };
   }
   return engagement;

@@ -44,7 +44,7 @@ module.exports = {
   // When true, registration requires clicking a time-limited email verification
   // link before the account is created. When false (dev-friendly default), the
   // institutional email format is still enforced but no verification mail is sent.
-  strictEmailVerification: parseBool(process.env.STRICT_EMAIL_VERIFICATION, false),
+  strictEmailVerification: parseBool(process.env.STRICT_EMAIL_VERIFICATION, process.env.NODE_ENV === 'production'),
   emailVerificationTokenTtlMinutes: Number(process.env.EMAIL_VERIFICATION_TOKEN_TTL_MINUTES || 60),
   smtp: {
     host: process.env.SMTP_HOST,

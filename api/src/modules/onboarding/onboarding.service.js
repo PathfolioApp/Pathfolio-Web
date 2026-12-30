@@ -119,9 +119,7 @@ class OnboardingService {
       throw new Error(`An account already exists for roll number ${rollNumber}. Please sign in instead.`);
     }
 
-    if (!credentials?.password || credentials.password.length < 8) {
-      throw new Error('Password must be at least 8 characters.');
-    }
+    require('../auth/auth.service').validateNewPassword(credentials?.password);
     if (credentials.password !== credentials.confirmPassword) {
       throw new Error('Passwords do not match.');
     }

@@ -31,6 +31,16 @@ const opportunityRoutes = require('./modules/applications/opportunity.routes');
 const app = express();
 app.set('trust proxy', config.trustProxyHops);
 
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (config.nodeEnv === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
 // Personal API-key routing. This does not gate the application: protected
 // routes still require an individual session and authenticate/permission checks.
 app.use(apiKeyAuth);

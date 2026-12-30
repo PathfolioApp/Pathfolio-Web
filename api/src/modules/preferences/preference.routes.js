@@ -6,10 +6,13 @@ const VALID = new Set(['all', 'minimal']);
 
 /** Soft auth: attach the student when a session exists, but never reject visitors. */
 const softAuthenticate = async (req, res, next) => {
-  try { await authenticate(req, res, () => next()); }
-  catch { next(); }
-  // authenticate() responds 401 itself when no session; treat as anonymous.
-  if (!res.headersSent) return next();
+  try {
+    let passed = false;
+    await authenticate(req, res, () => { passed = true; });
+    if (passed || !res.headersSent) return next();
+  } catch {
+    if (!res.headersSent) return next();
+  }
 };
 
 router.post('/', async (req, res) => {

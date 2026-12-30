@@ -19,6 +19,15 @@ export function Empty({ text }) {
   return <p className="pf-admin-empty">{text}</p>;
 }
 
+export function safeHref(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('/')) return raw;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return '';
+  return `https://${raw}`;
+}
+
 export function FilePicker({ accept, onFile, children, chosenName, subtle = false }) {
   return (
     <>

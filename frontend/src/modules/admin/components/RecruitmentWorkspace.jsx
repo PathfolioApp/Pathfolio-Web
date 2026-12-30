@@ -547,7 +547,7 @@ function EngagementDetailModal({ engagementId, onClose, onChanged }) {
                       <div className="pf-rec-timeline__text">{message.body}</div>
                       {message.attachments?.length > 0 && (
                         <div className="pf-rec-timeline__attachments">
-                          {message.attachments.map((attachment, index) => <a key={index} href={attachment.url} target="_blank" rel="noreferrer">{attachment.name}</a>)}
+                          {message.attachments.map((attachment, index) => /^https?:\/\//i.test(attachment.url || '') ? <a key={index} href={attachment.url} target="_blank" rel="noopener noreferrer">{attachment.name}</a> : <span key={index}>{attachment.name}</span>)}
                         </div>
                       )}
                     </div>

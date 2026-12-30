@@ -10,7 +10,7 @@ import { AdminModal as Modal } from './AdminDialogs';
 import { DataRow } from '../../../components/ui/DataRow';
 import { StatusBadge } from '../../../components/ui/Badge';
 import { EmptyState } from '../../../components/ui/EmptyState';
-import { Empty, formatISTDate } from '../utils/adminHelpers';
+import { Empty, formatISTDate, safeHref } from '../utils/adminHelpers';
 import { adminApi } from '../adminApi';
 import './ApplicationWorkspace.css';
 
@@ -1025,28 +1025,28 @@ export function ApplicationWorkspace({
               <div className="pf-app-section">
                 <h4 className="pf-app-section-title">Verified Profiles & Handles</h4>
                 <div className="pf-app-links-row">
-                  {viewingLinkedin && (
-                    <a href={viewingLinkedin} target="_blank" rel="noreferrer" className="pf-app-link-pill">
+                  {safeHref(viewingLinkedin) && (
+                    <a href={safeHref(viewingLinkedin)} target="_blank" rel="noopener noreferrer" className="pf-app-link-pill">
                       <Globe size={14} /> LinkedIn <ExternalLink size={11} />
                     </a>
                   )}
-                  {viewingGithub && (
-                    <a href={viewingGithub} target="_blank" rel="noreferrer" className="pf-app-link-pill">
+                  {safeHref(viewingGithub) && (
+                    <a href={safeHref(viewingGithub)} target="_blank" rel="noopener noreferrer" className="pf-app-link-pill">
                       <Globe size={14} /> GitHub <ExternalLink size={11} />
                     </a>
                   )}
-                  {viewingPortfolio && (
-                    <a href={viewingPortfolio} target="_blank" rel="noreferrer" className="pf-app-link-pill">
+                  {safeHref(viewingPortfolio) && (
+                    <a href={safeHref(viewingPortfolio)} target="_blank" rel="noopener noreferrer" className="pf-app-link-pill">
                       <Globe size={14} /> Portfolio <ExternalLink size={11} />
                     </a>
                   )}
-                  {viewingLeetcode && (
-                    <a href={viewingLeetcode} target="_blank" rel="noreferrer" className="pf-app-link-pill">
+                  {safeHref(viewingLeetcode) && (
+                    <a href={safeHref(viewingLeetcode)} target="_blank" rel="noopener noreferrer" className="pf-app-link-pill">
                       <Globe size={14} /> LeetCode <ExternalLink size={11} />
                     </a>
                   )}
-                  {viewingCodeforces && (
-                    <a href={viewingCodeforces} target="_blank" rel="noreferrer" className="pf-app-link-pill">
+                  {safeHref(viewingCodeforces) && (
+                    <a href={safeHref(viewingCodeforces)} target="_blank" rel="noopener noreferrer" className="pf-app-link-pill">
                       <Globe size={14} /> Codeforces <ExternalLink size={11} />
                     </a>
                   )}

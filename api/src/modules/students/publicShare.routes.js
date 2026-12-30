@@ -5,6 +5,8 @@ const auth = require('../../shared/authenticate');
 const studentStore = require('./studentStore');
 const resumeStore = require('../resumes/resumeStore');
 const auditLog = require('../../shared/auditLog.service');
+const rateLimit = require('../../shared/rateLimit');
+const publicShareLimiter = rateLimit({ windowMs: 60_000, max: 60, message: 'Too many requests. Please slow down.' });
 
 /**
  * Public profile sharing (LinkedIn-style).
@@ -153,7 +155,7 @@ router.delete('/me', auth, requirePermission('profile.share'), async (req, res) 
 
 // ------------------------------------------------------------------ public side (no auth)
 
-router.get('/p/:token', async (req, res) => {
+router.get('/p/:token', publicShareLimiter, async (req, res) => {
   const tokenHash = hashToken(req.params.token);
   const students = await studentStore.listStudents();
   const student = students.find(item => item.profileSettings?.publicShare?.tokenHash === tokenHash && !item.profileSettings.publicShare.revoked);

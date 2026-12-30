@@ -7,7 +7,7 @@ const upload = multer({
   limits: { fileSize: MAX_DOCUMENT_SIZE },
   fileFilter: (_req, file, cb) => {
     const isPdf = 
-      file.mimetype === 'application/pdf' ||
+      file.mimetype === 'application/pdf' &&
       /\.pdf$/i.test(file.originalname || '');
     if (!isPdf) {
       const err = new Error('Only PDF documents are allowed for internship certificates.');

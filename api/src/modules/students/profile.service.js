@@ -4,6 +4,15 @@ const auth = require('../auth/auth.service');
 const r2Service = require('../resumes/r2.service');
 const { active, context } = require('./profileDraft');
 
+function safeHttpUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^https?:/i.test(raw)) {
+    throw Object.assign(new Error('Only http:// or https:// URLs are allowed.'), { statusCode: 400 });
+  }
+  return raw;
+}
+
 async function readStudent(id) {
   return active(id)?.student || store.getStudentById(id);
 }
@@ -191,13 +200,13 @@ class ProfileService {
       };
     }
     else if (section === 'social') {
-      const linkedin = values.linkedin !== undefined ? String(values.linkedin || '').trim() : (student.social?.linkedin || '');
+      const linkedin = values.linkedin !== undefined ? safeHttpUrl(values.linkedin) : (student.social?.linkedin || '');
       const links = Array.isArray(values.links)
         ? values.links.map(l => ({
             id: l.id || `soc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
             platform: String(l.platform || 'other').trim().toLowerCase(),
             name: String(l.name || l.platform || 'Other').trim(),
-            url: String(l.url || '').trim(),
+            url: safeHttpUrl(l.url),
           })).filter(l => l.url)
         : (student.social?.links || []);
       student.social = { linkedin, links };
@@ -610,8 +619,8 @@ class ProfileService {
       responsibilities,
       skills,
       projects,
-      companyWebsite: String(data.companyWebsite || '').trim(),
-      projectUrl: String(data.projectUrl || projects.projectUrl || '').trim(),
+      companyWebsite: safeHttpUrl(data.companyWebsite),
+      projectUrl: safeHttpUrl(data.projectUrl || projects.projectUrl),
     };
   }
 
@@ -703,7 +712,7 @@ class ProfileService {
       throw error;
     }
 
-    const isPdf = file.mimetype === 'application/pdf' || /\.pdf$/i.test(file.originalname || '');
+    const isPdf = file.mimetype === 'application/pdf' && /\.pdf$/i.test(file.originalname || '');
     if (!isPdf) {
       const error = new Error('Only PDF documents are allowed for internship certificates.');
       error.statusCode = 400;
@@ -743,7 +752,7 @@ class ProfileService {
         key,
         filename: sanitizedName,
         size: file.size,
-        contentType: file.mimetype || 'application/pdf',
+        contentType: 'application/pdf',
         uploadedAt: new Date().toISOString(),
       },
       updatedAt: new Date().toISOString(),
@@ -879,8 +888,8 @@ class ProfileService {
       description: String(data.description || '').trim(),
       contributions,
       technologies,
-      projectUrl: String(data.projectUrl || '').trim(),
-      repoUrl: String(data.repoUrl || '').trim(),
+      projectUrl: safeHttpUrl(data.projectUrl),
+      repoUrl: safeHttpUrl(data.repoUrl),
       thumbnail: String(data.thumbnail || '').trim(),
       featured: Boolean(data.featured),
     };
@@ -974,7 +983,7 @@ class ProfileService {
       throw error;
     }
 
-    const isPdf = file.mimetype === 'application/pdf' || /\.pdf$/i.test(file.originalname || '');
+    const isPdf = file.mimetype === 'application/pdf' && /\.pdf$/i.test(file.originalname || '');
     if (!isPdf) {
       const error = new Error('Only PDF documents are allowed for project attachments.');
       error.statusCode = 400;
@@ -1013,7 +1022,7 @@ class ProfileService {
         key,
         filename: sanitizedName,
         size: file.size,
-        contentType: file.mimetype || 'application/pdf',
+        contentType: 'application/pdf',
         uploadedAt: new Date().toISOString(),
       },
       updatedAt: new Date().toISOString(),

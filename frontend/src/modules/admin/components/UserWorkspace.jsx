@@ -10,7 +10,7 @@ import { RowMenu } from '../../../components/ui/DataRow';
 import { Badge, StatusBadge } from '../../../components/ui/Badge';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { adminApi } from '../adminApi';
-import { FilePicker, downloadCsvFile, parseCsv } from '../utils/adminHelpers';
+import { FilePicker, downloadCsvFile, parseCsv, safeHref } from '../utils/adminHelpers';
 
 export const editModes = { open: 'Open editing', approval: 'Approval required', locked: 'Locked' };
 const date = value => value ? new Date(value).toLocaleDateString() : 'Never';
@@ -299,8 +299,8 @@ export function UserWorkspace({ catalogue, onSectionRule }) {
                   {viewingDetail.twelfthPercentage !== null && <dd>{viewingDetail.twelfthPercentage}%</dd>}
                   <dt>Resumes</dt><dd>{viewingDetail.resumeCount ? `${viewingDetail.resumeCount} (${viewingDetail.resumeCategories.join(', ') || 'uncategorised'})` : 'None uploaded'}</dd>
                   <dt>Status</dt><dd>{viewingDetail.blocked ? 'Blocked' : 'Active'} · onboarding {viewingDetail.onboardingCompleted ? 'completed' : 'in progress'}</dd>
-                  {viewingDetail.social?.linkedin && <dt>LinkedIn</dt>}
-                  {viewingDetail.social?.linkedin && <dd><a href={viewingDetail.social.linkedin} target="_blank" rel="noreferrer">{viewingDetail.social.linkedin}</a></dd>}
+                  {safeHref(viewingDetail.social?.linkedin) && <dt>LinkedIn</dt>}
+                  {safeHref(viewingDetail.social?.linkedin) && <dd><a href={safeHref(viewingDetail.social.linkedin)} target="_blank" rel="noopener noreferrer">{viewingDetail.social.linkedin}</a></dd>}
                 </dl>
 
                 {viewingDetail.topSkills.length > 0 && (
