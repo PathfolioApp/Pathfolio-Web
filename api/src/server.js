@@ -1,3 +1,4 @@
+const personalKeys = require('./modules/access/personalKeys');
 const profileEdits = require('./modules/students/profileEdits');
 const accessStore = require('./modules/access/accessStore');
 const app = require('./app');
@@ -58,6 +59,7 @@ async function start() {
   const steps = [
     ['Student store', () => studentStore.initialize()],
     ['Access store', () => accessStore.initialize()],
+    ['Personal keys', () => personalKeys.initialize()],
     ['Profile edits', () => profileEdits.initialize()],
     ['Story summary store', () => storyStore.initialize()],
     ['Admin content store', () => adminContentStore.initialize()],

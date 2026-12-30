@@ -1,3 +1,5 @@
+const personalKeys = require('../access/personalKeys');
+const apiKeyRegistry = require('../access/apiKeyRegistry');
 const edits = require('../students/profileEdits');
 const directory = require('./userDirectory');
 const { requirePermission } = require('../../shared/permissions');
@@ -192,6 +194,20 @@ router.post('/profile-edit/requests/review', requirePermission('profile.change.a
     catch (error) { failures.push({ id, message: error.message }); }
   }
   return { succeeded, failures };
+}));
+
+router.get('/api-keys', requirePermission('apikey.manage'), (req, res) => send(res, () => personalKeys.list(req.student.id, req.query.search)));
+router.get('/api-keys/documentation', requirePermission('apikey.manage'), (req, res) => send(res, async () => ({
+  endpoints: apiKeyRegistry.endpoints, limit: apiKeyRegistry.limit,
+  scopes: apiKeyRegistry.scopeIds.filter(scope => req.student.permissions.includes(scope))
+})));
+router.post('/api-keys', requirePermission('apikey.manage'), (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return send(res, () => personalKeys.create(req.student, req.body));
+});
+router.delete('/api-keys/:id', requirePermission('apikey.manage'), (req, res) => send(res, async () => {
+  await personalKeys.revoke(req.student, req.params.id);
+  return { revoked: true };
 }));
 
 module.exports = router;

@@ -12,6 +12,10 @@ export const adminApi = {
   saveProfileRule: data => request('/profile-edit/rules', { method: 'PUT', body: JSON.stringify(data) }),
   profileRequests: status => request(`/profile-edit/requests?status=${encodeURIComponent(status)}`),
   reviewProfileRequests: data => request('/profile-edit/requests/review', { method: 'POST', body: JSON.stringify(data) }),
+  personalKeys: search => request(`/api-keys?search=${encodeURIComponent(search)}`),
+  apiKeyDocs: () => request('/api-keys/documentation'),
+  createPersonalKey: data => request('/api-keys', { method: 'POST', body: JSON.stringify(data) }),
+  revokePersonalKey: id => request(`/api-keys/${id}`, { method: 'DELETE' }),
   usersPage: filters => request(`/users/page?${new URLSearchParams(filters)}`),
   usersOverview: () => request('/users/overview'),
   async exportUsers(filters) {

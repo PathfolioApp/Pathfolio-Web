@@ -29,7 +29,7 @@ export function AdminLayout() {
     [ShieldCheck, 'Placement policy', '/admin/policy'],
     [UserRound, 'Users & Access', '/admin/users'],
     [History, 'Logs', '/admin/logs']
-  ].filter(item => !Array.isArray(item) || can(student, ...adminSections[item[2].split('/')[2]]) || (item[2] === '/admin/users' && (can(student, 'role.manage') || can(student, 'profile.lock.manage') || can(student, 'profile.change.approve'))));
+  ].filter(item => !Array.isArray(item) || can(student, ...adminSections[item[2].split('/')[2]]) || (item[2] === '/admin/users' && (can(student, 'role.manage') || can(student, 'profile.lock.manage') || can(student, 'profile.change.approve') || can(student, 'apikey.manage'))));
 
   const go = path => {
     navigate(path);

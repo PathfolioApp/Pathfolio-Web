@@ -47,3 +47,6 @@
 .pf-change-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: .65rem; }
 .pf-change-values > div { min-width: 0; padding: .5rem; border: 1px solid var(--border-subtle, #dce1da); }
 .pf-change-values pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .25rem 0; }
+.pf-key-docs pre { overflow: auto; padding: .75rem; background: var(--surface-subtle, #f4f6f2); border-radius: .45rem; }
+.pf-key-scopes { white-space: normal; min-width: 9rem; }
+.pf-key-scopes > * { margin: 0 .25rem .25rem 0; }

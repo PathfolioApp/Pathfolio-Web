@@ -1,3 +1,4 @@
+import { ApiKeyDocumentation, ApiKeysWorkspace } from './ApiKeysWorkspace';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Shield } from 'lucide-react';
@@ -24,6 +25,7 @@ export function UsersAccessWorkspace() {
   const tabs = [
     ...(mayViewUsers ? [['overview', 'Overview'], ['users', 'Users']] : []),
     ...(mayManageRoles ? [['roles', 'Roles']] : []),
+    ...(can(student, 'apikey.manage') ? [['keys', 'API keys']] : []),
     ...(can(student, 'profile.lock.manage') || can(student, 'profile.change.approve') ? [['profile', 'Profile editing']] : [])
   ];
   const active = tabs.some(([id]) => id === params.get('access')) ? params.get('access') : mayViewUsers ? 'users' : tabs[0]?.[0];
@@ -43,6 +45,9 @@ export function UsersAccessWorkspace() {
     </nav>
     {active === 'overview' && <UsersOverview />}
     {active === 'users' && <UserWorkspace catalogue={roles?.catalogue || []} />}
+    {active === 'keys' && (params.get('view') === 'documentation'
+      ? <ApiKeyDocumentation back={() => setParams({ access: 'keys' })} />
+      : <ApiKeysWorkspace openDocs={() => setParams({ access: 'keys', view: 'documentation' })} />)}
     {active === 'profile' && <ProfileReviewWorkspace />}
     {active === 'roles' && <RolesWorkspace data={roles} error={rolesError} actor={student} reload={() => setRevision(value => value + 1)} />}
   </>;
