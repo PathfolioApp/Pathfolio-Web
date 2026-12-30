@@ -1,3 +1,4 @@
+const directory = require('./userDirectory');
 const { requirePermission } = require('../../shared/permissions');
 const router = require('express').Router();
 const authenticate = require('../../shared/authenticate');
@@ -26,7 +27,46 @@ router.get('/me', requirePermission('portal.overview'), (req, res) => {
 });
 
 router.get('/users', requirePermission('user.view'), (req, res) => send(res, async () => ({ users: await users.list() })));
-router.get('/users/:id', requirePermission('user.view'), (req, res) => send(res, async () => ({ user: await users.getDetail(req.params.id) })));
+router.get('/users/overview', requirePermission('user.view'), (req, res) => send(res, async () => ({ overview: await users.overview() })));
+router.get('/users/page', requirePermission('user.view'), (req, res) => send(res, () => directory.pageUsers(req.query, req.student.permissions.includes('user.view_ip'))));
+router.get('/users/export', requirePermission('user.view'), async (req, res) => {
+  const csv = await directory.exportUsers(req.query);
+  res.attachment('pathfolio-users.csv').type('text/csv').send(csv);
+});
+router.get('/users/assignable-roles', (req, res, next) => {
+  const permission = req.student.permissions.includes('user.create') ? 'user.create' : 'user.update';
+  return requirePermission(permission)(req, res, next);
+}, (req, res) => send(res, async () => ({
+  roles: (await access.list()).filter(role => (role.id !== 'admin' || req.student.isAdmin) && role.permissions.every(permission => req.student.permissions.includes(permission)))
+    .map(({ id, name }) => ({ id, name }))
+})));
+router.patch('/users/bulk', (req, res) => send(res, async () => {
+  const { ids, action, role, mode } = req.body;
+  const permission = { role: 'user.update', editMode: 'profile.lock.manage', block: 'user.block', unblock: 'user.block' }[action];
+  if (!permission) throw new Error('Select a valid bulk action.');
+  if (!Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some(id => typeof id !== 'string')) throw new Error('Select between 1 and 100 accounts.');
+  return access.mutate(req.student, permission, async actor => {
+    const failures = [];
+    let succeeded = 0;
+    for (const id of new Set(ids)) {
+      try {
+        if (action === 'role') await users.setRole(id, role, actor);
+        else if (action === 'editMode') {
+          if (![null, 'open', 'approval', 'locked'].includes(mode)) throw new Error('Select a valid edit mode.');
+          const account = await studentStore.getStudentById(id);
+          if (!account) throw new Error('User not found.');
+          await studentStore.setProfileEditMode(id, mode);
+          await access.log(actor, 'profile.edit_mode', 'user', id, account.personal?.email, mode || 'inherited');
+        } else await users.setBlocked(id, action === 'block', actor.id);
+        succeeded++;
+      } catch (error) {
+        failures.push({ id, message: error.message });
+      }
+    }
+    return { succeeded, failures };
+  });
+}));
+router.get('/users/:id', requirePermission('user.view'), (req, res) => send(res, async () => ({ user: await users.getDetail(req.params.id, req.student.permissions.includes('user.view_ip')) })));
 router.get('/overview', requirePermission('portal.overview', 'user.view', 'job.view', 'company.view', 'application.view'), (req, res) => send(res, async () => {
   const [userOverview, jobs, companies, applications] = await Promise.all([
     users.overview(),

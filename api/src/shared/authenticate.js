@@ -1,3 +1,4 @@
+const studentStore = require('../modules/students/studentStore');
 const auth = require('../modules/auth/auth.service');
 const log = require('./logger');
 const { isTransientDbError } = require('./db');
@@ -10,6 +11,15 @@ const { isTransientDbError } = require('./db');
  * mid-flight. Reporting 503 ("try again") for a transport blip keeps the
  * difference honest - a 401 would log the user out for a server-side hiccup.
  */
+async function touchLastSeen(student, ip) {
+  if (!student || student.blocked || (student.lastSeenAt && Date.now() - Date.parse(student.lastSeenAt) < 300000)) return;
+  try {
+    await studentStore.touchLastSeen(student.id, ip);
+  } catch (error) {
+    log.db.warn('Unable to record last seen:', log.describeError(error));
+  }
+}
+
 module.exports = async (req, res, next) => {
   const token = (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('pf_session='))?.slice(11);
   let student;
@@ -24,5 +34,9 @@ module.exports = async (req, res, next) => {
   }
   if (!student) return res.status(401).json({ success: false, message: 'Please sign in to continue.' });
   if (student.blocked) return res.status(403).json({ success: false, message: 'This account has been blocked. Please contact your PathfolioApp administrator.' });
-  req.student = student; next();
+  await touchLastSeen(student, req.ip);
+  req.student = student;
+  next();
 };
+
+module.exports.touchLastSeen = touchLastSeen;

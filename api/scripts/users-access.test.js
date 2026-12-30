@@ -1,4 +1,4 @@
-﻿const assert = require('node:assert/strict');
+const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const test = require('node:test');
 
@@ -67,6 +67,25 @@ test('existing portal access and live permission enforcement', async () => {
     });
     await request(support, '/profile', 200);
     await request(support, '/admin/users', 403);
+    const directory = await request(admin, '/admin/users/page?search=Support&sort=seen', 200);
+    assert.equal(directory.total, 1);
+    assert.equal(directory.users[0].roleName, 'Support');
+    assert.ok(directory.users[0].lastSeenAt);
+    assert.ok(directory.users[0].lastSeenIp);
+    const bulk = await request(admin, '/admin/users/bulk', 200, 'PATCH', {
+      action: 'block', ids: [support.id, admin.id]
+    });
+    assert.equal(bulk.succeeded, 1);
+    assert.equal(bulk.failures[0].id, admin.id);
+    const blocked = await request(admin, '/admin/users/page?status=blocked', 200);
+    assert.equal(blocked.users[0].id, support.id);
+    const dangerous = await fixture('student', '=formula');
+    const csv = await fetch(base + '/admin/users/export?search=formula', {
+      headers: { Cookie: admin.cookie, 'X-API-Key': 'access-test' }
+    });
+    assert.equal(csv.status, 200);
+    assert.match(await csv.text(), /"'=formula"/);
+    assert.ok(dangerous.id);
     await request(admin, `/admin/users/${admin.id}/role`, 403, 'PATCH', { role: 'student' });
   } finally {
     server.close();

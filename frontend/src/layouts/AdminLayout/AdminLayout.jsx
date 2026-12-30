@@ -27,9 +27,9 @@ export function AdminLayout() {
     [Share2, 'Candidate shares', '/admin/shares'],
     { section: 'Administration' },
     [ShieldCheck, 'Placement policy', '/admin/policy'],
-    [UserRound, 'Users', '/admin/users'],
+    [UserRound, 'Users & Access', '/admin/users'],
     [History, 'Logs', '/admin/logs']
-  ].filter(item => !Array.isArray(item) || can(student, ...adminSections[item[2].split('/')[2]]));
+  ].filter(item => !Array.isArray(item) || can(student, ...adminSections[item[2].split('/')[2]]) || (item[2] === '/admin/users' && can(student, 'role.manage')));
 
   const go = path => {
     navigate(path);

@@ -229,7 +229,7 @@ class OnboardingService {
       return { success: false, used: true, message: 'An account for this email already exists. Please sign in.' };
     }
 
-    const savedRecord = await studentStore.saveStudent(registration);
+    const savedRecord = await studentStore.saveStudent({ ...registration, emailVerifiedAt: new Date().toISOString() });
     await studentStore.createNotification(savedRecord.id, { title: 'Email verified', message: 'Your PathfolioApp account is verified and ready.', type: 'account' });
     return {
       success: true,

@@ -1,17 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
-import { BriefcaseBusiness, Building2, FileSearch, LayoutDashboard, UserPlus, Users, Search, Share2, History, Plus, Upload, ShieldCheck, Target, ArrowUpRight, RefreshCw } from 'lucide-react';
+import { BriefcaseBusiness, Building2, FileSearch, LayoutDashboard, UserPlus, Users, Search, Share2, History, Plus, ShieldCheck, Target, ArrowUpRight, RefreshCw } from 'lucide-react';
 import { adminSections, can } from '../../app/config/roles';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { OverviewCards } from '../../components/ui/StatCard';
 import { adminApi } from './adminApi';
-import { parseCsv, downloadCsvFile, uploadToCloudinary } from './utils/adminHelpers';
+import { uploadToCloudinary } from './utils/adminHelpers';
 import { CompanyWorkspace, CompanyImport, CompanyFormDrawer } from './components/CompanyWorkspace';
 import { JobWorkspace, JobFormDrawer } from './components/JobWorkspace';
 import { ApplicationWorkspace } from './components/ApplicationWorkspace';
 import { PlacementPolicyWorkspace } from './components/PlacementPolicyWorkspace';
-import { UserWorkspace, UserImportModal } from './components/UserWorkspace';
+import { UsersAccessWorkspace } from './components/UsersAccessWorkspace';
 import { JDWorkspace } from './components/JDWorkspace';
 import { StudentSearchWorkspace } from './components/StudentSearchWorkspace';
 import { SharesWorkspace } from './components/SharesWorkspace';
@@ -39,7 +39,7 @@ const SECTION_META = {
   applications: { icon: Users, label: 'Applications' },
   recruitment: { icon: Target, label: 'Recruitment' },
   policy: { icon: ShieldCheck, label: 'Placement policy' },
-  users: { icon: UserPlus, label: 'Users' },
+  users: { icon: UserPlus, label: 'Users & Access' },
   logs: { icon: History, label: 'Logs' },
   jd: { icon: FileSearch, label: 'JD analyser' }
 };
@@ -71,20 +71,18 @@ export function AdminPage() {
 
   // Use the parameter from the URL, default to overview if it doesn't match
   const tab = TAB_IDS.includes(tabParam) ? tabParam : 'overview';
-  const allowed = can(student, ...adminSections[tab]);
+  const allowed = can(student, ...adminSections[tab]) || (tab === 'users' && can(student, 'role.manage'));
   const [overview, setOverview] = useState(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [overviewError, setOverviewError] = useState('');
   const [companies, setCompanies] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
-  const [users, setUsers] = useState([]);
   const [companyForm, setCompanyForm] = useState(emptyCompany); const [logoFile, setLogoFile] = useState(null);
   const [jobForm, setJobForm] = useState(emptyJob); const [namedAttachments, setNamedAttachments] = useState([]);
   const [editingCompany, setEditingCompany] = useState(null); const [editingJob, setEditingJob] = useState(null);
   const [companyDrawerOpen, setCompanyDrawerOpen] = useState(false);
   const [jobDrawerOpen, setJobDrawerOpen] = useState(false);
-  const [userImportOpen, setUserImportOpen] = useState(false);
   const [companyImportOpen, setCompanyImportOpen] = useState(false);
   const [jobFilter, setJobFilter] = useState(''); const [applicationFilter, setApplicationFilter] = useState(''); const [applicationJobFilter, setApplicationJobFilter] = useState('');
   const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false); const [error, setError] = useState('');
@@ -116,11 +114,6 @@ export function AdminPage() {
     try { const data = await adminApi.applications(); setApplications(data.applications); }
     catch (err) { setError(err.message); } finally { setLoading(false); }
   };
-  const loadUsers = async () => {
-    setLoading(true);
-    try { const data = await adminApi.users(); setUsers(data.users); }
-    catch (err) { setError(err.message); } finally { setLoading(false); }
-  };
   const loadOverview = async () => {
     setOverviewLoading(true); setOverviewError('');
     try {
@@ -143,7 +136,6 @@ export function AdminPage() {
       setApplicationJobFilter('');
     }
   }, [tab]);
-  useEffect(() => { if (tab === 'users') loadUsers(); }, [tab]);
   useEffect(() => {
     if (!location.hash) return;
     const rawHash = location.hash.replace(/^#/, '');
@@ -263,7 +255,6 @@ export function AdminPage() {
 
   const headerCount = tab === 'jobs' ? jobs.length
     : tab === 'companies' ? companies.length
-    : tab === 'users' ? users.length
     : tab === 'applications' ? visibleApplications.length
     : undefined;
   const headerTitle = tab === 'overview' ? `Good to see you, ${student?.personal?.fullName?.split(' ')[0] || 'Admin'}.` : meta.label;
@@ -279,7 +270,6 @@ export function AdminPage() {
         action={
           tab === 'jobs' && can(student, 'job.create') ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={openNewJob}><Plus size={16} /> New post</button>
           : tab === 'companies' && can(student, 'company.manage') ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={openNewCompany}><Plus size={16} /> Add company</button>
-          : tab === 'users' && can(student, 'user.create') ? <button type="button" className="pf-btn pf-btn--primary pf-btn--md" onClick={() => setUserImportOpen(true)}><Upload size={16} /> Import CSV</button>
           : tab === 'overview' ? <button type="button" className="pf-btn pf-btn--secondary pf-btn--md" onClick={loadOverview} disabled={overviewLoading}><RefreshCw size={15} /> {overviewLoading ? 'Updating…' : 'Refresh overview'}</button> : undefined
         }
       />
@@ -380,17 +370,7 @@ export function AdminPage() {
         />
       )}
       {tab === 'policy' && <PlacementPolicyWorkspace />}
-      {tab === 'users' && (
-        <>
-          <UserWorkspace users={users} saving={saving} loading={loading} reload={loadUsers} adminId={student?.id} />
-          <UserImportModal
-            open={userImportOpen}
-            saving={saving}
-            reload={loadUsers}
-            onClose={() => setUserImportOpen(false)}
-          />
-        </>
-      )}
+      {tab === 'users' && <UsersAccessWorkspace />}
       {tab === 'jd' && <JDWorkspace />}
       </TabFade>
     </main>

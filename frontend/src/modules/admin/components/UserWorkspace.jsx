@@ -1,24 +1,81 @@
-import React, { useState } from 'react';
+import { can } from '../../../app/config/roles';
+import { useAuth } from '../../../app/providers/AuthProvider';
+import React, { useEffect, useState } from 'react';
 import { Eye, UserRound, Ban, CheckCircle2, Trash2, Mail, UserPlus } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { AdminModal as Modal } from './AdminDialogs';
-import { DataRow, RowMenu } from '../../../components/ui/DataRow';
-import { StatusBadge } from '../../../components/ui/Badge';
+import { RowMenu } from '../../../components/ui/DataRow';
+import { Badge, StatusBadge } from '../../../components/ui/Badge';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { adminApi } from '../adminApi';
 import { FilePicker, downloadCsvFile, parseCsv } from '../utils/adminHelpers';
 
-const USERS_PAGE_SIZE = 25;
+export const editModes = { open: 'Open editing', approval: 'Approval required', locked: 'Locked' };
+const date = value => value ? new Date(value).toLocaleDateString() : 'Never';
+const initialFilters = { search: '', role: '', status: '', verified: '', mode: '', department: '', batch: '', sort: 'name', page: 1 };
+const accountFields = [
+  ['fullName', 'Full name'], ['email', 'Email', 'email'], ['password', 'Temporary password', 'password'],
+  ['department', 'Department'], ['batchYear', 'Batch'], ['rollNumber', 'Roll number']
+];
 
-/**
- * Users workspace: compact single-line rows, filters on one row, per-row
- * "..." menu, confirmation dialogs for block/delete, and load-more paging.
- */
-export function UserWorkspace({ users, saving, loading, reload, adminId }) {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [roleFilter, setRoleFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [visibleCount, setVisibleCount] = useState(USERS_PAGE_SIZE);
+export function UserWorkspace({ catalogue }) {
+  const { student } = useAuth();
+  const [filters, setFilters] = useState(initialFilters);
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [selected, setSelected] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [bulk, setBulk] = useState('');
+  const [bulkValue, setBulkValue] = useState('');
+  const [assignable, setAssignable] = useState([]);
+  const [accountForm, setAccountForm] = useState(null);
+  const [overrides, setOverrides] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
+
+  const mayCreate = can(student, 'user.create');
+  const mayUpdate = can(student, 'user.update');
+  const mayBlock = can(student, 'user.block');
+  const mayDelete = can(student, 'user.delete');
+  const maySetMode = can(student, 'profile.lock.manage');
+  const mayOverride = mayUpdate && can(student, 'role.manage');
+  const mayAssign = mayCreate || mayUpdate;
+  const adminId = student.id;
+  const reload = () => setRevision(value => value + 1);
+  const updateFilter = (key, value) => {
+    setSelected([]);
+    setFilters(old => ({ ...old, [key]: value, page: key === 'page' ? value : 1 }));
+  };
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      setLoadError('');
+      try {
+        const data = await adminApi.usersPage(filters);
+        if (active) {
+          setResult(data);
+          if (!data.users.length && data.page > 1 && data.total) setFilters(old => ({ ...old, page: Math.ceil(data.total / data.limit) }));
+        }
+      } catch (error) {
+        if (active) setLoadError(error.message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }, 180);
+    return () => { active = false; clearTimeout(timer); };
+  }, [filters, revision]);
+
+  useEffect(() => {
+    if (!mayAssign) return;
+    let active = true;
+    adminApi.assignableRoles().then(({ roles }) => { if (active) setAssignable(roles); })
+      .catch(() => { if (active) setAssignable([]); });
+    return () => { active = false; };
+  }, [mayAssign, revision]);
+
   const [viewingUser, setViewingUser] = useState(null);
   const [viewingDetail, setViewingDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -27,15 +84,6 @@ export function UserWorkspace({ users, saving, loading, reload, adminId }) {
   const [confirmingDelete, setConfirmingDelete] = useState(null);
   const [actionError, setActionError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
-
-  const filteredUsers = users.filter(user => {
-    if (roleFilter && user.role !== roleFilter) return false;
-    if (statusFilter === 'blocked' && !user.blocked) return false;
-    if (statusFilter === 'active' && user.blocked) return false;
-    if (!searchTerm.trim()) return true;
-    return `${user.fullName} ${user.email} ${user.rollNumber || ''} ${user.department}`.toLowerCase().includes(searchTerm.toLowerCase());
-  });
-  const visibleUsers = filteredUsers.slice(0, visibleCount);
 
   const openDetails = async user => {
     setViewingUser(user);
@@ -53,9 +101,9 @@ export function UserWorkspace({ users, saving, loading, reload, adminId }) {
   };
 
   const runAction = async action => {
-    setActionError(''); setActionMessage('');
+    setActionError(''); setActionMessage(''); setSaving(true);
     try { await action(); } catch (err) { setActionError(err.message); }
-    finally { setConfirmingBlock(null); setConfirmingDelete(null); setViewingUser(null); }
+    finally { setSaving(false); setConfirmingBlock(null); setConfirmingDelete(null); setViewingUser(null); }
   };
 
   const toggleBlock = user => runAction(async () => {
@@ -70,69 +118,137 @@ export function UserWorkspace({ users, saving, loading, reload, adminId }) {
     await reload();
   });
 
-  const promoteUser = user => runAction(async () => {
-    await adminApi.setUserRole(user.id, user.role === 'recruiter' ? 'student' : 'recruiter');
-    await reload();
+  const openBulk = (action, id) => {
+    if (id) setSelected([id]);
+    setBulk(action);
+    setBulkValue('');
+  };
+  const runBulk = () => runAction(async () => {
+    const response = await adminApi.bulkUsers({ ids: selected, action: bulk, role: bulkValue, mode: bulkValue === 'inherit' ? null : bulkValue });
+    setActionMessage(`${response.succeeded} updated.`);
+    if (response.failures.length) setActionError(response.failures.map(({ id, message }) =>
+      `${result?.users.find(user => user.id === id)?.fullName || id}: ${message}`).join(' '));
+    setBulk('');
+    setSelected([]);
+    reload();
   });
-
+  const addUser = () => runAction(async () => {
+    await adminApi.createUser(accountForm);
+    setAccountForm(null);
+    reload();
+  });
+  const exportUsers = () => runAction(async () => downloadCsvFile('pathfolio-users.csv', await adminApi.exportUsers(filters)));
+  const openOverrides = user => runAction(async () => {
+    const { overrides: choices } = await adminApi.overrides(user.id);
+    setOverrides({ ...choices, id: user.id, name: user.fullName });
+  });
+  const saveOverrides = () => runAction(async () => {
+    await adminApi.saveOverrides(overrides.id, { grant: overrides.grant, deny: overrides.deny });
+    setOverrides(null);
+    setActionMessage('Permission overrides saved.');
+  });
+  const toggleSelected = id => setSelected(ids => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]);
+  const visibleUsers = result?.users || [];
+  const roleOptions = assignable.map(role => <option key={role.id} value={role.id}>{role.name}</option>);
+  const select = (name, label, choices) => (
+    <label>{label}<select className="pf-admin-filter" value={filters[name]} onChange={event => updateFilter(name, event.target.value)}>
+      {choices.map(([value, title]) => <option key={value} value={value}>{title}</option>)}
+    </select></label>
+  );
   return (
     <>
       {actionError && <div className="pf-admin-error" role="alert">{actionError}</div>}
       {actionMessage && <div className="pf-admin-success" role="status">{actionMessage}</div>}
-      <section className="pf-admin-list pf-admin-single">
-        <div className="pf-admin-toolbar">
-          <input type="search" className="pf-admin-filter pf-admin-filter--grow" placeholder="Search users by name, email, roll number..." value={searchTerm} onChange={event => setSearchTerm(event.target.value)} />
-          <select className="pf-admin-filter" value={roleFilter} onChange={event => setRoleFilter(event.target.value)} aria-label="Filter by role">
-            <option value="">All roles</option><option value="student">Students</option><option value="recruiter">Recruiters</option><option value="admin">Admins</option>
-          </select>
-          <select className="pf-admin-filter" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label="Filter by status">
-            <option value="">All statuses</option><option value="active">Active</option><option value="blocked">Blocked</option>
-          </select>
+      <section className="pf-access-panel">
+        <div className="pf-access-actions">
+          {mayCreate && <Button icon={UserPlus} onClick={() => setAccountForm({ role: assignable.find(role => role.id === 'student')?.id || assignable[0]?.id || '' })}>Add user</Button>}
+          {mayCreate && <Button variant="secondary" onClick={() => setImportOpen(true)}>Import CSV</Button>}
+          <Button variant="secondary" onClick={exportUsers}>Export CSV</Button>
         </div>
-
-        {loading ? <EmptyState text="Loading users..." /> : visibleUsers.length === 0 ? (
-          <EmptyState icon={UserRound} title="No users found" text="No accounts match this search. Adjust the filters or import users via CSV." />
-        ) : visibleUsers.map(user => (
-          <DataRow
-            key={user.id}
-            className={user.blocked ? 'is-blocked' : ''}
-            icon={user.avatarUrl
-              ? <img className="pf-admin-user-avatar" src={user.avatarUrl} alt="" />
-              : <span className="pf-admin-user-avatar pf-admin-user-avatar--fallback"><UserRound size={16} /></span>}
-            title={<>
-              {user.fullName}
-              <StatusBadge status={user.role === 'admin' ? 'published' : 'draft'} label={user.role} />
-              {user.blocked && <StatusBadge status="blocked" />}
-            </>}
-            meta={<>
-              {user.email}
-              {user.rollNumber ? <span> · Roll {user.rollNumber}</span> : null}
-              {user.department ? <span> · {user.department}</span> : null}
-            </>}
-            aside={
-              <RowMenu
-                label={`Actions for ${user.fullName}`}
-                items={[
+        <label className="pf-access-search">Search users<input className="pf-admin-filter" type="search" placeholder="Name, email, roll number or role" value={filters.search} onChange={event => updateFilter('search', event.target.value)} /></label>
+        <div className="pf-access-filters">
+          {select('role', 'Role', [['', 'All roles'], ...(result?.roles || []).map(role => [role.id, role.name])])}
+          {select('status', 'Status', [['', 'Any status'], ['active', 'Active'], ['blocked', 'Blocked']])}
+          {select('verified', 'Email verification', [['', 'Any'], ['yes', 'Verified'], ['no', 'Unverified']])}
+          {select('mode', 'Edit mode', [['', 'Any mode'], ...Object.entries(editModes)])}
+          {[['department', 'Department'], ['batch', 'Batch']].map(([key, label]) =>
+            <label key={key}>{label}<input className="pf-admin-filter" value={filters[key]} onChange={event => updateFilter(key, event.target.value)} /></label>)}
+          {select('sort', 'Sort by', [['name', 'Name'], ['newest', 'Newest'], ['seen', 'Last seen']])}
+        </div>
+        {!!selected.length && <div className="pf-access-actions" aria-label="Bulk actions">
+          <span>{selected.length} selected</span>
+          {mayUpdate && <Button variant="secondary" onClick={() => openBulk('role')}>Change role</Button>}
+          {maySetMode && <Button variant="secondary" onClick={() => openBulk('editMode')}>Set edit mode</Button>}
+          {mayBlock && <><Button variant="secondary" onClick={() => openBulk('block')}>Block</Button><Button variant="secondary" onClick={() => openBulk('unblock')}>Unblock</Button></>}
+        </div>}
+        {loading ? <p role="status">Loading users?</p> : loadError ? <div role="alert">{loadError} <Button onClick={reload}>Try again</Button></div> : !visibleUsers.length ? (
+          <EmptyState icon={UserRound} title="No users found" text="Adjust the filters or add a user." />
+        ) : <div className="pf-access-table-scroll" tabIndex={0} role="region" aria-label="Users table">
+          <table className="pf-access-table">
+            <thead><tr><th scope="col"><input type="checkbox" aria-label="Select all users on this page" checked={visibleUsers.every(user => selected.includes(user.id))} onChange={() => setSelected(visibleUsers.every(user => selected.includes(user.id)) ? [] : visibleUsers.map(user => user.id))} /></th>
+              {['User', 'Role', 'Status', 'Edit mode', 'Department / batch', 'Last seen', 'Created', 'Actions'].map(label => <th key={label} scope="col">{label}</th>)}
+            </tr></thead>
+            <tbody>{visibleUsers.map(user => {
+              const manageable = user.id !== adminId && user.role !== 'admin';
+              return <tr key={user.id}>
+                <td><input type="checkbox" aria-label={`Select ${user.fullName}`} checked={selected.includes(user.id)} onChange={() => toggleSelected(user.id)} /></td>
+                <th scope="row"><div className="pf-access-person">
+                  {user.avatarUrl ? <img className="pf-admin-user-avatar" src={user.avatarUrl} alt="" /> : <span className="pf-admin-user-avatar pf-admin-user-avatar--fallback"><UserRound size={16} /></span>}
+                  <div><button className="pf-access-link" type="button" onClick={() => openDetails(user)}>{user.fullName}</button><small>{user.email}</small></div>
+                </div></th>
+                <td><Badge size="sm"><span className="pf-access-dot" style={{ backgroundColor: user.roleColor }} />{user.roleName}</Badge></td>
+                <td><span className={`pf-access-dot ${user.blocked ? 'is-blocked' : 'is-active'}`} />{user.blocked ? 'Blocked' : 'Active'}<small>{user.emailVerified ? 'Verified email' : 'Unverified email'}</small></td>
+                <td>{editModes[user.editMode]}</td><td>{user.department || 'Unspecified'}<small>{user.batchYear}</small></td>
+                <td>{date(user.lastSeenAt)}{user.lastSeenIp && <small>{user.lastSeenIp}</small>}</td><td>{date(user.createdAt)}</td>
+                <td><RowMenu label={`Actions for ${user.fullName}`} items={[
                   { label: 'Details', icon: Eye, onSelect: () => openDetails(user) },
-                  ...(user.id !== adminId && user.role !== 'admin' ? [
-                    { label: user.role === 'recruiter' ? 'Make student' : 'Make recruiter', icon: UserRound, onSelect: () => promoteUser(user), disabled: saving },
-                    { label: user.blocked ? 'Unblock' : 'Block', icon: user.blocked ? CheckCircle2 : Ban, onSelect: () => setConfirmingBlock(user), disabled: saving },
-                    { label: 'Delete', icon: Trash2, onSelect: () => setConfirmingDelete(user), danger: true, disabled: saving }
-                  ] : [])
-                ]}
-              />
-            }
-          />
-        ))}
-
-        {filteredUsers.length > visibleCount && (
-          <div className="pf-admin-load-more">
-            <Button variant="secondary" size="sm" onClick={() => setVisibleCount(count => count + USERS_PAGE_SIZE)}>
-              Load more ({filteredUsers.length - visibleCount} remaining)
-            </Button>
-          </div>
-        )}
+                  ...(manageable && mayUpdate ? [{ label: 'Change role', onSelect: () => openBulk('role', user.id) }] : []),
+                  ...(maySetMode ? [{ label: 'Set edit mode', onSelect: () => openBulk('editMode', user.id) }] : []),
+                  ...(manageable && mayOverride ? [{ label: 'Permission overrides', onSelect: () => openOverrides(user) }] : []),
+                  ...(manageable && mayBlock ? [{ label: user.blocked ? 'Unblock' : 'Block', icon: user.blocked ? CheckCircle2 : Ban, onSelect: () => setConfirmingBlock(user) }] : []),
+                  ...(manageable && mayDelete ? [{ label: 'Delete', icon: Trash2, onSelect: () => setConfirmingDelete(user), danger: true }] : [])
+                ]} /></td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>}
+        {!!result?.total && <nav className="pf-access-actions" aria-label="User pages">
+          <Button variant="secondary" disabled={filters.page <= 1} onClick={() => updateFilter('page', filters.page - 1)}>Previous</Button>
+          <span>Page {result.page} of {Math.ceil(result.total / result.limit)} ? {result.total} users</span>
+          <Button variant="secondary" disabled={filters.page * result.limit >= result.total} onClick={() => updateFilter('page', filters.page + 1)}>Next</Button>
+        </nav>}
       </section>
+
+      <UserImportModal open={importOpen} onClose={() => setImportOpen(false)} saving={saving} reload={reload} />
+      <Modal isOpen={Boolean(accountForm)} title="Add user" onClose={() => setAccountForm(null)}>
+        {accountForm && <form className="pf-access-form" onSubmit={event => { event.preventDefault(); addUser(); }}>
+          {accountFields.map(([key, label, type]) => <label key={key}>{label}<input className="pf-admin-filter" type={type || 'text'} required={['fullName', 'email', 'password'].includes(key)} minLength={key === 'password' ? 8 : undefined}
+            value={accountForm[key] || ''} onChange={event => setAccountForm({ ...accountForm, [key]: event.target.value })} /></label>)}
+          <label>Role<select className="pf-admin-filter" value={accountForm.role} required onChange={event => setAccountForm({ ...accountForm, role: event.target.value })}><option value="">Choose a role</option>{roleOptions}</select></label>
+          {actionError && <p role="alert">{actionError}</p>}
+          <Button type="submit" loading={saving}>Create account</Button>
+        </form>}
+      </Modal>
+      <Modal isOpen={Boolean(bulk)} title={`Update ${selected.length} selected account${selected.length === 1 ? '' : 's'}`} onClose={() => setBulk('')}
+        footer={<Button loading={saving} disabled={['role', 'editMode'].includes(bulk) && !bulkValue} onClick={runBulk}>Apply</Button>}>
+        {bulk === 'role' ? <label>Role<select className="pf-admin-filter" value={bulkValue} onChange={event => setBulkValue(event.target.value)}><option value="">Choose a role</option>{roleOptions}</select></label>
+          : bulk === 'editMode' ? <label>Edit mode<select className="pf-admin-filter" value={bulkValue} onChange={event => setBulkValue(event.target.value)}><option value="">Choose a mode</option><option value="inherit">Use inherited rules</option>{Object.entries(editModes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+            : <p>{bulk === 'block' ? 'Selected users will be signed out.' : 'Selected users will regain access.'}</p>}
+      </Modal>
+      <Modal isOpen={Boolean(overrides)} title={`Permission overrides for ${overrides?.name || ''}`} onClose={() => setOverrides(null)}
+        footer={<Button loading={saving} onClick={saveOverrides}>Save overrides</Button>}>
+        {overrides && <div className="pf-access-form">
+          <p>A deny takes precedence over a grant.</p>
+          {catalogue.filter(item => can(student, item.id)).map(item => (
+            <label key={item.id}>{item.label}<select className="pf-admin-filter" value={overrides.deny.includes(item.id) ? 'deny' : overrides.grant.includes(item.id) ? 'grant' : ''}
+              onChange={event => {
+                const value = event.target.value;
+                setOverrides(old => ({ ...old, grant: value === 'grant' ? [...old.grant, item.id] : old.grant.filter(id => id !== item.id), deny: value === 'deny' ? [...old.deny, item.id] : old.deny.filter(id => id !== item.id) }));
+              }}><option value="">Inherit from role</option><option value="grant">Grant</option><option value="deny">Deny</option></select></label>
+          ))}
+          {actionError && <p role="alert">{actionError}</p>}
+        </div>}
+      </Modal>
 
       <Modal isOpen={!!viewingUser} onClose={() => setViewingUser(null)} title="User details" maxWidth={720}>
         {viewingUser && (
@@ -396,7 +512,7 @@ export function UserImportModal({ open, saving, reload, onClose }) {
 
   const readUserImport = event => {
     const file = event.target.files?.[0]; if (!file) return;
-    const reader = new FileReader();
+    const reader = new window.FileReader();
     reader.onload = () => {
       const rows = parseCsv(String(reader.result || ''));
       const errors = rows.flatMap((row, index) => (!row.fullname || !row.email || !row.password ? [{ row: index + 2, message: 'fullName, email, and password are required.' }] : []));
@@ -411,7 +527,7 @@ export function UserImportModal({ open, saving, reload, onClose }) {
       const result = await adminApi.importUsers(userImportRows);
       setUserImportSummary(result.summary); setUserImportRows([]);
       await reload?.();
-    } catch { /* errors surface in the summary area */ }
+    } catch (error) { setUserImportErrors([{ row: 'Import', message: error.message }]); }
   };
 
   const downloadTemplate = () => downloadCsvFile(
@@ -427,7 +543,7 @@ export function UserImportModal({ open, saving, reload, onClose }) {
         <Button variant="ghost" onClick={close} disabled={saving}>Close</Button>
         <Button loading={saving} disabled={userImportRows.length === 0 || userImportErrors.length > 0} icon={UserPlus} onClick={importUsers}>Import {userImportRows.length} users</Button>
       </>}>
-      <p className="pf-admin-import-copy">Import student or recruiter accounts in one CSV. Passwords are hashed before storage; users should change temporary passwords after their first sign-in.</p>
+      <p className="pf-admin-import-copy">Import accounts in one CSV using the role ID. Passwords are hashed before storage; users should change temporary passwords after their first sign-in.</p>
       <div className="pf-admin-import-actions">
         <FilePicker accept=".csv,text/csv" onFile={readUserImport}>Choose CSV file</FilePicker>
         <Button variant="secondary" size="sm" onClick={downloadTemplate}>Download template</Button>
@@ -439,7 +555,7 @@ export function UserImportModal({ open, saving, reload, onClose }) {
         </div>
       )}
       {userImportErrors.length > 0 && <div className="pf-admin-import-errors">{userImportErrors.map((item, index) => <span key={index}>Row {item.row}: {item.message}</span>)}</div>}
-      {userImportSummary && <div className="pf-admin-import-summary"><b>Imported {userImportSummary.imported}</b><span>{userImportSummary.errors.length} validation errors</span></div>}
+      {userImportSummary && <div className="pf-admin-import-summary"><b>Imported {userImportSummary.imported}</b><span>{userImportSummary.errors.length} validation errors</span>{userImportSummary.errors.map(item => <span key={item.row}>Row {item.row}: {item.message}</span>)}</div>}
     </Modal>
   );
 }

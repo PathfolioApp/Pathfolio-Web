@@ -138,7 +138,7 @@ const enrichProjects = (projects) => {
 
 const publicStudent = (student) => {
   if (!student) return null;
-  const { passwordHash, ...safe } = student;
+  const { passwordHash, lastSeenIp, ...safe } = student;
   if (safe.academic) {
     safe.academic = enrichAcademicDocuments(safe.academic);
   }

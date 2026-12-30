@@ -5,10 +5,10 @@ const auth = require('../auth/auth.service');
 const auditLog = require('../../shared/auditLog.service');
 
 const clean = value => String(value || '').trim();
-const publicUser = student => ({ id: student.id, fullName: student.personal?.fullName || '', email: student.personal?.email || '', phone: student.personal?.phone || '', dateOfBirth: student.personal?.dateOfBirth || '', avatarUrl: student.personal?.avatarUrl || '', department: student.academic?.department || '', batchYear: student.academic?.batchYear || '', rollNumber: student.academic?.rollNumber || student.rollNumber || '', cgpa: student.academic?.cgpa ?? null, activeBacklogs: student.academic?.activeBacklogs ?? null, role: student.roleId || (student.isAdmin ? 'admin' : student.isRecruiter ? 'recruiter' : 'student'), rolePortal: student.rolePortal || (student.isAdmin ? 'admin' : student.isRecruiter ? 'recruiter' : 'student'), status: student.status || 'active', blocked: Boolean(student.blocked), achievementsCount: (student.achievements || []).length, internshipsCount: (student.internships || []).length, projectsCount: (student.projects || []).length, interestsCount: ((student.interests?.hobbies || []).length + (student.interests?.passions || []).length), createdAt: student.createdAt, updatedAt: student.updatedAt, onboarding: student.onboarding || {} });
+const publicUser = (student, includeIp = false) => ({ id: student.id, fullName: student.personal?.fullName || '', email: student.personal?.email || '', phone: student.personal?.phone || '', dateOfBirth: student.personal?.dateOfBirth || '', avatarUrl: student.personal?.avatarUrl || '', department: student.academic?.department || '', batchYear: student.academic?.batchYear || '', rollNumber: student.academic?.rollNumber || student.rollNumber || '', cgpa: student.academic?.cgpa ?? null, activeBacklogs: student.academic?.activeBacklogs ?? null, role: student.roleId || (student.isAdmin ? 'admin' : student.isRecruiter ? 'recruiter' : 'student'), rolePortal: student.rolePortal || (student.isAdmin ? 'admin' : student.isRecruiter ? 'recruiter' : 'student'), status: student.status || 'active', blocked: Boolean(student.blocked), achievementsCount: (student.achievements || []).length, internshipsCount: (student.internships || []).length, projectsCount: (student.projects || []).length, interestsCount: ((student.interests?.hobbies || []).length + (student.interests?.passions || []).length), lastSeenAt: student.lastSeenAt || null, ...(includeIp ? { lastSeenIp: student.lastSeenIp || null } : {}), emailVerified: Boolean(student.emailVerifiedAt), editMode: student.profileEditMode || 'open', createdAt: student.createdAt, updatedAt: student.updatedAt, onboarding: student.onboarding || {} });
 
 class AdminUserService {
-  async list() { return (await studentStore.listStudents()).map(publicUser).sort((a, b) => a.fullName.localeCompare(b.fullName)); }
+  async list() { return (await studentStore.listStudents()).map(student => publicUser(student)).sort((a, b) => a.fullName.localeCompare(b.fullName)); }
 
   /**
    * Full per-user dossier for the admin Users workspace: identity, academics,
@@ -16,10 +16,10 @@ class AdminUserService {
    * linkage, and share/feedback activity. Aggregates existing stores; reads
    * only, no new tables.
    */
-  async getDetail(id) {
+  async getDetail(id, includeIp = false) {
     const student = await studentStore.getStudentById(id);
     if (!student) { const error = new Error('User not found.'); error.statusCode = 404; throw error; }
-    const base = publicUser(student);
+    const base = publicUser(student, includeIp);
     const adminContentStore = require('./adminContentStore');
     const resumeStore = require('../resumes/resumeStore');
     const [applications, resumes, shares] = await Promise.all([
