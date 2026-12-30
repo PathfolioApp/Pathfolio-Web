@@ -9,6 +9,7 @@ import {
   signInWithGoogle,
   signInWithFirebaseEmail
 } from '../../../app/services/firebaseAuth';
+import { webLog } from '../../../app/services/logger';
 import { Footer } from '../../../components/layout/Footer';
 import './AuthPages.css';
 
@@ -78,13 +79,21 @@ export function SignInPage() {
   };
 
   const handleGoogle = async () => {
+    if (!firebaseEnabled) {
+      webLog.auth.warn('Google Sign-In clicked before VITE_FIREBASE_* env vars were configured.');
+      setError('Google Sign-In is not configured yet. Add VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID to frontend/.env and restart.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
+      webLog.auth.info('Starting Google Sign-In popup.');
       const idToken = await signInWithGoogle();
       const student = await loginWithFirebase(idToken);
+      webLog.auth.info('Google Sign-In succeeded.');
       navigate(homeFor(student));
     } catch (err) {
+      webLog.auth.error('Google Sign-In failed:', err?.message || err);
       setError(friendlyAuthError(err));
     } finally {
       setBusy(false);
@@ -105,14 +114,10 @@ export function SignInPage() {
           <label>Password<div className="pf-auth-password"><input type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /><button type="button" aria-label="Show or hide password" onClick={() => setShow(!show)}>{show ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div></label>
           <Link className="pf-auth-forgot" to="/forgot-password">Forgot password?</Link>
           <button className="pf-auth-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-          {firebaseEnabled && (
-            <>
-              <div className="pf-auth-divider"><span>or</span></div>
-              <button type="button" className="pf-auth-oauth" disabled={busy} onClick={handleGoogle}>
-                Continue with Google
-              </button>
-            </>
-          )}
+          <div className="pf-auth-divider"><span>or</span></div>
+          <button type="button" className="pf-auth-oauth" disabled={busy} onClick={handleGoogle}>
+            Continue with Google
+          </button>
           {portal === 'student' && <p className="pf-auth-foot">New to Pathfolio? <Link to="/onboarding">Begin your journey</Link></p>}
         </form>
       </main>

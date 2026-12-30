@@ -68,12 +68,18 @@ app.use(checkCookieOrigin);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-if (config.nodeEnv === 'development') {
-  // Compact request log through the scoped logger for consistent line format.
-  morgan.token('route-path', req => req.path);
-  app.use(morgan(':method :route-path :status - :response-time ms', {
-    stream: { write: message => log.api.info(message.trim()) }
-  }));
+if (config.nodeEnv !== 'test') {
+  app.use((req, res, next) => {
+    const started = Date.now();
+    res.on('finish', () => {
+      const ms = Date.now() - started;
+      const line = `${req.method} ${req.originalUrl} -> ${res.statusCode} (${ms}ms)`;
+      if (res.statusCode >= 500) log.api.error(line);
+      else if (res.statusCode >= 400) log.api.warn(line);
+      else log.api.info(line);
+    });
+    next();
+  });
 }
 
 // Healthcheck

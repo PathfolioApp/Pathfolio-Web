@@ -1,9 +1,15 @@
 import { apiUrl, apiHeaders } from '../../app/services/apiClient.js';
+import { webLog } from './logger.js';
 
 async function request(path, options = {}) {
+  const method = options.method || 'GET';
   const res = await fetch(apiUrl(`/api/auth${path}`), { ...options, credentials: 'include', headers: apiHeaders({ 'Content-Type': 'application/json', ...(options.headers || {}) }) });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || 'Something went wrong.');
+  if (!res.ok) {
+    webLog.api.warn(`${method} /api/auth${path} -> ${res.status}: ${data.message || 'error'}`);
+    throw new Error(data.message || 'Something went wrong.');
+  }
+  webLog.api.info(`${method} /api/auth${path} -> ${res.status}`);
   return data;
 }
 export const authApi = {
