@@ -1,3 +1,4 @@
+import { isStaff } from '../../../../app/config/roles';
 import { useContext } from 'react';
 import { ProfileEditPolicy, editSectionFor, useProfileEditState } from '../services/profileEditState';
 import { ChangeComparison, sectionLabels } from '../../../../components/ui/ChangeComparison';
@@ -157,6 +158,7 @@ function AcademicDocUploader({ label, doc, onUpload, onDelete, uploading }) {
 
 export function ProfileEditPage() {
   const { student, refresh } = useAuth();
+  const staff = isStaff(student);
   const editState = useProfileEditState();
   const location = useLocation();
   const navigate = useNavigate();
@@ -292,20 +294,16 @@ export function ProfileEditPage() {
     setMessage('');
     setSavingSemester(true);
     try {
-      await profileApi.saveSemester({
+      const result = await profileApi.saveSemester({
         semester: Number(semesterModalData.semester),
         sgpa: semesterModalData.sgpa,
         cgpa: semesterModalData.cgpa,
         academicYear: semesterModalData.academicYear,
-      });
-
-      if (semesterModalData.file) {
-        await uploadAcademicDocument(semesterModalData.file, 'semester_transcript', semesterModalData.semester);
-      }
+      }, semesterModalData.file);
 
       await refresh();
       setIsSemesterModalOpen(false);
-      setMessage(`Semester ${semesterModalData.semester} record saved.`);
+      setMessage(result.pending ? 'Semester record pending approval.' : `Semester ${semesterModalData.semester} record saved.`);
     } catch (semError) {
       setError(semError.message || 'Failed to save semester record.');
     } finally {
@@ -318,9 +316,9 @@ export function ProfileEditPage() {
     setError('');
     setMessage('');
     try {
-      await profileApi.deleteSemester(semesterId);
+      const result = await profileApi.deleteSemester(semesterId);
       await refresh();
-      setMessage('Semester record deleted.');
+      setMessage(result.pending ? 'Submitted for approval.' : 'Semester record deleted.');
     } catch (delError) {
       setError(delError.message || 'Failed to delete semester record.');
     }
@@ -332,11 +330,11 @@ export function ProfileEditPage() {
     setSavingSection('achievements');
     try {
       const category = newAchievement.category === 'Other' ? (newAchievement.customCategory.trim() || 'Other') : newAchievement.category;
-      await profileApi.addAchievement({ ...newAchievement, category });
+      const result = await profileApi.addAchievement({ ...newAchievement, category });
       setNewAchievement({ title: '', category: ACHIEVEMENT_CATEGORIES[0], customCategory: '', description: '', year: '' });
       setIsAddAchievementOpen(false);
       await refresh();
-      setMessage('Achievement added.');
+      setMessage(result.pending ? 'Submitted for approval.' : 'Achievement added.');
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -349,10 +347,10 @@ export function ProfileEditPage() {
     setMessage('');
     setSavingSection('achievement-edit');
     try {
-      await profileApi.editAchievement(editingAchievement.id, editingAchievement);
+      const result = await profileApi.editAchievement(editingAchievement.id, editingAchievement);
       setEditingAchievement(null);
       await refresh();
-      setMessage('Achievement updated.');
+      setMessage(result.pending ? 'Submitted for approval.' : 'Achievement updated.');
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -363,9 +361,9 @@ export function ProfileEditPage() {
   const removeAchievement = async id => {
     if (!window.confirm('Remove this achievement?')) return;
     try {
-      await profileApi.deleteAchievement(id);
+      const result = await profileApi.deleteAchievement(id);
       await refresh();
-      setMessage('Achievement removed.');
+      setMessage(result.pending ? 'Submitted for approval.' : 'Achievement removed.');
     } catch (saveError) {
       setError(saveError.message);
     }
@@ -389,9 +387,9 @@ export function ProfileEditPage() {
     setError('');
     setMessage('');
     try {
-      await profileApi.deleteInternship(id);
+      const result = await profileApi.deleteInternship(id);
       await refresh();
-      setMessage('Internship record removed successfully.');
+      setMessage(result.pending ? 'Submitted for approval.' : 'Internship record removed successfully.');
     } catch (delError) {
       setError(delError.message || 'Failed to remove internship.');
     } finally {
@@ -587,7 +585,7 @@ export function ProfileEditPage() {
     </EditSection>
 
     {/* Schooling 10+2 Section */}
-    <EditSection
+    {!staff && <EditSection
       id="schooling"
       title="Schooling (10+2 Details & Marksheets)"
       note="Add your 10th (Matriculation) and 12th (Higher Secondary) schooling records and upload your official marksheets."
@@ -724,10 +722,10 @@ export function ProfileEditPage() {
           />
         </div>
       </div>
-    </EditSection>
+    </EditSection>}
 
     {/* College Semesters & Transcripts Section */}
-    <EditSection
+    {!staff && <EditSection
       id="semesters"
       title="College Semesters & Transcripts"
       note="Record your semester SGPA, cumulative CGPA, and upload official semester grade cards / transcripts."
@@ -841,7 +839,7 @@ export function ProfileEditPage() {
           </button>
         </div>
       )}
-    </EditSection>
+    </EditSection>}
 
     {/* Semester Modal */}
     <Modal className="pf-profile-edit-dialog"
@@ -926,7 +924,7 @@ export function ProfileEditPage() {
     </Modal>
 
     <div id="academic" />
-    <EditSection id="eligibility" title="Academic eligibility" note="These fields help TNP determine eligibility for placement opportunities. Leave fields blank until you have verified information." onSave={() => save('academic', academic)} saving={savingSection === 'academic'}>
+    {!staff && <EditSection id="eligibility" title="Academic eligibility" note="These fields help TNP determine eligibility for placement opportunities. Leave fields blank until you have verified information." onSave={() => save('academic', academic)} saving={savingSection === 'academic'}>
       <label>Degree / program <span className="pf-required-star">*</span><input placeholder="B.Tech" value={academic.degreeProgram || ''} onChange={event => updateAcademic('degreeProgram', event.target.value)} /></label>
       <label>Graduation year <span className="pf-required-star">*</span><input type="number" min="2027" placeholder="2027" value={academic.graduationYear || ''} onChange={event => updateAcademic('graduationYear', event.target.value)} /></label>
       <label>Current semester <span className="pf-required-star">*</span><input type="number" min="1" max="20" value={academic.currentSemester || ''} onChange={event => updateAcademic('currentSemester', event.target.value)} /></label>
@@ -937,7 +935,7 @@ export function ProfileEditPage() {
       <label>Department <span className="pf-required-star">*</span><input value={academic.department} onChange={event => updateAcademic('department', event.target.value)} /></label>
       <label>Batch year <span className="pf-required-star">*</span><input value={academic.batchYear} onChange={event => updateAcademic('batchYear', event.target.value)} /></label>
       <label>Roll number <span className="pf-required-star">*</span><input value={academic.rollNumber} disabled /></label>
-    </EditSection>
+    </EditSection>}
 
     <div id="internships" />
     <EditSection
@@ -1373,8 +1371,9 @@ export function ProfileEditPage() {
         setEditingInternshipData(null);
       }}
       initialData={editingInternshipData}
-      onSaved={async () => {
+      onSaved={async result => {
         await refresh();
+        if (result?.pending) { setMessage('Submitted for approval.'); return; }
         setMessage(editingInternshipData ? 'Internship updated successfully.' : 'New internship added successfully.');
       }}
     />
@@ -1386,8 +1385,9 @@ export function ProfileEditPage() {
         setIsProjectModalOpen(false);
         setEditingProjectData(null);
       }}
-      onSaved={async () => {
+      onSaved={async result => {
         await refresh();
+        if (result?.pending) { setMessage('Submitted for approval.'); return; }
         setMessage(editingProjectData ? 'Project updated successfully.' : 'New project added successfully.');
       }}
     />

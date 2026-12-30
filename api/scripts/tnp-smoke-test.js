@@ -16,7 +16,7 @@ const unique = Date.now().toString();
 const ids = { admin: `admin_${unique}`, student: `student_${unique}`, recruiter: `recruiter_${unique}` };
 
 async function request(baseUrl, path, options = {}, cookie) {
-  const headers = { 'Content-Type': 'application/json', ...(process.env.API_KEY ? { 'X-API-Key': process.env.API_KEY } : {}), ...(options.headers || {}) };
+  const headers = { Origin: process.env.CLIENT_ORIGIN?.split(',')[0].trim() || 'http://localhost:5173', 'Content-Type': 'application/json', ...(process.env.API_KEY ? { 'X-API-Key': process.env.API_KEY } : {}), ...(options.headers || {}) };
   if (cookie) headers.Cookie = cookie;
   const response = await fetch(`${baseUrl}${path}`, { ...options, headers });
   const body = await response.json().catch(() => ({}));
@@ -193,6 +193,16 @@ async function run() {
     result = await request(baseUrl, '/recruiter/shared-candidates', {}, studentCookie);
     expectStatus(result.response, 403, 'student blocked from recruiter shares');
     console.log('PASS student blocked from recruiter shared candidates');
+
+    const original = await contentStore.getJobPost(job.id);
+    const duplicate = await contentStore.saveJobPost({ ...original, id: undefined });
+    const opportunities = await request(baseUrl, '/opportunities', {}, studentCookie);
+    expectStatus(opportunities.response, 200, 'placement catalogue');
+    const matching = opportunities.body.jobPosts.filter(item => item.title === job.title && item.companyId === original.companyId);
+    assert.deepEqual(new Set(matching.map(item => item.id)), new Set([job.id, duplicate.id]));
+    assert.equal(matching.length, 2, 'distinct posts with matching titles are returned once each');
+    console.log('PASS placement catalogue returns each stored post once');
+
 
     console.log('\nTnP workflow smoke test passed.');
   } finally {

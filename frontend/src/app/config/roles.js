@@ -40,6 +40,7 @@ export const adminSections = {
   logs: ['audit.view']
 };
 
+export const isStaff = student => isAdmin(student) || isRecruiter(student);
 export const isStudent = student => Boolean(student);
 
 /** Portals a given user may enter, used by the portal switcher and guards. */
@@ -52,6 +53,7 @@ export const allowedPortals = student => {
 
 /** Where a signed-in user should land after authentication. */
 export const homeFor = student => {
+  if (student?.mustChangePassword) return '/change-password';
   if (isAdmin(student)) return '/admin';
   if (isRecruiter(student)) return '/recruiter';
   return student?.onboarding?.completed ? '/dashboard' : '/onboarding';

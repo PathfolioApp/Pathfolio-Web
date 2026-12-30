@@ -531,7 +531,7 @@ class JDAnalyzerService {
     if (!Array.isArray(records)) { const error = new Error('Student data is taking too long to load. Please retry shortly.'); error.statusCode = 503; throw error; }
     const students = records
       .filter(student => student && !student.blocked && student.status !== 'suspended' && student.onboarding?.completed === true
-        && (!(student.isAdmin || student.isRecruiter) || /^\d{6,12}$/.test(String(student.rollNumber || student.academic?.rollNumber || ''))))
+        && (!(student.isAdmin || student.isRecruiter || ['admin', 'recruiter'].includes(student.rolePortal)) || /^\d{6,12}$/.test(String(student.rollNumber || student.academic?.rollNumber || ''))))
       .map(normalizeStudent);
 
     const scoredStudents = await mapBounded(students, 4, async student => {

@@ -74,6 +74,7 @@ export function AdminPage() {
 
   // Use the parameter from the URL, default to overview if it doesn't match
   const tab = TAB_IDS.includes(tabParam) ? tabParam : 'overview';
+  const mayLoadOverview = can(student, ...adminSections.overview);
   const allowed = can(student, ...adminSections[tab]) || (tab === 'users' && (can(student, 'role.manage') || can(student, 'profile.lock.manage') || can(student, 'profile.change.approve') || can(student, 'apikey.manage')));
   const [overview, setOverview] = useState(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
@@ -151,7 +152,7 @@ export function AdminPage() {
       navigate('/admin/overview', { replace: true });
     }
   }, [location.hash, navigate]);
-  useEffect(() => { if ((tab === 'overview' || tab === 'applications') && can(student, ...adminSections.overview)) loadOverview(); }, [tab]);
+  useEffect(() => { if ((tab === 'overview' || tab === 'applications') && mayLoadOverview) loadOverview(); }, [tab, mayLoadOverview]);
 
   const resetCompany = () => { setCompanyForm({ ...emptyCompany }); setLogoFile(null); setEditingCompany(null); };
   const resetJob = () => { setJobForm({ ...emptyJob, companyId: companies[0]?.id || '' }); setNamedAttachments([]); setEditingJob(null); };
@@ -307,7 +308,7 @@ export function AdminPage() {
 
       {tab === 'companies' && (
         <>
-          <CompanyWorkspace companies={companies} loading={loading} editCompany={editCompany} archive={archive} />
+          <CompanyWorkspace companies={companies} loading={loading} editCompany={can(student, 'company.manage') ? editCompany : undefined} archive={can(student, 'company.manage') ? archive : undefined} />
           <CompanyFormDrawer
             open={companyDrawerOpen}
             saving={saving}
@@ -333,6 +334,7 @@ export function AdminPage() {
         <>
           <JobWorkspace
             companies={companies} jobs={jobs} loading={loading} jobFilter={jobFilter} setJobFilter={setJobFilter}
+            mayPublish={can(student, 'job.publish')} mayEdit={can(student, 'job.update')}
             publish={publish} reviewJob={reviewJob} reopenJob={reopenJob} saving={saving} editJob={editJob}
           />
           <JobFormDrawer

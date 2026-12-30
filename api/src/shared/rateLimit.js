@@ -16,6 +16,7 @@ const log = require('./logger');
 
 const buckets = new Map(); // key -> { count, resetAt }
 let lastSweep = Date.now();
+let nextLimiterId = 0;
 
 function sweep(now, windowMs) {
   // Sweep at most once per window to keep the map bounded.
@@ -34,12 +35,13 @@ function sweep(now, windowMs) {
  * @param {string} [options.message='Too many requests...'] Rejection message.
  */
 function rateLimit({ windowMs = 60_000, max = 10, keyBy, message = 'Too many requests. Please slow down and try again shortly.' } = {}) {
+  const limiterId = ++nextLimiterId;
   return (req, res, next) => {
     const now = Date.now();
     sweep(now, windowMs);
     const ip = req.ip || (req.socket && req.socket.remoteAddress) || 'unknown';
     const extra = keyBy ? String(keyBy(req) || '') : '';
-    const key = `${ip}|${extra}`;
+    const key = `${limiterId}|${ip}|${extra}`;
     let bucket = buckets.get(key);
     if (!bucket || bucket.resetAt <= now) {
       bucket = { count: 0, resetAt: now + windowMs };
@@ -53,7 +55,7 @@ function rateLimit({ windowMs = 60_000, max = 10, keyBy, message = 'Too many req
     res.setHeader('RateLimit-Reset', retryAfter);
     if (bucket.count > max) {
       res.setHeader('Retry-After', retryAfter);
-      log.rate.warn(`Rate limited ${key} (${bucket.count}/${max} in window)`);
+      log.rate.warn(`Rate limit ${limiterId} exceeded (${bucket.count}/${max} in window)`);
       return res.status(429).json({ success: false, message });
     }
     return next();

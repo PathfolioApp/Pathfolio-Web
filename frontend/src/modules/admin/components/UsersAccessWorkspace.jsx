@@ -44,11 +44,11 @@ export function UsersAccessWorkspace() {
       {tabs.map(([id, label]) => <button type="button" key={id} aria-current={active === id ? 'page' : undefined} onClick={() => setParams({ access: id })}>{label}</button>)}
     </nav>
     {active === 'overview' && <UsersOverview />}
-    {active === 'users' && <UserWorkspace catalogue={roles?.catalogue || []} />}
+    {active === 'users' && <UserWorkspace catalogue={roles?.catalogue || []} onSectionRule={id => setParams({ access: 'profile', user: id })} />}
     {active === 'keys' && (params.get('view') === 'documentation'
       ? <ApiKeyDocumentation back={() => setParams({ access: 'keys' })} />
       : <ApiKeysWorkspace openDocs={() => setParams({ access: 'keys', view: 'documentation' })} />)}
-    {active === 'profile' && <ProfileReviewWorkspace />}
+    {active === 'profile' && <ProfileReviewWorkspace key={params.get('user') || 'rules'} userId={params.get('user') || ''} />}
     {active === 'roles' && <RolesWorkspace data={roles} error={rolesError} actor={student} reload={() => setRevision(value => value + 1)} />}
   </>;
 }

@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const passwordResets = require('./passwordResets');
 const access = require('../access/accessStore');
 const studentStore = require('../students/studentStore');
 
@@ -166,14 +167,38 @@ class AuthService {
       });
     });
   }
-  async login(email, password) {
-    if (!email || !password) throw new Error('Email and password are required.');
+  async login(email, password, userAgent) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) throw new Error('Email and password are required.');
     const student = await studentStore.getStudentByEmail(email);
-    if (!student || !await this.verifyPassword(password, student.passwordHash)) throw new Error('Invalid institutional email or password.');
+    const expectedHash = student?.passwordHash;
+    if (!student || !await this.verifyPassword(password, expectedHash)) throw new Error('Invalid institutional email or password.');
     if (student.blocked) throw new Error('This account has been blocked by the institution. Please contact your PathfolioApp administrator.');
-    return { student: await access.resolve(publicStudent(student)), token: await studentStore.createSession(student.id) };
+    const token = await studentStore.createSession(student.id, userAgent, expectedHash);
+    if (!token) throw new Error('Your credentials changed. Please sign in again.');
+    return { student: await access.resolve(publicStudent(student)), token };
   }
   async register(student) { return { student: await access.resolve(publicStudent(student)), token: await studentStore.createSession(student.id) }; }
+  validateNewPassword(password) {
+    if (typeof password !== 'string' || password.length < 8 || password.length > 1024) {
+      throw Object.assign(new Error('Use a password between 8 and 1024 characters.'), { statusCode: 400 });
+    }
+  }
+  async resetPassword(token, password) {
+    this.validateNewPassword(password);
+    await passwordResets.reset(token, await this.hashPassword(password));
+  }
+  async changePassword(id, currentPassword, newPassword, keepToken) {
+    this.validateNewPassword(newPassword);
+    const student = await studentStore.getStudentById(id);
+    const expectedHash = student?.passwordHash;
+    if (typeof currentPassword !== 'string' || !student
+      || !await this.verifyPassword(currentPassword, expectedHash)) {
+      throw Object.assign(new Error('Your current password is incorrect.'), { statusCode: 400 });
+    }
+    if (currentPassword === newPassword) throw Object.assign(new Error('Choose a different password.'), { statusCode: 400 });
+    const updated = await passwordResets.update(id, await this.hashPassword(newPassword), { expectedHash, keepToken });
+    if (!updated) throw Object.assign(new Error('Your credentials changed. Please sign in again.'), { statusCode: 409 });
+  }
   async getStudentForSession(token) {
     const session = await studentStore.getSession(token);
     return session ? access.resolve(publicStudent(await studentStore.getStudentById(session.studentId))) : null;

@@ -239,7 +239,6 @@ class ProfileService {
     await saveStudent(student);
     return this.safe(student);
   }
-  async changePassword(id, currentPassword, newPassword) { const student = await readStudent(id); if (!currentPassword || !newPassword) throw new Error('Current and new passwords are required.'); if (newPassword.length < 8) throw new Error('New password must be at least 8 characters.'); if (!await auth.verifyPassword(currentPassword, student.passwordHash)) throw new Error('Your current password is incorrect.'); student.passwordHash = await auth.hashPassword(newPassword); await saveStudent(student, ['passwordHash']); }
   async setAvatar(id, avatarUrl) {
     const student = await readStudent(id); if (!student) throw new Error('Student not found.');
     const url = String(avatarUrl || '').trim();

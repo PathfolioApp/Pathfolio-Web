@@ -1,3 +1,4 @@
+import { isStaff } from '../../../app/config/roles';
 import { AnnouncementsPreview } from '../announcements/Announcements';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -112,7 +113,7 @@ export function DashboardPage() {
           </div>
           <ActionLink action={model.recommendation} primary />
         </div>
-        <details className="pf-dash-checklist">
+        {!isStaff(student) && <details className="pf-dash-checklist">
           <summary>
             <span className="pf-dash-checklist__title">{complete ? <CheckCircle2 size={17} aria-hidden="true" /> : <User size={17} aria-hidden="true" />}Profile checklist</span>
             <span className="pf-dash-checklist__status">{current.loading ? 'Checking details…' : <><strong>{model.percentage}%</strong> complete</>}</span>
@@ -122,7 +123,7 @@ export function DashboardPage() {
             <p>Review your saved details when it suits you. Optional information can stay blank. This checklist does not measure placement eligibility or career readiness.</p>
             <ul>{model.checklist.map(item => <li key={item.id}>{item.complete ? <Check size={15} aria-hidden="true" /> : <Circle size={15} aria-hidden="true" />}<Link to={item.path}>{item.label}{item.optional && <small>Optional</small>}<span className="sr-only">{item.complete ? ', added' : ', not added'}</span></Link></li>)}</ul>
           </div>
-        </details>
+        </details>}
       </section>
 
       <div className="pf-dash-bottom-grid">

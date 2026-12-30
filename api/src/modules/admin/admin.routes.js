@@ -46,7 +46,8 @@ router.get('/users/assignable-roles', (req, res, next) => {
 })));
 router.patch('/users/bulk', (req, res) => send(res, async () => {
   const { ids, action, role, mode } = req.body;
-  const permission = { role: 'user.update', editMode: 'profile.lock.manage', block: 'user.block', unblock: 'user.block' }[action];
+  const permissions = { role: 'user.update', editMode: 'profile.lock.manage', block: 'user.block', unblock: 'user.block' };
+  const permission = typeof action === 'string' && Object.hasOwn(permissions, action) && permissions[action];
   if (!permission) throw new Error('Select a valid bulk action.');
   if (!Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some(id => typeof id !== 'string')) throw new Error('Select between 1 and 100 accounts.');
   return access.mutate(req.student, permission, async actor => {

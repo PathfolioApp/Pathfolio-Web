@@ -129,9 +129,9 @@ class AdminUserService {
     const users = await this.list();
     return {
       total: users.length,
-      students: users.filter(user => user.role === 'student').length,
-      recruiters: users.filter(user => user.role === 'recruiter').length,
-      admins: users.filter(user => user.role === 'admin').length,
+      students: users.filter(user => user.rolePortal === 'student').length,
+      recruiters: users.filter(user => user.rolePortal === 'recruiter').length,
+      admins: users.filter(user => user.rolePortal === 'admin').length,
       blocked: users.filter(user => user.blocked).length,
       onboardingComplete: users.filter(user => user.onboarding?.completed).length,
       recentSignups: users.filter(user => user.createdAt && Date.now() - new Date(user.createdAt).getTime() < 7 * 86400000).length
@@ -144,7 +144,7 @@ class AdminUserService {
     const password = String(input.password || '');
     if (fullName.length < 2) throw new Error('Full name is required.');
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('A valid email is required.');
-    if (password.length < 8) throw new Error('Password must be at least 8 characters.');
+    if (password.length < 8 || password.length > 1024) throw new Error('Use a password between 8 and 1024 characters.');
     if (await studentStore.getStudentByEmail(email)) throw new Error(`An account already exists for ${email}.`);
     const role = clean(input.role) || 'student';
     const assignedRole = actor ? await access.assignable(actor, role) : await access.role(role);
@@ -156,7 +156,7 @@ class AdminUserService {
       academic: { rollNumber: clean(input.rollNumber) || `EXT-${Date.now()}`, department: clean(input.department) || 'Not specified', batchYear: clean(input.batchYear) || 'Not specified' },
       interests: { hobbies: [], passions: [] }, achievements: [], internships: [], familyContext: { details: '', consentGiven: false },
       profileSettings: { visibility: 'private', fieldVisibility: { personal: 'student', academic: 'student', interests: 'shareable', achievements: 'shareable', familyContext: 'student' } },
-      passwordHash: await auth.hashPassword(password), isAdmin: role === 'admin', isRecruiter: role === 'recruiter', roleId: role, rolePortal: assignedRole.portal,
+      passwordHash: await auth.hashPassword(password), mustChangePassword: !allowAdmin, isAdmin: role === 'admin', isRecruiter: role === 'recruiter', roleId: role, rolePortal: assignedRole.portal,
       onboarding: { completed: true, completedAt: now }, status: 'active_onboarded', createdAt: now
     });
     await studentStore.createNotification(record.id, { title: 'Account created', message: 'Your PathfolioApp account is ready.', type: 'account' });
@@ -182,7 +182,9 @@ class AdminUserService {
   async setBlocked(id, blocked, adminId) {
     const student = await studentStore.getStudentById(id);
     if (!student) { const error = new Error('User not found.'); error.statusCode = 404; throw error; }
-    if (student.isAdmin) throw new Error('Administrators cannot be blocked.');
+    const actor = await studentStore.getStudentById(adminId);
+    if (blocked) await access.protectAdministrator(student, actor?.isAdmin);
+    else if (student.isAdmin && !actor?.isAdmin) throw Object.assign(new Error('Only an administrator can unblock this account.'), { statusCode: 403 });
     if (student.id === adminId) throw new Error('You cannot block your own account.');
     await studentStore.setStudentBlocked(id, Boolean(blocked));
     if (blocked) await studentStore.deleteSessionsForUser(id);
@@ -199,7 +201,7 @@ class AdminUserService {
   async deleteAccount(id, adminId) {
     const student = await studentStore.getStudentById(id);
     if (!student) { const error = new Error('User not found.'); error.statusCode = 404; throw error; }
-    if (student.isAdmin) throw new Error('Administrators cannot be deleted here.');
+    await access.protectAdministrator(student, (await studentStore.getStudentById(adminId))?.isAdmin);
     if (student.id === adminId) throw new Error('Use account settings to delete your own account.');
     await studentStore.deleteUser(student.id);
     await auditLog.record({ actorId: adminId, action: 'user.delete', entityType: 'user', entityId: student.id, entityLabel: student.personal?.fullName || student.personal?.email, detail: 'Account permanently deleted.' });
@@ -220,10 +222,17 @@ class AdminUserService {
     if (!config.bootstrapAdminEmail || !config.bootstrapAdminPassword) return null;
     const existing = await studentStore.getStudentByEmail(config.bootstrapAdminEmail);
     if (existing) {
-      if (!existing.isAdmin) { await studentStore.setStudentRole(existing.id, 'admin', 'admin'); existing.isAdmin = true; existing.roleId = 'admin'; }
+      if (!existing.isAdmin) {
+        await studentStore.setStudentRole(existing.id, 'admin', 'admin');
+        await auditLog.record({ action: 'user.role', entityType: 'user', entityId: existing.id, entityLabel: existing.personal?.email, detail: 'Bootstrap administrator role assigned.' });
+        existing.isAdmin = true;
+        existing.roleId = 'admin';
+      }
       return publicUser(existing);
     }
-    return this.create({ fullName: config.bootstrapAdminName || 'Pathfolio Administrator', email: config.bootstrapAdminEmail, password: config.bootstrapAdminPassword, role: 'admin', department: 'Administration', batchYear: 'Operations' }, { allowAdmin: true });
+    const created = await this.create({ fullName: config.bootstrapAdminName || 'Pathfolio Administrator', email: config.bootstrapAdminEmail, password: config.bootstrapAdminPassword, role: 'admin', department: 'Administration', batchYear: 'Operations' }, { allowAdmin: true });
+    await auditLog.record({ action: 'user.role', entityType: 'user', entityId: created.id, entityLabel: created.email, detail: 'Bootstrap administrator account created.' });
+    return created;
   }
 }
 

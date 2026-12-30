@@ -19,16 +19,16 @@ router.get('/settings', requirePermission('profile.view'), c.get);
 router.patch('/settings', requirePermission('account.manage'), c.update('profileSettings'));
 
 // Internships
-router.post('/internships', requirePermission('profile.update'), edits.handler('addInternship'));
-router.patch('/internships/:id', requirePermission('profile.update'), edits.handler('editInternship'));
+router.post('/internships', requirePermission('profile.update'), edits.guard('internships'), internshipUpload, edits.handler('addInternship'));
+router.patch('/internships/:id', requirePermission('profile.update'), edits.guard('internships'), internshipUpload, edits.handler('editInternship'));
 router.delete('/internships/:id', requirePermission('profile.update'), edits.handler('deleteInternship'));
 router.post('/internships/:id/certificate', requirePermission('profile.update'), edits.guard('internships'), internshipUpload, edits.handler('uploadInternshipCertificate'));
 router.get('/internships/:id/certificate/file', requirePermission('profile.view'), c.getInternshipCertificateFile);
 router.delete('/internships/:id/certificate', requirePermission('profile.update'), edits.handler('deleteInternshipCertificate'));
 
 // Projects
-router.post('/projects', requirePermission('profile.update'), edits.handler('addProject'));
-router.patch('/projects/:id', requirePermission('profile.update'), edits.handler('editProject'));
+router.post('/projects', requirePermission('profile.update'), edits.guard('projects'), projectUpload, edits.handler('addProject'));
+router.patch('/projects/:id', requirePermission('profile.update'), edits.guard('projects'), projectUpload, edits.handler('editProject'));
 router.delete('/projects/:id', requirePermission('profile.update'), edits.handler('deleteProject'));
 router.post('/projects/:id/document', requirePermission('profile.update'), edits.guard('projects'), projectUpload, edits.handler('uploadProjectDocument'));
 router.get('/projects/:id/document/file', requirePermission('profile.view'), c.getProjectDocumentFile);
@@ -49,7 +49,7 @@ router.post('/academic/documents/upload', requirePermission('profile.update'), e
 router.get('/academic/documents/:docType/file', requirePermission('profile.view'), c.getAcademicDocumentFile);
 router.delete('/academic/documents/:docType', requirePermission('profile.update'), edits.handler('deleteAcademicDocument'));
 
-router.post('/academic/semesters', requirePermission('profile.update'), edits.handler('saveSemester'));
+router.post('/academic/semesters', requirePermission('profile.update'), edits.guard('academic'), academicUpload, edits.handler('saveSemester'));
 router.delete('/academic/semesters/:semesterId', requirePermission('profile.update'), edits.handler('deleteSemester'));
 router.get('/academic/semesters/:semesterId/file', requirePermission('profile.view'), c.getSemesterTranscriptFile);
 

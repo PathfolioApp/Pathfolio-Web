@@ -1,3 +1,4 @@
+const passwordResets = require('./modules/auth/passwordResets');
 const announcementStore = require('./modules/announcements/announcementsStore');
 const personalKeys = require('./modules/access/personalKeys');
 const profileEdits = require('./modules/students/profileEdits');
@@ -61,6 +62,7 @@ async function start() {
     ['Student store', () => studentStore.initialize()],
     ['Access store', () => accessStore.initialize()],
     ['Personal keys', () => personalKeys.initialize()],
+    ['Password reset tokens', () => passwordResets.initialize()],
     ['Announcements', () => announcementStore.initialize()],
     ['Profile edits', () => profileEdits.initialize()],
     ['Story summary store', () => storyStore.initialize()],

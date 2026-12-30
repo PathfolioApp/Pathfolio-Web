@@ -4,7 +4,7 @@ import { FolderGit2, Calendar, Globe, ExternalLink, Plus, Trash2, Upload, Upload
 import { Modal } from '../../../../components/ui/Modal';
 import { Button } from '../../../../components/ui/Button';
 import { PdfIcon } from '../../../../components/ui/PdfIcon';
-import { uploadProjectThumbnail, uploadProjectDocument, profileApi } from '../services/profileApi';
+import { uploadProjectThumbnail, profileApi } from '../services/profileApi';
 import { PROJECT_TYPES } from '../utils/projectUtils';
 import '../styles/ProjectStyles.css';
 
@@ -313,27 +313,9 @@ export function ProjectModal({
 
     try {
       setSaving(true);
-      let studentResult;
-      let projectId = initialData?.id;
-
-      if (isEditing) {
-        studentResult = await profileApi.editProject(projectId, payload);
-      } else {
-        studentResult = await profileApi.addProject(payload);
-        if (studentResult.student?.projects?.length) {
-          projectId = studentResult.student.projects[0].id;
-        }
-      }
-
-      // If document was removed
-      if (isEditing && !existingDoc && !selectedDocFile && initialData?.document?.fileId) {
-        studentResult = await profileApi.deleteProjectDocument(projectId);
-      }
-
-      // If new document file was selected, upload to R2
-      if (selectedDocFile && projectId) {
-        studentResult = await uploadProjectDocument(projectId, selectedDocFile);
-      }
+      const studentResult = isEditing
+        ? await profileApi.editProject(initialData.id, { ...payload, removeDocument: !existingDoc && !selectedDocFile && Boolean(initialData?.document?.fileId) }, selectedDocFile)
+        : await profileApi.addProject(payload, selectedDocFile);
 
       await onSaved?.(studentResult);
       onClose();

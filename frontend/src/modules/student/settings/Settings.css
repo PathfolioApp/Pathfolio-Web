@@ -126,3 +126,7 @@
   .pf-settings-dialog .pf-modal-footer > .pf-btn { flex: 1 1 150px; }
 }
 @media (prefers-reduced-motion: reduce) { .pf-settings-page, .pf-settings-page * { transition: none !important; animation: none !important; } }
+
+.pf-session-card { margin-top: 1rem; }
+.pf-session-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; padding: .8rem 0; border-top: 1px solid var(--border-subtle); }
+.pf-session-row small { display: block; overflow-wrap: anywhere; color: var(--text-secondary); }

@@ -18,7 +18,7 @@ const accountFields = [
   ['department', 'Department'], ['batchYear', 'Batch'], ['rollNumber', 'Roll number']
 ];
 
-export function UserWorkspace({ catalogue }) {
+export function UserWorkspace({ catalogue, onSectionRule }) {
   const { student } = useAuth();
   const [filters, setFilters] = useState(initialFilters);
   const [result, setResult] = useState(null);
@@ -189,7 +189,7 @@ export function UserWorkspace({ catalogue }) {
               {['User', 'Role', 'Status', 'Edit mode', 'Department / batch', 'Last seen', 'Created', 'Actions'].map(label => <th key={label} scope="col">{label}</th>)}
             </tr></thead>
             <tbody>{visibleUsers.map(user => {
-              const manageable = user.id !== adminId && user.role !== 'admin';
+              const manageable = user.id !== adminId && (user.role !== 'admin' || student.isAdmin);
               return <tr key={user.id}>
                 <td><input type="checkbox" aria-label={`Select ${user.fullName}`} checked={selected.includes(user.id)} onChange={() => toggleSelected(user.id)} /></td>
                 <th scope="row"><div className="pf-access-person">
@@ -203,8 +203,11 @@ export function UserWorkspace({ catalogue }) {
                 <td><RowMenu label={`Actions for ${user.fullName}`} items={[
                   { label: 'Details', icon: Eye, onSelect: () => openDetails(user) },
                   ...(manageable && mayUpdate ? [{ label: 'Change role', onSelect: () => openBulk('role', user.id) }] : []),
-                  ...(maySetMode ? [{ label: 'Set edit mode', onSelect: () => openBulk('editMode', user.id) }] : []),
-                  ...(manageable && mayOverride ? [{ label: 'Permission overrides', onSelect: () => openOverrides(user) }] : []),
+                  ...(maySetMode ? [
+                    { label: 'Set edit mode', onSelect: () => openBulk('editMode', user.id) },
+                    { label: 'Set section rule', onSelect: () => onSectionRule(user.id) }
+                  ] : []),
+                  ...(manageable && user.role !== 'admin' && mayOverride ? [{ label: 'Permission overrides', onSelect: () => openOverrides(user) }] : []),
                   ...(manageable && mayBlock ? [{ label: user.blocked ? 'Unblock' : 'Block', icon: user.blocked ? CheckCircle2 : Ban, onSelect: () => setConfirmingBlock(user) }] : []),
                   ...(manageable && mayDelete ? [{ label: 'Delete', icon: Trash2, onSelect: () => setConfirmingDelete(user), danger: true }] : [])
                 ]} /></td>
@@ -543,7 +546,7 @@ export function UserImportModal({ open, saving, reload, onClose }) {
         <Button variant="ghost" onClick={close} disabled={saving}>Close</Button>
         <Button loading={saving} disabled={userImportRows.length === 0 || userImportErrors.length > 0} icon={UserPlus} onClick={importUsers}>Import {userImportRows.length} users</Button>
       </>}>
-      <p className="pf-admin-import-copy">Import accounts in one CSV using the role ID. Passwords are hashed before storage; users should change temporary passwords after their first sign-in.</p>
+      <p className="pf-admin-import-copy">Import accounts in one CSV using the role ID. Users must change their temporary password at first sign-in.</p>
       <div className="pf-admin-import-actions">
         <FilePicker accept=".csv,text/csv" onFile={readUserImport}>Choose CSV file</FilePicker>
         <Button variant="secondary" size="sm" onClick={downloadTemplate}>Download template</Button>

@@ -1,4 +1,4 @@
-﻿const assert = require('node:assert/strict');
+const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const test = require('node:test');
 
@@ -32,7 +32,7 @@ test('all profile mutations obey edit rules and review applies only approved fie
     return form;
   };
   async function call(actor, method, path, expected, body) {
-    const headers = { 'X-API-Key': 'profile-test', Cookie: cookies[actor] };
+    const headers = { Origin: process.env.CLIENT_ORIGIN?.split(',')[0].trim() || 'http://localhost:5173', 'X-API-Key': 'profile-test', Cookie: cookies[actor] };
     if (!(body instanceof FormData)) headers['Content-Type'] = 'application/json';
     const response = await fetch(url + path, {
       method, headers, body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body)
@@ -92,12 +92,20 @@ test('all profile mutations obey edit rules and review applies only approved fie
     for (const section of ['personal', 'academic', 'social', 'interests', 'familyContext', 'internships', 'achievements', 'projects']) {
       assert.deepEqual(live[section], before[section], section);
     }
+    const combined = makePdf();
+    combined.append('data', JSON.stringify({ ...internshipInput, companyName: 'Combined proposal' }));
+    const { requestId: combinedId } = await edit('POST', 'internships', 202, combined);
+    assert.equal((await store.getStudentById(student.id)).internships.length, live.internships.length);
     const queue = await call('admin', 'GET', '/admin/profile-edit/requests', 200);
     const id = results[writes.findIndex(([, path]) => path === 'academic/documents/upload')].requestId;
     const fileChange = queue.requests.find(request => request.id === id).changes.find(change => change.path.at(-1) === 'key');
     assert.ok((await fileStore.getFile(fileChange.after.value)).Body);
     assert.equal((await decide(id, 'reject', 'Use the official copy.')).succeeded, 1);
     assert.equal((await fileStore.getFile(fileChange.after.value)).Body, null);
+    assert.equal((await decide(combinedId, 'approve')).succeeded, 1);
+    const combinedInternship = (await store.getStudentById(student.id)).internships.find(item => item.companyName === 'Combined proposal');
+    assert.ok(combinedInternship.certificate?.key);
+    assert.ok((await fileStore.getFile(combinedInternship.certificate.key)).Body);
     await rule('user', student.id, 'open', 'personal');
     await edit('PATCH', 'personal', 200, { phone: '123456789' });
     assert.equal((await decide(results[0].requestId, 'approve')).succeeded, 1);

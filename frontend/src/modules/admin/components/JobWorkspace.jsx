@@ -25,7 +25,7 @@ const STATUS_LABELS = {
  * row and an actions cluster; the composer lives in a right-side drawer opened
  * from the page header ("New post") or a row's Edit button.
  */
-export function JobWorkspace({ companies, jobs, loading, jobFilter, setJobFilter, publish, reviewJob, reopenJob, saving, editJob }) {
+export function JobWorkspace({ companies, jobs, loading, jobFilter, setJobFilter, publish, reviewJob, reopenJob, saving, editJob, mayPublish, mayEdit }) {
   return (
     <div className="pf-admin-list pf-admin-single">
       <div className="pf-admin-toolbar">
@@ -68,22 +68,22 @@ export function JobWorkspace({ companies, jobs, loading, jobFilter, setJobFilter
             </>}
             aside={
               <div className="pf-admin-item-actions">
-                {job.status === 'pending_approval' && (
+                {mayPublish && job.status === 'pending_approval' && (
                   <>
                     <Button variant="primary" size="sm" loading={saving} icon={CheckCircle2} onClick={() => reviewJob(job, 'approve')}>Approve</Button>
                     <Button variant="ghost" size="sm" loading={saving} icon={MessageSquareWarning} onClick={() => reviewJob(job, 'reject')}>Request changes</Button>
                   </>
                 )}
-                {(job.status === 'approved' || job.status === 'draft') && (
+                {mayPublish && (job.status === 'approved' || job.status === 'draft') && (
                   <Button variant="primary" size="sm" loading={saving} icon={Send} onClick={() => publish(job)}>Publish</Button>
                 )}
-                {job.status === 'published' && (
+                {mayPublish && job.status === 'published' && (
                   <Button variant="secondary" size="sm" loading={saving} icon={Undo2} onClick={() => publish(job)}>Close</Button>
                 )}
-                {job.status === 'closed' && (
+                {mayPublish && job.status === 'closed' && (
                   <Button variant="ghost" size="sm" loading={saving} icon={RotateCcw} onClick={() => reopenJob(job)}>Reopen</Button>
                 )}
-                {job.status !== 'archived' && (
+                {mayEdit && job.status !== 'archived' && (
                   <Button variant="ghost" size="sm" icon={Pencil} onClick={() => editJob(job)}>Edit</Button>
                 )}
               </div>

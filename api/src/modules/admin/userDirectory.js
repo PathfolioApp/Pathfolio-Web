@@ -1,4 +1,5 @@
-﻿const access = require('../access/accessStore');
+const profileEdits = require('../students/profileEdits');
+const access = require('../access/accessStore');
 const students = require('../students/studentStore');
 const db = require('../../shared/db');
 
@@ -7,7 +8,12 @@ const departmentSql = "JSON_UNQUOTE(JSON_EXTRACT(s.academic,'$.department'))";
 const batchSql = "JSON_UNQUOTE(JSON_EXTRACT(s.academic,'$.batchYear'))";
 const nameSql = "JSON_UNQUOTE(JSON_EXTRACT(s.personal,'$.fullName'))";
 const verificationSql = 's.email_verified_at IS NOT NULL';
-const editModeSql = "COALESCE(s.profile_edit_mode,'open')";
+const modeIndex = alias => `FIELD(${alias}.mode,'open','approval','locked')`;
+const editModeSql = `COALESCE(s.profile_edit_mode,ur.mode,ELT(GREATEST(${modeIndex('dr')},${modeIndex('br')}),'open','approval','locked'),gr.mode,'open')`;
+const rulesJoin = ` LEFT JOIN profile_edit_rules ur ON ur.scope='user' AND ur.subject=s.id AND ur.section='*'
+  LEFT JOIN profile_edit_rules dr ON dr.scope='department' AND dr.subject=LOWER(TRIM(${departmentSql})) AND dr.section='*'
+  LEFT JOIN profile_edit_rules br ON br.scope='batch' AND br.subject=LOWER(TRIM(${batchSql})) AND br.section='*'
+  LEFT JOIN profile_edit_rules gr ON gr.scope='global' AND gr.subject='' AND gr.section='*'`;
 const sorts = {
   name: [nameSql, 'ASC', user => user.personal?.fullName],
   newest: ['s.created_at', 'DESC', user => user.createdAt],
@@ -46,20 +52,29 @@ async function pageUsers(filters, includeIp) {
       params.push(value);
     }
     const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
-    const [[{ count }]] = await db.withRetry(() => students.pool.execute(`SELECT COUNT(*) AS count FROM students s${where}`, params));
+    const [[{ count }]] = await db.withRetry(() => students.pool.execute(`SELECT COUNT(*) AS count FROM students s${rulesJoin}${where}`, params));
     const [results] = await db.withRetry(() => students.pool.execute(
-      `SELECT s.id,s.email,s.roll_number,s.personal,s.academic,s.role_id,s.created_at,s.last_seen_at,s.email_verified_at,s.blocked,s.profile_edit_mode${includeIp ? ',s.last_seen_ip' : ''}
-       FROM students s${where} ORDER BY ${field} ${order},s.id LIMIT ${limit} OFFSET ${offset}`, params
+      `SELECT s.id,s.email,s.roll_number,s.personal,s.academic,s.role_id,s.created_at,s.last_seen_at,s.email_verified_at,s.blocked,${editModeSql} AS edit_mode${includeIp ? ',s.last_seen_ip' : ''}
+       FROM students s${rulesJoin}${where} ORDER BY ${field} ${order},s.id LIMIT ${limit} OFFSET ${offset}`, params
     ));
     const parse = value => typeof value === 'string' ? JSON.parse(value) : value;
     rows = results.map(row => ({
       id: row.id, personal: parse(row.personal), academic: parse(row.academic), rollNumber: row.roll_number,
-      roleId: row.role_id, blocked: Boolean(row.blocked), profileEditMode: row.profile_edit_mode,
+      roleId: row.role_id, blocked: Boolean(row.blocked), profileEditMode: row.edit_mode,
       createdAt: row.created_at, lastSeenAt: row.last_seen_at, lastSeenIp: row.last_seen_ip, emailVerifiedAt: row.email_verified_at
     }));
     total = Number(count);
   } else {
-    const matches = [...students.students.values()].filter(user =>
+    const rules = await profileEdits.listRules();
+    const modes = ['open', 'approval', 'locked'];
+    const rule = (scope, subject) => rules.find(item => item.scope === scope && item.subject === subject && item.section === '*')?.mode;
+    const users = [...students.students.values()].map(user => ({
+      ...user, profileEditMode: user.profileEditMode || rule('user', user.id) || modes[Math.max(
+        modes.indexOf(rule('department', text(user.academic?.department).trim())),
+        modes.indexOf(rule('batch', text(user.academic?.batchYear).trim()))
+      )] || rule('global', '') || 'open'
+    }));
+    const matches = users.filter(user =>
       (!search || text([user.personal?.fullName, user.personal?.email, user.rollNumber].join(' ')).includes(text(search)) || matchesRoleName.includes(user.roleId)) &&
       (!role || user.roleId === role) &&
       (!status || Boolean(user.blocked) === (status === 'blocked')) &&

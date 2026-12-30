@@ -16,7 +16,7 @@ let cookie = '';
 async function call(method, apiPath, body) {
   const response = await fetch(`${BASE}${apiPath}`, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(process.env.API_KEY ? { 'X-API-Key': process.env.API_KEY } : {}), ...(cookie ? { Cookie: cookie } : {}) },
+    headers: { Origin: process.env.CLIENT_ORIGIN?.split(',')[0].trim() || 'http://localhost:5173', 'Content-Type': 'application/json', ...(process.env.API_KEY ? { 'X-API-Key': process.env.API_KEY } : {}), ...(cookie ? { Cookie: cookie } : {}) },
     body: body ? JSON.stringify(body) : undefined
   });
   const setCookie = response.headers.get('set-cookie');
@@ -138,23 +138,29 @@ async function main() {
   // Recruiter account linked to Microsoft by name (matching logic uses tokens)
   const stamp = Date.now();
   let recruiter;
+  const recruiterTemporary = 'Demo-recruiter-temporary#2026';
+  const adminSession = cookie;
   try {
     recruiter = (await call('POST', '/api/admin/users', {
-      fullName: 'Microsoft Talent Team', email: `recruiter.microsoft.${stamp}@outlook.com`, password: 'Recruiter#2026', role: 'recruiter', department: 'Microsoft Talent Acquisition', batchYear: 'Operations'
+      fullName: 'Microsoft Talent Team', email: `recruiter.microsoft.${stamp}@outlook.com`, password: recruiterTemporary, role: 'recruiter', department: 'Microsoft Talent Acquisition', batchYear: 'Operations'
     })).user;
+    cookie = '';
+    await call('POST', '/api/auth/login', { email: recruiter.email, password: recruiterTemporary });
+    await call('POST', '/api/auth/change-password', { currentPassword: recruiterTemporary, newPassword: 'Recruiter#2026' });
   } catch (error) {
     console.log('Recruiter create skipped:', error.message);
-  }
+  } finally { cookie = adminSession; }
 
   // Students with full profiles
   const students = {};
   const adminCookieHolder = { current: null };
+  const studentTemporary = 'Demo-student-temporary#2026';
   for (const student of STUDENTS) {
     const email = `${student.roll.toLowerCase()}@kiit.ac.in`;
     let created;
     try {
       created = (await call('POST', '/api/admin/users', {
-        fullName: student.fullName, email, password: 'Student#2026', role: 'student',
+        fullName: student.fullName, email, password: studentTemporary, role: 'student',
         department: student.department, batchYear: student.batch, rollNumber: student.roll,
         phone: student.phone || '', dateOfBirth: student.dob || ''
       })).user;
@@ -168,7 +174,8 @@ async function main() {
     adminCookieHolder.current = cookie;
     cookie = '';
     try {
-      await call('POST', '/api/auth/login', { email, password: 'Student#2026' });
+      await call('POST', '/api/auth/login', { email, password: studentTemporary });
+      await call('POST', '/api/auth/change-password', { currentPassword: studentTemporary, newPassword: 'Student#2026' });
       // A resume is required before students can apply; create a studio resume
       // from their profile data through the real endpoint.
       const resumeData = {

@@ -97,7 +97,7 @@ router.get('/history', requirePermission('recruitment.participate'), async (req,
 
     if (!hasHistory) {
       // First time on campus: give the recruiter meaningful supply-side stats.
-      const students = (await studentStore.listStudents()).filter(s => !s.isAdmin && !s.isRecruiter && s.status !== 'suspended' && s.onboarding?.completed !== false);
+      const students = (await studentStore.listStudents()).filter(s => !s.isAdmin && !s.isRecruiter && !['admin', 'recruiter'].includes(s.rolePortal) && s.status !== 'suspended' && s.onboarding?.completed !== false);
       const skillCount = new Map();
       for (const student of students) {
         const text = jdAnalyzer.studentSkillTextPublic(student);

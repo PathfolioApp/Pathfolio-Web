@@ -24,7 +24,35 @@ for (const [section, singular, addMethod] of [
     ? profile.achievement(req.student.id, req.body, req.params.id) : profile[`edit${singular}`](req.student.id, req.params.id, req.body)];
   operations[`delete${singular}`] = [section, 'delete', req => profile[`delete${singular}`](req.student.id, req.params.id)];
 }
+function dataFrom(req) {
+  if (!req.is('multipart/form-data')) return req.body || {};
+  let payload;
+  try { payload = JSON.parse(req.body.data); } catch { no(400, 'Provide valid profile fields.'); }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) no(400, 'Provide valid profile fields.');
+  return payload;
+}
+
+function saveWithDocument(section, add, edit, upload, remove) {
+  return async req => {
+    const student = context.getStore().student;
+    const existing = new Set((student[section] || []).map(item => item.id));
+    const data = dataFrom(req);
+    const itemId = req.params.id;
+    if (itemId) await profile[edit](student.id, itemId, data);
+    else await profile[add](student.id, data);
+    const target = itemId || student[section].find(item => !existing.has(item.id)).id;
+    if (req.file) await profile[upload](student.id, target, req.file);
+    else if (itemId && remove && data.removeDocument === true) await profile[remove](student.id, target);
+  };
+}
+const saveInternship = saveWithDocument('internships', 'addInternship', 'editInternship', 'uploadInternshipCertificate');
+const saveProject = saveWithDocument('projects', 'addProject', 'editProject', 'uploadProjectDocument', 'deleteProjectDocument');
+
 Object.assign(operations, {
+  addInternship: ['internships', 'add', saveInternship],
+  editInternship: ['internships', 'update', saveInternship],
+  addProject: ['projects', 'add', saveProject],
+  editProject: ['projects', 'update', saveProject],
   avatar: ['personal', 'update', req => profile.setAvatar(req.student.id, req.body.avatarUrl)],
   uploadInternshipCertificate: ['internships', 'add', req => profile.uploadInternshipCertificate(req.student.id, req.params.id, req.file)],
   deleteInternshipCertificate: ['internships', 'delete', req => profile.deleteInternshipCertificate(req.student.id, req.params.id)],
@@ -32,7 +60,11 @@ Object.assign(operations, {
   deleteProjectDocument: ['projects', 'delete', req => profile.deleteProjectDocument(req.student.id, req.params.id)],
   uploadAcademicDocument: ['academic', 'add', req => profile.uploadAcademicDocument(req.student.id, { type: req.body.type, semester: req.body.semester, file: req.file })],
   deleteAcademicDocument: ['academic', 'delete', req => profile.deleteAcademicDocument(req.student.id, { type: req.params.docType, semester: req.query.semester, semesterId: req.query.semesterId })],
-  saveSemester: ['academic', 'update', req => profile.saveSemester(req.student.id, req.body)],
+  saveSemester: ['academic', 'update', async req => {
+    const values = dataFrom(req);
+    await profile.saveSemester(req.student.id, values);
+    if (req.file) await profile.uploadAcademicDocument(req.student.id, { type: 'semester_transcript', semester: values.semester, file: req.file });
+  }],
   deleteSemester: ['academic', 'delete', req => profile.deleteSemester(req.student.id, req.params.semesterId)]
 });
 

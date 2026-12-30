@@ -181,7 +181,7 @@ router.post('/tailor-bulk', requirePermission('recruitment.manage', 'student.sea
   const results = [];
   for (const studentId of ids) {
     const student = await require('../students/studentStore').getStudentById(studentId);
-    if (!student || student.isAdmin || student.isRecruiter) {
+    if (!student || student.isAdmin || student.isRecruiter || ['admin', 'recruiter'].includes(student.rolePortal)) {
       results.push({ studentId, ok: false, error: 'Student not found' });
       continue;
     }

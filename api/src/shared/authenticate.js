@@ -41,6 +41,9 @@ module.exports = async (req, res, next) => {
   }
   if (!student) return res.status(401).json({ success: false, message: req.personalKey ? 'Invalid, revoked, or expired API key.' : 'Please sign in to continue.' });
   if (student.blocked) return res.status(403).json({ success: false, message: 'This account has been blocked. Please contact your PathfolioApp administrator.' });
+  if (student.mustChangePassword && (key || req.baseUrl !== '/api/auth' || req.path !== '/change-password')) {
+    return res.status(403).json({ success: false, code: 'password_change_required', message: 'Change your temporary password to continue.' });
+  }
   if (key) {
     const effective = key.scopes.filter(scope => student.permissions.includes(scope));
     if (student.role?.portal !== 'admin' || !student.permissions.includes('apikey.manage') || !effective.includes(req.personalKey.endpoint.scope)) {
@@ -54,6 +57,7 @@ module.exports = async (req, res, next) => {
     req.keyPermissions = effective;
   } else await touchLastSeen(student, req.ip);
   req.student = student;
+  req.sessionToken = key ? null : token;
   next();
 };
 

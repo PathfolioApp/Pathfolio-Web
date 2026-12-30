@@ -1,9 +1,9 @@
-﻿const assert = require('node:assert/strict');
+const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const test = require('node:test');
 
 Object.assign(process.env, {
-  NODE_ENV: 'test', USE_DATABASE: 'false', AI_PROVIDER: 'none', SMTP_HOST: '',
+  CLIENT_ORIGIN: 'http://localhost:5173', NODE_ENV: 'test', USE_DATABASE: 'false', AI_PROVIDER: 'none', SMTP_HOST: '',
   CLOUDINARY_CLOUD_NAME: '', R2_ACCESS_KEY_ID: '', API_KEY: 'announcements-fixture'
 });
 const app = require('../src/app');
@@ -23,7 +23,7 @@ test('announcements enforce audience, schedule, unread state, safe links and one
   }
   async function call(actor, path, expected, method = 'GET', body) {
     const response = await fetch(base + path, {
-      method, headers: { Cookie: actor.cookie, 'X-API-Key': 'announcements-fixture', 'Content-Type': 'application/json' },
+      method, headers: { Cookie: actor.cookie, 'X-API-Key': 'announcements-fixture', Origin: 'http://localhost:5173', 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
     const data = await response.json();

@@ -1,3 +1,4 @@
+const config = require('../../config');
 const crypto = require('node:crypto');
 const students = require('../students/studentStore');
 const audit = require('../../shared/auditLog.service');
@@ -65,7 +66,7 @@ class AccessStore {
     const value = this.pool
       ? parse((await this.pool.execute('SELECT data FROM access_roles WHERE id=?', [id]))[0][0]?.data)
       : this.roles.get(id);
-    return id === 'admin' ? system.admin : value || system[id] || null;
+    return id === 'admin' ? system.admin : value || (Object.hasOwn(system, id) ? system[id] : null);
   }
 
   async list() {
@@ -144,7 +145,7 @@ class AccessStore {
 
   async assign(actor, user, id) {
     if (actor.id === user.id) fail('You cannot change your own role.', 403);
-    if (systemRoleId(user) === 'admin') fail('Administrator roles are protected.', 403);
+    if (id !== 'admin') await this.protectAdministrator(user, actor.isAdmin);
     const role = await this.assignable(actor, id);
     const current = await this.resolve(user);
     mayGrant(actor, current.permissions);
@@ -152,6 +153,19 @@ class AccessStore {
     await students.setStudentRole(user.id, role.id, role.portal);
     await this.log(actor, 'user.role', 'user', user.id, user.personal?.email, role.name);
     return role;
+  }
+
+  async protectAdministrator(user, actingAdmin) {
+    if (systemRoleId(user) !== 'admin') return;
+    if (!actingAdmin) fail('Only an administrator can change another administrator?s access.', 403);
+    if (config.bootstrapAdminEmail && user.personal?.email?.toLowerCase() === config.bootstrapAdminEmail) {
+      fail('The bootstrap administrator is protected.', 403);
+    }
+    if (user.blocked) return;
+    const others = this.pool
+      ? (await this.pool.execute('SELECT id FROM students WHERE is_admin=TRUE AND blocked=FALSE AND id<>? LIMIT 1', [user.id]))[0].length
+      : [...students.students.values()].some(item => item.id !== user.id && item.isAdmin && !item.blocked);
+    if (!others) fail('The last active administrator is protected.', 403);
   }
 
   async setOverrides(actor, user, input) {

@@ -26,7 +26,7 @@ export function StudentLayout() {
     [Briefcase, 'Placement Portal', '/placement', 'opportunity.view'],
     [FileText, 'Resumes', '/resume', 'resume.view'],
     [Bell, unread ? `Announcements (${unread})` : 'Announcements', '/announcements', 'announcement.view'],
-    [Settings, 'Settings', '/settings']
+    [Settings, 'Settings', '/settings', 'account.manage']
   ].filter(item => !item[3] || can(student, item[3]));
 
   return (

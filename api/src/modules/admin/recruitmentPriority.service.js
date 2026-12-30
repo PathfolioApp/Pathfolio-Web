@@ -220,7 +220,7 @@ async function generateRecommendations({ actorId = null, persist = true } = {}) 
     studentStore.listStudents(),
     adminContentStore.listJobPosts()
   ]);
-  const activeStudents = students.filter(student => !student.isAdmin && !student.isRecruiter && student.status !== 'suspended' && student.onboarding?.completed !== false);
+  const activeStudents = students.filter(student => !student.isAdmin && !student.isRecruiter && !['admin', 'recruiter'].includes(student.rolePortal) && student.status !== 'suspended' && student.onboarding?.completed !== false);
   const recruiters = students.filter(student => student.isRecruiter);
 
   const engagementsByCompany = new Map();

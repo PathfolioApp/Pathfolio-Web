@@ -13,7 +13,7 @@ const newPassword = 'NewTestPassword123';
 let cookie = '';
 
 async function request(path, options = {}, includeCookie = true) {
-  const headers = { 'Content-Type': 'application/json', ...(process.env.API_KEY ? { 'X-API-Key': process.env.API_KEY } : {}), ...(options.headers || {}) };
+  const headers = { Origin: process.env.CLIENT_ORIGIN?.split(',')[0].trim() || 'http://localhost:5173', 'Content-Type': 'application/json', ...(process.env.API_KEY ? { 'X-API-Key': process.env.API_KEY } : {}), ...(options.headers || {}) };
   if (includeCookie && cookie) headers.Cookie = cookie;
 
   const response = await fetch(`${baseUrl}${path}`, { ...options, headers });
@@ -118,15 +118,14 @@ async function run() {
   assert.equal(result.body.accountExists, true);
   console.log('PASS duplicate email detected early');
 
-  // A different email whose roll maps to the same existing roll number
-  result = await request('/onboarding/check-email', {
-    method: 'POST',
-    body: JSON.stringify({ email: `${rollNumber.toLowerCase()}+variant@kiit.ac.in`.replace('+variant', 'x') })
-  }).catch(() => ({}));
-  // (email format may reject '+'; duplicate roll detection is covered below)
-
   await expectRegistrationRejected('duplicate email', { personal: {} });
-  await expectRegistrationRejected('duplicate roll number', { personal: { email: `2024ZZ${uniqueId.slice(-4)}@kiit.ac.in` } });
+  const throttled = await request('/onboarding/register', {
+    method: 'POST',
+    body: JSON.stringify(registrationPayload())
+  }, false);
+  expectStatus(throttled.response, 429, 'registration rate limit');
+  assert.ok(throttled.response.headers.get('retry-after'));
+  console.log('PASS registration rate limit');
 
   result = await request('/auth/me');
   expectStatus(result.response, 200, 'auth me');

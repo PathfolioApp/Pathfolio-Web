@@ -1,3 +1,4 @@
+const auth = require('../auth/auth.service');
 const profile = require('./profile.service');
 const images = require('./profileImages');
 const config = require('../../config');
@@ -13,7 +14,7 @@ exports.deleteInternship = (req,res) => send(res, () => profile.deleteInternship
 exports.addProject = (req,res) => send(res, () => profile.addProject(req.student.id, req.body));
 exports.editProject = (req,res) => send(res, () => profile.editProject(req.student.id, req.params.id, req.body));
 exports.deleteProject = (req,res) => send(res, () => profile.deleteProject(req.student.id, req.params.id));
-exports.changePassword = async (req,res) => { try { await profile.changePassword(req.student.id, req.body.currentPassword, req.body.newPassword); res.json({ success: true, message: 'Password updated securely.' }); } catch (e) { res.status(400).json({ success: false, message: e.message }); } };
+exports.changePassword = async (req,res) => { try { await auth.changePassword(req.student.id, req.body.currentPassword, req.body.newPassword, req.sessionToken); res.json({ success: true, message: 'Password updated securely.' }); } catch (e) { res.status(400).json({ success: false, message: e.message }); } };
 exports.setAvatar = (req,res) => send(res, () => profile.setAvatar(req.student.id, req.body.avatarUrl));
 exports.uploadSignature = (req, res) => {
   if (!config.cloudinary.configured) return res.status(503).json({ success: false, message: 'Image uploads are not configured on the API.' });

@@ -1,5 +1,5 @@
 import { editSectionFor, useProfileEditState } from '../services/profileEditState';
-import { can } from '../../../../app/config/roles';
+import { can, isStaff } from '../../../../app/config/roles';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -87,9 +87,8 @@ function formatDateMonthYear(dateStr) {
 
 export function ProfilePage() {
   const editState = useProfileEditState();
-
-
   const { student } = useAuth();
+  const staff = isStaff(student);
   const personal = student.personal;
   const academic = student.academic;
   const family = student.familyContext;
@@ -186,16 +185,16 @@ export function ProfilePage() {
         <div className="pf-profile-hero-info">
           <div className="pf-profile-eyebrow-row">
             <span className="editorial-eyebrow">Your profile</span>
-            <span className="pf-role-badge">Student</span>
+            <span className="pf-role-badge">{student.role?.name || (staff ? 'Staff' : 'Student')}</span>
           </div>
           <h1 className="pf-profile-name">{personal.fullName}</h1>
-          <p className="pf-profile-subtext">
+          {!staff && <p className="pf-profile-subtext">
             <span>Roll No. {academic.rollNumber}</span>
             <span className="pf-dot">·</span>
             <span>{academic.department}</span>
             <span className="pf-dot">·</span>
             <span>{academic.batchYear}</span>
-          </p>
+          </p>}
 
           {/* Hero Social Profiles Quick-Links */}
           {(() => {
@@ -244,7 +243,7 @@ export function ProfilePage() {
       </div>
 
       <div className="pf-profile-hero-right">
-        <div className="pf-profile-completeness-card">
+        {!staff && <div className="pf-profile-completeness-card">
           <div className="pf-completeness-info">
             <strong>{percent}%</strong>
             <span>profile complete</span>
@@ -252,7 +251,7 @@ export function ProfilePage() {
           <div className="pf-completeness-bar">
             <div className="pf-completeness-fill" style={{ width: `${percent}%` }} />
           </div>
-        </div>
+        </div>}
         <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} className="pf-hero-edit-btn" to="/profile/edit">
           <Edit3 size={16} /> Edit profile
         </ProfileEditLink>
@@ -289,15 +288,15 @@ export function ProfilePage() {
               <CheckCircle2 size={14} className="pf-verified-icon" />
             </span>
           </div>
-          <div className="pf-info-row">
+          {!staff && <div className="pf-info-row">
             <span className="pf-info-label">Roll number</span>
             <span className="pf-info-value">{academic.rollNumber}</span>
-          </div>
+          </div>}
         </div>
       </section>
 
       {/* Academic Identity Section */}
-      <section>
+      {!staff && <section>
         <div className="pf-title-row-enhanced">
           <div className="pf-title-with-icon">
             <GraduationCap size={18} />
@@ -327,7 +326,7 @@ export function ProfilePage() {
             <span className="pf-info-value">{displayValue(academic.graduationYear)}</span>
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* Resumes Section */}
       <section className="pf-profile-wide">
@@ -405,7 +404,7 @@ export function ProfilePage() {
       </section>
 
       {/* Schooling Showcase */}
-      <section className="pf-profile-wide">
+      {!staff && <section className="pf-profile-wide">
         <div className="pf-title-row-enhanced">
           <div className="pf-title-group">
             <div className="pf-title-with-icon">
@@ -501,10 +500,10 @@ export function ProfilePage() {
             </div>
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* College Semesters & Transcripts Showcase */}
-      <section className="pf-profile-wide">
+      {!staff && <section className="pf-profile-wide">
         <div className="pf-title-row-enhanced">
           <div className="pf-title-group">
             <div className="pf-title-with-icon">
@@ -577,10 +576,10 @@ export function ProfilePage() {
             </ProfileEditLink>
           </div>
         )}
-      </section>
+      </section>}
 
       {/* Academic Eligibility Section */}
-      <section className="pf-profile-wide pf-eligibility-card">
+      {!staff && <section className="pf-profile-wide pf-eligibility-card">
         <div className="pf-title-row-enhanced">
           <div className="pf-title-with-icon">
             <ShieldCheck size={18} />
@@ -598,7 +597,7 @@ export function ProfilePage() {
           <div><dt>10th percentage</dt><dd>{academic.tenthPercentage !== undefined && academic.tenthPercentage !== '' ? (String(academic.tenthPercentage).endsWith('%') ? academic.tenthPercentage : `${academic.tenthPercentage}%`) : 'Not added yet'}</dd></div>
           <div><dt>12th percentage</dt><dd>{academic.twelfthPercentage !== undefined && academic.twelfthPercentage !== '' ? (String(academic.twelfthPercentage).endsWith('%') ? academic.twelfthPercentage : `${academic.twelfthPercentage}%`) : 'Not added yet'}</dd></div>
         </div>
-      </section>
+      </section>}
 
       {/* Social & Professional Profiles Section */}
       <section className="pf-profile-wide pf-social-section" id="social">
@@ -1148,7 +1147,7 @@ export function ProfilePage() {
           </div>
           <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#interests" className="pf-section-link">Edit</ProfileEditLink>
         </div>
-        <Tags values={student.interests.hobbies} empty="Your interests will appear here as you add them." />
+        <Tags values={student.interests?.hobbies} empty="Your interests will appear here as you add them." />
       </section>
 
       {/* Passions & Interests Section */}
@@ -1160,7 +1159,7 @@ export function ProfilePage() {
           </div>
           <ProfileEditLink state={editState.state} canEdit={can(student, 'profile.update')} to="/profile/edit#interests" className="pf-section-link">Edit</ProfileEditLink>
         </div>
-        <Tags values={student.interests.passions} empty="Your interests will appear here as you add them." />
+        <Tags values={student.interests?.passions} empty="Your interests will appear here as you add them." />
       </section>
 
       {/* Personal Context Section */}

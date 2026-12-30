@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import { authApi } from '../../../../app/services/authApi';
+import { useAuth } from '../../../../app/providers/AuthProvider';
+import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
 import { KeyRound, ShieldCheck, Eye, EyeOff, LogOut } from 'lucide-react';
 import { profileApi } from '../../profile/services/profileApi';
 import { SignOutButton } from '../../../../components/ui/SignOutButton';
@@ -49,7 +52,47 @@ export function SecurityPage() {
         <SignOutButton className="pf-settings-signout">Sign out of this device</SignOutButton>
       </aside>
     </div>
+    <AccountSessions />
   </SettingsLayout>;
+}
+
+function AccountSessions() {
+  const { refresh } = useAuth();
+  const navigate = useNavigate();
+  const [sessions, setSessions] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    authApi.sessions().then(data => { if (active) { setSessions(data.sessions); setError(''); } })
+      .catch(failure => { if (active) setError(failure.message); });
+    return () => { active = false; };
+  }, [revision]);
+
+  async function revoke(session) {
+    setError('');
+    setBusy(session.id);
+    try {
+      const result = await authApi.revokeSession(session.id);
+      if (result.current) { await refresh(); navigate('/signin', { replace: true }); }
+      else setRevision(value => value + 1);
+    } catch (failure) { setError(failure.message); }
+    finally { setBusy(''); }
+  }
+  return <section className="pf-settings-card pf-session-card">
+    <SettingsCardHeading icon={ShieldCheck} title="Active sessions" description="Review where you are signed in and revoke access from a device." />
+    {error && <p role="alert">{error} <Button variant="secondary" onClick={() => setRevision(value => value + 1)}>Try again</Button></p>}
+    {!sessions && !error && <p role="status">Loading sessions?</p>}
+    {sessions?.length === 0 && <p>No active sessions.</p>}
+    {sessions?.map(session => <div className="pf-session-row" key={session.id}>
+      <div><strong>{session.current ? 'This session' : 'Other session'}</strong>
+        <small>{session.userAgent || 'Device information unavailable'}</small>
+        <small>Signed in {new Date(session.createdAt).toLocaleString()} ? Expires {new Date(session.expiresAt).toLocaleString()}</small>
+      </div>
+      <Button variant="secondary" loading={busy === session.id} onClick={() => revoke(session)}>{session.current ? 'Sign out' : 'Revoke session'}</Button>
+    </div>)}
+  </section>;
 }
 
 export function PrivacyPage() { return <ProfileSettingsPage />; }

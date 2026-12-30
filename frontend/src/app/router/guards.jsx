@@ -21,6 +21,7 @@ export function RequireAuth({ children }) {
   const location = useLocation();
   if (loading) return <LoadingScreen />;
   if (!student) return <Navigate to="/signin" replace state={{ from: location }} />;
+  if (student.mustChangePassword) return <Navigate to="/change-password" replace />;
   return student.onboarding?.completed ? children : <Navigate to="/onboarding" replace />;
 }
 
@@ -36,6 +37,7 @@ export function RequireRole({ role, children }) {
     const portalParam = role === 'admin' || role === 'recruiter' ? `?portal=${role}` : '';
     return <Navigate to={`/signin${portalParam}`} replace state={{ from: location }} />;
   }
+  if (student.mustChangePassword) return <Navigate to="/change-password" replace />;
   const allowed = allowedPortals(student).includes(role);
   return allowed ? children : <Navigate to={homeFor(student)} replace />;
 }
@@ -57,6 +59,7 @@ export function GuestRoute({ children }) {
   if (loading) return <LoadingScreen />;
 
   if (student) {
+    if (student.mustChangePassword) return <Navigate to="/change-password" replace />;
     if (isAdmin(student)) return <Navigate to="/admin" replace />;
     // Allow logged-in users to open the admin/recruiter sign-in form to switch accounts.
     if (portal === 'admin' || portal === 'recruiter') return children;
@@ -71,6 +74,7 @@ export function OnboardingRoute({ children }) {
   const { student, loading } = useAuth();
   if (loading) return <LoadingScreen />;
   if (student) {
+    if (student.mustChangePassword) return <Navigate to="/change-password" replace />;
     if (isAdmin(student)) return <Navigate to="/admin" replace />;
     if (isRecruiter(student)) return <Navigate to="/recruiter" replace />;
     if (student.onboarding?.completed) return <Navigate to="/dashboard" replace />;
@@ -86,6 +90,7 @@ export function OnboardingCompleteRoute({ children }) {
     const hasSessionData = typeof window !== 'undefined' && sessionStorage.getItem('pathfolio_completed_student');
     if (!hasSessionData) return <Navigate to="/signin" replace />;
   }
+  if (student?.mustChangePassword) return <Navigate to="/change-password" replace />;
   if (isAdmin(student)) return <Navigate to="/admin" replace />;
   if (isRecruiter(student)) return <Navigate to="/recruiter" replace />;
   return children;

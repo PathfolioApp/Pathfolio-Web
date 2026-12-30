@@ -1,29 +1,22 @@
-const mysql = require('mysql2/promise');
 const config = require('../src/config');
+const students = require('../src/modules/students/studentStore');
+const audit = require('../src/shared/auditLog.service');
+const { closeAllPools } = require('../src/shared/db');
 
 async function run() {
   const email = process.argv[2]?.trim().toLowerCase();
-  if (!email) throw new Error('Usage: npm run admin:promote -- admin@kiit.ac.in');
-  if (!config.databaseConfigured) throw new Error('Database configuration is required to promote an admin.');
-
-  const connection = await mysql.createConnection({
-    host: config.db.host,
-    port: config.db.port,
-    user: config.db.user,
-    password: config.db.password,
-    database: config.db.name
-  });
-
-  try {
-    const [result] = await connection.execute("UPDATE students SET is_admin=TRUE,is_recruiter=FALSE,role_id='admin',role_portal='admin' WHERE email=?", [email]);
-    if (result.affectedRows !== 1) throw new Error(`No student account found for ${email}.`);
-    console.log(`Admin access enabled for ${email}.`);
-  } finally {
-    await connection.end();
-  }
+  if (!email) throw new Error('Usage: npm run admin:promote -- email@example.com');
+  if (!config.databaseConfigured) throw new Error('Database configuration is required.');
+  await students.initialize();
+  await audit.initialize();
+  const user = await students.getStudentByEmail(email);
+  if (!user) throw new Error(`No account found for ${email}.`);
+  await students.setStudentRole(user.id, 'admin', 'admin');
+  await audit.record({ action: 'user.role', entityType: 'user', entityId: user.id, entityLabel: email, detail: 'Admin access enabled by the promotion command.' });
+  console.log(`Admin access enabled for ${email}.`);
 }
 
 run().catch(error => {
   console.error(`[PathfolioApp] Unable to promote admin: ${error.message}`);
   process.exitCode = 1;
-});
+}).finally(closeAllPools);

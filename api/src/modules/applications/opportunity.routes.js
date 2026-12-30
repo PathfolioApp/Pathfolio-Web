@@ -101,7 +101,7 @@ router.get('/stats', requirePermission('opportunity.view'), async (req, res) => 
     const all = await contentStore.listApplications();
     const jobs = await contentStore.listJobPosts();
     const students = await studentStore.listStudents();
-    const studentPool = students.filter(s => !s.isAdmin && !s.isRecruiter);
+    const studentPool = students.filter(s => !s.isAdmin && !s.isRecruiter && !['admin', 'recruiter'].includes(s.rolePortal));
     const mine = all.filter(a => a.studentId === req.student.id);
     const published = jobs.filter(j => j.status === 'published');
     const byStatus = count => mine.filter(a => a.status === count).length;

@@ -11,6 +11,7 @@ import { NotFoundPage } from '../../modules/public/pages/NotFoundPage';
 import { PublicProfilePage } from '../../modules/public/pages/PublicProfilePage';
 
 import { SignInPage } from '../../modules/auth/pages/SignInPage';
+import { SetPasswordPage } from '../../modules/auth/pages/SetPasswordPage';
 import { ForgotPasswordPage } from '../../modules/auth/pages/ForgotPasswordPage';
 import { OnboardingPage } from '../../modules/auth/pages/OnboardingPage';
 import { CompletionPage } from '../../modules/auth/pages/CompletionPage';
@@ -70,6 +71,8 @@ export function AppRoutes() {
           from old bookmarks, docs and handouts must not dead-end). */}
       <Route path="/login" element={<Navigate to="/signin" replace />} />
       <Route path="/placements" element={<Navigate to="/placement" replace />} />
+      <Route path="/reset-password" element={<AuthLayout><SetPasswordPage /></AuthLayout>} />
+      <Route path="/change-password" element={<AuthLayout><SetPasswordPage key="temporary" temporary /></AuthLayout>} />
       <Route path="/forgot-password" element={<GuestRoute><AuthLayout><ForgotPasswordPage /></AuthLayout></GuestRoute>} />
       <Route path="/onboarding" element={<OnboardingRoute><OnboardingPage /></OnboardingRoute>} />
       <Route path="/onboarding/pending-verification" element={<PendingVerificationPage />} />
@@ -83,10 +86,10 @@ export function AppRoutes() {
         <Route path="/story" element={<RequirePermission permission="story.view"><Suspense fallback={<LoadingScreen />}><StoryPage /></Suspense></RequirePermission>} />
         <Route path="/profile" element={<RequirePermission permission="profile.view"><Suspense fallback={<LoadingScreen />}><ProfilePage /></Suspense></RequirePermission>} />
         <Route path="/profile/edit" element={<RequirePermission permission="profile.update"><Suspense fallback={<LoadingScreen />}><ProfileEditPage /></Suspense></RequirePermission>} />
-        <Route path="/profile/settings" element={<Suspense fallback={<LoadingScreen />}><ProfileSettingsPage /></Suspense>} />
-        <Route path="/settings" element={<Suspense fallback={<LoadingScreen />}><SettingsPage /></Suspense>} />
-        <Route path="/settings/security" element={<Suspense fallback={<LoadingScreen />}><SecurityPageLazy /></Suspense>} />
-        <Route path="/settings/privacy" element={<Suspense fallback={<LoadingScreen />}><PrivacyPageLazy /></Suspense>} />
+        <Route path="/profile/settings" element={<RequirePermission permission="account.manage"><Suspense fallback={<LoadingScreen />}><ProfileSettingsPage /></Suspense></RequirePermission>} />
+        <Route path="/settings" element={<RequirePermission permission="account.manage"><Suspense fallback={<LoadingScreen />}><SettingsPage /></Suspense></RequirePermission>} />
+        <Route path="/settings/security" element={<RequirePermission permission="account.manage"><Suspense fallback={<LoadingScreen />}><SecurityPageLazy /></Suspense></RequirePermission>} />
+        <Route path="/settings/privacy" element={<RequirePermission permission="account.manage"><Suspense fallback={<LoadingScreen />}><PrivacyPageLazy /></Suspense></RequirePermission>} />
         <Route path="/placement" element={<RequirePermission permission="opportunity.view"><Suspense fallback={<LoadingScreen />}><PlacementPage /></Suspense></RequirePermission>} />
         <Route path="/resume" element={<RequirePermission permission="resume.view"><Suspense fallback={<LoadingScreen />}><ResumePage /></Suspense></RequirePermission>} />
         <Route path="/resumes" element={<RequirePermission permission="resume.view"><Suspense fallback={<LoadingScreen />}><ResumePage /></Suspense></RequirePermission>} />

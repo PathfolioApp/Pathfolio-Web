@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { can } from '../../../app/config/roles';
 import { Button } from '../../../components/ui/Button';
@@ -6,18 +6,18 @@ import { ChangeComparison, sectionLabels } from '../../../components/ui/ChangeCo
 import { editModes } from './UserWorkspace';
 import { adminApi } from '../adminApi';
 
-export function ProfileReviewWorkspace() {
+export function ProfileReviewWorkspace({ userId }) {
   const { student } = useAuth();
   return <div className="pf-access-panel">
-    {can(student, 'profile.lock.manage') && <ProfileRules />}
+    {can(student, 'profile.lock.manage') && <ProfileRules userId={userId} />}
     {can(student, 'profile.change.approve') && <ReviewQueue />}
   </div>;
 }
 
 const initialRule = { scope: 'global', subject: '', section: '*', mode: 'approval' };
 
-function ProfileRules() {
-  const [rule, setRule] = useState(initialRule);
+function ProfileRules({ userId }) {
+  const [rule, setRule] = useState(userId ? { ...initialRule, scope: 'user', subject: userId } : initialRule);
   const [rules, setRules] = useState(null);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);

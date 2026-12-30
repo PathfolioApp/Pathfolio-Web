@@ -1,9 +1,9 @@
-﻿const assert = require('node:assert/strict');
+const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const test = require('node:test');
 
 Object.assign(process.env, {
-  NODE_ENV: 'test', USE_DATABASE: 'false', AI_PROVIDER: 'none', SMTP_HOST: '',
+  CLIENT_ORIGIN: 'http://localhost:5173', NODE_ENV: 'test', USE_DATABASE: 'false', AI_PROVIDER: 'none', SMTP_HOST: '',
   CLOUDINARY_CLOUD_NAME: '', R2_ACCESS_KEY_ID: '', API_KEY: 'shared-fixture'
 });
 const app = require('../src/app');
@@ -20,7 +20,7 @@ test('documented routes exist and personal tokens are scoped and independently r
     academic: { rollNumber: 'ADMIN-KEY' }, isAdmin: true
   });
   const cookie = `pf_session=${await students.createSession(admin.id)}`;
-  const sessionHeaders = { Cookie: cookie, 'X-API-Key': 'shared-fixture', 'Content-Type': 'application/json' };
+  const sessionHeaders = { Cookie: cookie, 'X-API-Key': 'shared-fixture', Origin: 'http://localhost:5173', 'Content-Type': 'application/json' };
   async function call(path, expected, options = {}) {
     const result = await fetch(base + path, options);
     const data = await result.json();

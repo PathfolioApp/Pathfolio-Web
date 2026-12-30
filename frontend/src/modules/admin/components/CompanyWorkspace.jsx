@@ -32,8 +32,8 @@ export function CompanyWorkspace({ companies, loading, editCompany, archive }) {
           meta={company.website || 'No website added'}
           aside={
             <div className="pf-admin-item-actions">
-              <Button variant="ghost" size="sm" onClick={() => editCompany(company)}>Edit</Button>
-              <button className="pf-admin-icon-button" title="Archive company" aria-label={`Archive ${company.name}`} onClick={() => archive(company.id)}><Archive size={16} /></button>
+              {editCompany && <Button variant="ghost" size="sm" onClick={() => editCompany(company)}>Edit</Button>}
+              {archive && <button className="pf-admin-icon-button" title="Archive company" aria-label={`Archive ${company.name}`} onClick={() => archive(company.id)}><Archive size={16} /></button>}
             </div>
           }
         />
