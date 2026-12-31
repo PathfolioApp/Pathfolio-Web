@@ -1512,7 +1512,7 @@ function ResumeStudioInner() {
                   className="pf-studio-reextract-btn"
                   onClick={handleReExtractWithAi}
                   disabled={reparsing}
-                  title="Re-run Gemini Multimodal AI extraction directly on your uploaded PDF"
+                  title="Re-analyze your uploaded PDF with AI"
                 >
                   <Sparkles size={14} className={reparsing ? 'pf-spin' : ''} />
                   <span>{reparsing ? 'Extracting...' : 'Re-extract with AI'}</span>

@@ -1789,6 +1789,18 @@ class _FactsView extends StatelessWidget {
     'consentGiven',
     'updatedAt',
     'createdAt',
+    'extractionMethod',
+    'extractedAt',
+    'sourceEvidence',
+    'confidence',
+    'parserReady',
+    'modelUsed',
+    'provider',
+    'action',
+    'actorId',
+    'entityId',
+    'entityType',
+    'r2Key',
   };
 
   @override

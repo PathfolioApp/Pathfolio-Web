@@ -80,12 +80,39 @@ function assertSafeReparse(previous, analysis) {
   if (oldSkills.some(skill => !newSkills.has(canonical(skill)))) fail();
 }
 
+const INTERNAL_RESUME_KEYS = new Set([
+  'extractionMethod',
+  'extractedAt',
+  'sourceEvidence',
+  'confidence',
+  'parserReady',
+  'modelUsed',
+  'provider',
+  'raw',
+  'storageKey',
+  'r2Key',
+  'cloudinaryPublicId',
+]);
+
+function stripInternalMeta(value) {
+  if (Array.isArray(value)) return value.map(stripInternalMeta);
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (INTERNAL_RESUME_KEYS.has(k)) continue;
+    out[k] = stripInternalMeta(v);
+  }
+  return out;
+}
+
 const resumeController = {
   async list(req, res, next) {
     try {
       const list = await resumeStore.list(req.student.id);
       const enhanced = list.map(r => ({
         ...r,
+        extractedData: r.extractedData ? stripInternalMeta(r.extractedData) : r.extractedData,
+        analysis: r.analysis ? stripInternalMeta(r.analysis) : r.analysis,
         fileUrl: `/api/resumes/${r.id}/file?mode=view`,
         downloadUrl: `/api/resumes/${r.id}/file?mode=download`,
       }));

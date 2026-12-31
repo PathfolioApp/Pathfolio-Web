@@ -963,16 +963,111 @@ class _PlacementsState extends State<Placements> {
                         context,
                         RemoteScreen(
                           title: 'Application timeline',
+                          subtitle: str(record(item['job'])['title']),
                           load: () => api.get(
                             '$opportunities/mine/${id(item['id'])}/timeline',
                           ),
-                          content: (data, _) => [
-                            Surface(
-                              children: [
-                                facts(record(data)['timeline'] ?? []),
-                              ],
-                            ),
-                          ],
+                          content: (data, _) {
+                            final timeline = record(record(data)['timeline']);
+                            final updates = records(
+                              timeline['updates'] ?? timeline['events'],
+                            );
+                            return [
+                              Surface(
+                                title: str(timeline['role'], 'Application'),
+                                subtitle: str(timeline['company']),
+                                trailing: StatusBadge(
+                                  str(timeline['status'], 'Submitted'),
+                                  tone: statusTone(str(timeline['status'])),
+                                ),
+                                children: [
+                                  if (updates.isEmpty)
+                                    const Text('No updates yet.')
+                                  else
+                                    for (var i = 0; i < updates.length; i++)
+                                      Padding(
+                                        padding: EdgeInsets.only(
+                                          bottom: i == updates.length - 1
+                                              ? 0
+                                              : 12,
+                                        ),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Column(
+                                              children: [
+                                                Container(
+                                                  width: 10,
+                                                  height: 10,
+                                                  margin: const EdgeInsets.only(
+                                                    top: 4,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: i == 0
+                                                        ? c.primary
+                                                        : c.borderStrong,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    str(
+                                                      updates[i]['title'] ??
+                                                          updates[i]['detail'],
+                                                      'Application update',
+                                                    ),
+                                                    style: Theme.of(
+                                                      context,
+                                                    ).textTheme.titleSmall,
+                                                  ),
+                                                  if (str(
+                                                        updates[i]['detail'],
+                                                      ).isNotEmpty &&
+                                                      updates[i]['detail'] !=
+                                                          updates[i]['title'])
+                                                    Text(
+                                                      str(updates[i]['detail']),
+                                                      style: Theme.of(
+                                                        context,
+                                                      ).textTheme.bodySmall,
+                                                    ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    [
+                                                      str(
+                                                        updates[i]['by'] ??
+                                                            updates[i]['actor'],
+                                                      ),
+                                                      str(
+                                                        updates[i]['at'],
+                                                      ).split('T').first,
+                                                    ]
+                                                        .where(
+                                                          (v) => v.isNotEmpty,
+                                                        )
+                                                        .join(' · '),
+                                                    style: Theme.of(
+                                                      context,
+                                                    ).textTheme.bodySmall,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                ],
+                              ),
+                            ];
+                          },
                         ),
                       ),
                     ),

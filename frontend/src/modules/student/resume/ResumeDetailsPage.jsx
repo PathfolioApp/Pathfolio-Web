@@ -15,7 +15,7 @@ import './ResumeDetailsUX.css';
 import './ResumeStudioPage.css';
 import './ResumeResponsive.css';
 
-const READINESS_LABELS = { local: 'Document extraction' };
+const READINESS_LABELS = { local: 'Document readability' };
 const TABS = ['overview', 'analysis', 'extracted'];
 
 function getStructured(resume) {

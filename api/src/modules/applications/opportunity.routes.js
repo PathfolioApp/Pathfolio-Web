@@ -46,6 +46,34 @@ router.get('/mine', requirePermission('application.view'), async (req, res) => {
   }
 });
 
+const TIMELINE_LABELS = {
+  'application.created': 'Application submitted',
+  'application.status': 'Status updated',
+  'application.status_update': 'Status updated',
+  'application.updated': 'Application updated',
+  'application.shortlisted': 'Shortlisted for next round',
+  'application.interview': 'Interview scheduled',
+  'application.selected': 'Offer extended',
+  'application.rejected': 'Application closed',
+  'application.withdrawn': 'Application withdrawn',
+};
+
+function humanizeTimelineEvent(entry) {
+  const rawAction = String(entry.action || '').trim().toLowerCase();
+  const detail = String(entry.detail || '').trim();
+  const title = TIMELINE_LABELS[rawAction]
+    || (detail && !detail.includes('.') ? detail : 'Application update');
+  const formattedDetail = detail && detail !== title && !/^[a-z]+\.[a-z_]+$/.test(detail)
+    ? detail
+    : '';
+  return {
+    title,
+    ...(formattedDetail ? { detail: formattedDetail } : {}),
+    by: entry.actor || 'Placement team',
+    at: entry.at,
+  };
+}
+
 /** Timeline for one specific application (per-event detail). */
 router.get('/mine/:id/timeline', requirePermission('application.view'), async (req, res) => {
   try {
@@ -57,16 +85,19 @@ router.get('/mine/:id/timeline', requirePermission('application.view'), async (r
     const audit = auditService.list ? await auditService.list({ entity: 'application', entityId: app.id, limit: 60 }) : [];
     const events = audit
       .filter(entry => entry.entityId === app.id)
-      .map(entry => ({ at: entry.createdAt, action: entry.action, detail: entry.detail, actor: 'Placement team' }));
+      .map(entry => humanizeTimelineEvent({ at: entry.createdAt, action: entry.action, detail: entry.detail, actor: 'Placement team' }));
+    const prettyStatus = String(app.status || 'submitted')
+      .replaceAll('_', ' ')
+      .replace(/^./, ch => ch.toUpperCase());
     res.json({
       success: true,
       timeline: {
-        id: app.id,
-        status: app.status,
-        job: job ? { title: job.title, companyName: job.companyName || '' } : null,
-        events: [
-          { at: app.createdAt, action: 'application.created', detail: 'Application submitted', actor: 'You' },
-          ...(events.length ? events.reverse() : app.updatedAt !== app.createdAt ? [{ at: app.updatedAt, action: 'application.status', detail: `Moved to ${app.status}`, actor: 'Placement team' }] : [])
+        role: job ? job.title : 'Opportunity',
+        company: job?.companyName || '',
+        status: prettyStatus,
+        updates: [
+          humanizeTimelineEvent({ at: app.createdAt, action: 'application.created', detail: 'Your application was received.', actor: 'You' }),
+          ...(events.length ? events.reverse() : app.updatedAt !== app.createdAt ? [humanizeTimelineEvent({ at: app.updatedAt, action: 'application.status', detail: `Moved to ${prettyStatus}`, actor: 'Placement team' })] : [])
         ]
       }
     });
