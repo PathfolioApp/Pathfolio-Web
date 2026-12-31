@@ -219,18 +219,18 @@ class _SignInState extends State<SignIn> {
                       }
                     },
                   ),
+                  if (linkStatus != null) ...[
+                    const SizedBox(height: 8),
+                    Text(linkStatus!, style: const TextStyle(color: forest)),
+                  ],
+                  if (googleError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      googleError!,
+                      style: const TextStyle(color: Color(0xFFA83232)),
+                    ),
+                  ],
                   if (firebaseAvailable) ...[
-                    if (linkStatus != null) ...[
-                      const SizedBox(height: 8),
-                      Text(linkStatus!, style: const TextStyle(color: forest)),
-                    ],
-                    if (googleError != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        googleError!,
-                        style: const TextStyle(color: Color(0xFFB3261E)),
-                      ),
-                    ],
                     const SizedBox(height: 8),
                     OutlinedButton(
                       onPressed: busy ? null : signInWithGoogle,

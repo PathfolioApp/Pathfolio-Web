@@ -175,16 +175,17 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   Future<void> pickDob() async {
     final now = DateTime.now();
-    final initial =
-        DateTime.tryParse(dobCtrl.text.trim()) ??
-        DateTime(now.year - 20, now.month, now.day);
+    final firstDate = DateTime(now.year - 100);
+    final lastDate = DateTime(now.year - 15, now.month, now.day);
+    final parsed = DateTime.tryParse(dobCtrl.text.trim());
+    final initial = parsed == null || parsed.isBefore(firstDate) || parsed.isAfter(lastDate)
+        ? DateTime(now.year - 20, now.month, now.day)
+        : parsed;
     final picked = await showDatePicker(
       context: context,
-      initialDate: initial.isAfter(DateTime(now.year - 15))
-          ? DateTime(now.year - 20)
-          : initial,
-      firstDate: DateTime(now.year - 100),
-      lastDate: DateTime(now.year - 15, now.month, now.day),
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: lastDate,
     );
     if (picked != null && mounted) {
       final mm = picked.month.toString().padLeft(2, '0');
@@ -207,12 +208,25 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       }
       setState(() => busy = true);
       try {
-        await widget.session.api.request(
-          '/api/onboarding/check-email',
-          method: 'POST',
-          body: {'email': email},
-          authenticated: false,
+        final result = record(
+          await widget.session.api.request(
+            '/api/onboarding/check-email',
+            method: 'POST',
+            body: {'email': email},
+            authenticated: false,
+          ),
         );
+        if (result['available'] == false) {
+          if (mounted) {
+            setState(
+              () => error = str(
+                result['message'],
+                'This email cannot be used for onboarding.',
+              ),
+            );
+          }
+          return;
+        }
         if (mounted) setState(() => step = 1);
       } catch (e) {
         if (mounted) setState(() => error = e.toString());

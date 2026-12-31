@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -88,13 +86,18 @@ class PushRegistration {
     await _pending;
     final stored = await session.storage.read(key: key);
     if (stored == null) return;
-    await session.api.request(
-      '/api/mobile/devices',
-      method: 'DELETE',
-      body: {'provider': 'fcm', 'token': stored},
-    );
-    await session.storage.delete(key: key);
-    await channel.invokeMethod<void>('deleteToken');
+    try {
+      await session.api.request(
+        '/api/mobile/devices',
+        method: 'DELETE',
+        body: {'provider': 'fcm', 'token': stored},
+      );
+    } on ApiException {
+      // Proceed to clear local push registration even when offline.
+    } finally {
+      await session.storage.delete(key: key);
+      await channel.invokeMethod<void>('deleteToken');
+    }
   }
 }
 

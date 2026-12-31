@@ -133,7 +133,11 @@ class _PathfolioAppState extends State<PathfolioApp>
       unawaited(
         widget.session.api
             .get('/api/auth/me')
-            .then((_) {})
+            .then((data) {
+              if (data['student'] == null) {
+                unawaited(widget.session.clear());
+              }
+            })
             .catchError((Object _) {}),
       );
     }

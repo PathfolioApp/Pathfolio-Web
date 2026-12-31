@@ -12,6 +12,9 @@ if (file("google-services.json").isFile) {
 val releaseKeystore = System.getenv("PATHFOLIO_KEYSTORE")
 if (System.getenv("PATHFOLIO_RELEASE") == "true") {
     require(!releaseKeystore.isNullOrBlank()) { "A release signing keystore is required." }
+    require(!System.getenv("PATHFOLIO_KEYSTORE_PASSWORD").isNullOrBlank()) { "PATHFOLIO_KEYSTORE_PASSWORD is required." }
+    require(!System.getenv("PATHFOLIO_KEY_ALIAS").isNullOrBlank()) { "PATHFOLIO_KEY_ALIAS is required." }
+    require(!System.getenv("PATHFOLIO_KEY_PASSWORD").isNullOrBlank()) { "PATHFOLIO_KEY_PASSWORD is required." }
 }
 
 android {

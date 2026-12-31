@@ -18,7 +18,7 @@ class Dashboard extends StatelessWidget {
     final firstName = str(
       record(session.account['personal'])['fullName'],
       'student',
-    ).split(' ').first;
+    ).trim().split(' ').first;
     return RemoteScreen(
       title: 'Welcome, $firstName',
       subtitle: 'Your student workspace',

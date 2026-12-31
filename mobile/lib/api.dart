@@ -99,7 +99,7 @@ class PathfolioApi {
     }
     Json data = {};
     try {
-      data = record(jsonDecode(response.body));
+      data = record(jsonDecode(utf8.decode(response.bodyBytes)));
     } on FormatException {
       // Proxies can return an HTML error page.
     }
@@ -152,7 +152,7 @@ class PathfolioApi {
       type: FileType.custom,
       allowedExtensions: ['pdf'],
     );
-    final file = selection?.files.single;
+    final file = selection?.files.singleOrNull;
     if (file?.path == null) return false;
     final request = http.MultipartRequest(method, uri(path))
       ..headers.addAll(headers())
@@ -292,8 +292,13 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
-    await api.request('/api/auth/logout', method: 'POST');
-    await clear();
+    try {
+      await api.request('/api/auth/logout', method: 'POST');
+    } on ApiException {
+      // Clear local session even if the server is unreachable or already revoked.
+    } finally {
+      await clear();
+    }
   }
 
   Future<void> adoptFirebaseToken(String idToken) async {

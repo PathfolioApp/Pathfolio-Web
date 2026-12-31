@@ -642,14 +642,18 @@ class _StudioState extends State<Studio> {
 
   Future<void> editSection(String section) async {
     if (section == 'summary') {
+      final rawSummary = document['summary'];
+      final currentText = rawSummary is Map
+          ? str(rawSummary['text'])
+          : str(rawSummary);
       await editPage(
         context,
         'Professional summary',
         const [FieldSpec('summary', 'Summary', lines: 6)],
         (values) async {
-          setState(() => document['summary'] = values['summary']);
+          setState(() => document['summary'] = {'text': values['summary']});
         },
-        initial: {'summary': document['summary']},
+        initial: {'summary': currentText},
       );
       return;
     }
@@ -665,7 +669,8 @@ class _StudioState extends State<Studio> {
             ...previous,
             for (final key in keys)
               key: section == 'skills' ? split(values[key]) : values[key],
-            if (section == 'skills') 'raw': <String>[],
+            if (section == 'skills' && previous['raw'] is List)
+              'raw': previous['raw'],
           },
         );
       },

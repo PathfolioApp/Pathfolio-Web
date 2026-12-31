@@ -242,7 +242,7 @@ class StudentProfile extends StatelessWidget {
       type: FileType.custom,
       allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
     );
-    final photo = picked?.files.single;
+    final photo = picked?.files.singleOrNull;
     if (photo?.path == null) return false;
     final signature = record(
       await session.api.request(

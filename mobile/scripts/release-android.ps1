@@ -189,6 +189,7 @@ try {
     $ErrorActionPreference = $prevPref
     if ($exists) {
         gh release upload $versionTag $outApk $outSums --clobber
+        if ($LASTEXITCODE -ne 0) { throw "Failed to upload assets to $versionTag release." }
         gh release edit $versionTag --title "Pathfolio Android $newVersion (Alpha)" --notes $notes --prerelease
     } else {
         gh release create $versionTag $outApk $outSums --target $commit --title "Pathfolio Android $newVersion (Alpha)" --notes $notes --prerelease
@@ -202,6 +203,7 @@ try {
     $ErrorActionPreference = $prevPref
     if ($latestExists) {
         gh release upload android-latest $outApk $outSums --clobber
+        if ($LASTEXITCODE -ne 0) { throw 'Failed to upload assets to android-latest release.' }
         gh release edit android-latest --title "Pathfolio Android $newVersion (Alpha)" --notes $notes --prerelease
     } else {
         gh release create android-latest $outApk $outSums --target $commit --title "Pathfolio Android $newVersion (Alpha)" --notes $notes --prerelease --latest=false
@@ -211,4 +213,4 @@ try {
     Pop-Location
 }
 
-Write-Host "Published Pathfolio Android $newVersion (build $newBuild) to android-v$newVersion and android-latest." -ForegroundColor Green
+Write-Host "Published Pathfolio Android $newVersion (build $newBuild) to $versionTag and android-latest." -ForegroundColor Green
