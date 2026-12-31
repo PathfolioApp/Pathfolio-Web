@@ -17,6 +17,7 @@ const recruiterShareService = require('./src/modules/recruiters/recruiterShare.s
 const auditLogService = require('./src/shared/auditLog.service');
 const adminUserService = require('./src/modules/admin/adminUser.service');
 const config = require('./src/config');
+const log = require('./src/shared/logger');
 
 let ready = null;
 async function initialize() {
@@ -49,7 +50,7 @@ module.exports = async (req, res) => {
   try {
     await initialize();
   } catch (error) {
-    console.error('[PathfolioApp] Initialization failed:', error.message);
+    log.startup.error('Serverless initialization failed:', log.describeError(error));
     return res.status(503).json({ success: false, message: 'Service is warming up. Try again shortly.' });
   }
   return app(req, res);

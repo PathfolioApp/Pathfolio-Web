@@ -30,7 +30,8 @@ const TAXONOMY = {
 };
 
 export function categorizeSkill(skillName) {
-  const lower = skillName.toLowerCase().trim();
+  const lower = String(skillName || '').toLowerCase().trim();
+  if (!lower) return 'tools';
   if (TAXONOMY.languages.some(lang => lower === lang || lower.startsWith(`${lang} `))) return 'languages';
   if (TAXONOMY.frameworks.some(fw => lower === fw || lower.startsWith(`${fw} `))) return 'frameworks';
   if (TAXONOMY.cloudDevOps.some(cd => lower === cd || lower.startsWith(`${cd} `))) return 'cloudDevOps';

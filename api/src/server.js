@@ -140,18 +140,19 @@ async function start() {
     if (shuttingDown) return;
     shuttingDown = true;
     log.startup.info(`${signal} received: closing HTTP server and database pools`);
-    // `node --watch` sends SIGTERM on restart; closing pools first stops the
-    // watcher from racing a half-closed pool on the next boot.
-    Promise.all([closeAllPools(), closePdfBrowser()])
-      .catch(error => log.db.warn(`Pool shutdown: ${log.describeError(error)}`))
-      .finally(() => {
-        server.close(() => {
-          log.startup.info('HTTP server closed');
+    // Don't let a lingering keep-alive socket hold the process open.
+    const forceTimer = setTimeout(() => process.exit(0), 5000);
+    forceTimer.unref();
+    // Stop accepting new HTTP requests first so in-flight requests don't race closing pools.
+    server.close(() => {
+      log.startup.info('HTTP server closed');
+      Promise.all([closeAllPools(), closePdfBrowser()])
+        .catch(error => log.db.warn(`Pool shutdown: ${log.describeError(error)}`))
+        .finally(() => {
+          clearTimeout(forceTimer);
           process.exit(0);
         });
-        // Don't let a lingering keep-alive socket hold the process open.
-        setTimeout(() => process.exit(0), 3000).unref();
-      });
+    });
   };
 
   process.on('SIGTERM', () => shutdown('SIGTERM'));

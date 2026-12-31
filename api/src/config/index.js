@@ -22,10 +22,12 @@ module.exports = {
   // Session cookie flags. SameSite must be 'none' + SESSION_COOKIE_SECURE=true
   // when the frontend lives on a different site than the API (separate-host
   // deployments), otherwise browsers drop the cross-site session cookie.
-  sessionCookie: {
-    sameSite: (process.env.SESSION_COOKIE_SAMESITE || 'lax').trim().toLowerCase(),
-    secure: parseBool(process.env.SESSION_COOKIE_SECURE, process.env.NODE_ENV === 'production')
-  },
+  sessionCookie: (() => {
+    const rawSameSite = (process.env.SESSION_COOKIE_SAMESITE || 'lax').trim().toLowerCase();
+    const sameSite = ['lax', 'strict', 'none'].includes(rawSameSite) ? rawSameSite : 'lax';
+    const secure = parseBool(process.env.SESSION_COOKIE_SECURE, process.env.NODE_ENV === 'production');
+    return { sameSite, secure: sameSite === 'none' ? true : secure };
+  })(),
   bootstrapAdminEmail: process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase(),
   bootstrapAdminPassword: process.env.BOOTSTRAP_ADMIN_PASSWORD,
   bootstrapAdminName: process.env.BOOTSTRAP_ADMIN_NAME,

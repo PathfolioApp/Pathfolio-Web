@@ -1,6 +1,5 @@
 const express = require('express');
 const cors = require('cors');
-const morgan = require('morgan');
 const config = require('./config');
 const errorHandler = require('./shared/errorHandler');
 const { wrapRouter } = require('./shared/asyncHandler');
@@ -36,15 +35,13 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   if (config.nodeEnv === 'production') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
   next();
 });
-
-// Personal API-key routing. This does not gate the application: protected
-// routes still require an individual session and authenticate/permission checks.
-app.use(apiKeyAuth);
 
 // CORS policy. `CLIENT_ORIGIN` stays the explicit allowlist. Additionally,
 // when the API is deployed on a subdomain of the frontend's site (frontend at
@@ -65,6 +62,10 @@ app.use(cors((req, callback) => {
   return callback(null, { ...corsBaseOptions, origin: !origin || originAllowed(req, origin) });
 }));
 app.use(checkCookieOrigin);
+
+// Personal API-key routing. This does not gate the application: protected
+// routes still require an individual session and authenticate/permission checks.
+app.use(apiKeyAuth);
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
@@ -91,7 +92,6 @@ app.get('/api/health', (req, res) => {
     status: 'healthy',
     product: 'PathfolioApp API',
     version: '1.0.0',
-    port: config.port,
     timestamp: new Date().toISOString()
   });
 });
@@ -131,7 +131,7 @@ app.use('/__/auth', firebaseAuthProxy);
 app.use((req, res) => {
   res.status(404).json({
     success: false,
-    message: `Endpoint ${req.method} ${req.originalUrl} not found on PathfolioApp API.`
+    message: `Endpoint ${req.method} ${req.path} not found on PathfolioApp API.`
   });
 });
 

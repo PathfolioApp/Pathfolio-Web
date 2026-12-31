@@ -12,8 +12,8 @@ export default defineConfig(({ mode }) => {
     .filter(Boolean);
 
   // The API being unreachable is a normal dev state (still starting, crashed,
-  // or simply not running). Log it as a short, friendly notice — once per
-  // outage window — instead of dumping an AggregateError stack per request.
+  // or simply not running). Log it as a short, friendly notice (once per
+  // outage window) instead of dumping an AggregateError stack per request.
   let apiDown = false;
   let lastNoticeAt = 0;
   const NOTICE_INTERVAL_MS = 30_000; // re-remind every 30s while down
@@ -44,7 +44,7 @@ export default defineConfig(({ mode }) => {
                 lastNoticeAt = Date.now();
                 const route = req?.url ? ` (${req.url})` : '';
                 console.warn(
-                  `\n[vite] API not reachable at ${apiTarget}${route} — ${friendlyError(error)}.\n` +
+                  `\n[vite] API not reachable at ${apiTarget}${route} - ${friendlyError(error)}.\n` +
                   `[vite] Requests to /api/* will fail until the backend starts.\n` +
                   `[vite] Start it with: npm run dev:api   (this notice repeats every 30s while down)\n`
                 );
@@ -52,7 +52,7 @@ export default defineConfig(({ mode }) => {
               }
               if (Date.now() - lastNoticeAt > NOTICE_INTERVAL_MS) {
                 lastNoticeAt = Date.now();
-                console.warn(`[vite] API still not reachable at ${apiTarget} — ${friendlyError(error)}`);
+                console.warn(`[vite] API still not reachable at ${apiTarget} - ${friendlyError(error)}`);
               }
               // Remaining errors in the window are silenced: one is enough.
             });

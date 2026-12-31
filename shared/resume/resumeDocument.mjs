@@ -37,13 +37,13 @@ export function getValidSectionOrder(customOrder) {
   return filtered;
 }
 
-const DATE_PATTERN = /(?:[A-Z][a-z]{2,9}\.?\s+)?(?:19|20)\d{2}(?:\s*(?:[\/-]|–|—|to)\s*(?:(?:[A-Z][a-z]{2,9}\.?\s+)?(?:19|20)\d{2}|present|current))?|(?:0?[1-9]|1[0-2])[\/-](?:19|20)\d{2}/i;
+const DATE_PATTERN = /(?:[A-Z][a-z]{2,9}\.?\s+)?(?:19|20)\d{2}(?:\s*(?:[\/-]|–|\u2014|to)\s*(?:(?:[A-Z][a-z]{2,9}\.?\s+)?(?:19|20)\d{2}|present|current))?|(?:0?[1-9]|1[0-2])[\/-](?:19|20)\d{2}/i;
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function formatIsoDateStr(str) {
   if (!str) return '';
   const s = String(str).trim();
-  const rangeMatch = s.match(/^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?\s*(?:[-–—]|to)\s*(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?$/i);
+  const rangeMatch = s.match(/^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?\s*(?:[-–\u2014]|to)\s*(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?$/i);
   if (rangeMatch) {
     const y1 = rangeMatch[1], m1 = parseInt(rangeMatch[2], 10);
     const y2 = rangeMatch[3], m2 = parseInt(rangeMatch[4], 10);
@@ -51,7 +51,7 @@ function formatIsoDateStr(str) {
       return `${MONTH_NAMES[m1 - 1]} ${y1} – ${MONTH_NAMES[m2 - 1]} ${y2}`;
     }
   }
-  const toPresentMatch = s.match(/^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?\s*(?:[-–—]|to)\s*(present|current)$/i);
+  const toPresentMatch = s.match(/^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?\s*(?:[-–\u2014]|to)\s*(present|current)$/i);
   if (toPresentMatch) {
     const y1 = toPresentMatch[1], m1 = parseInt(toPresentMatch[2], 10);
     if (m1 >= 1 && m1 <= 12) {
@@ -86,7 +86,7 @@ function unbundleEducation(eduItems) {
         let institution = '';
         let details = '';
 
-        const dashColon = b.match(/^Class\s+(?:XII|12(?:th)?)[^:\-–—]*[-–—]\s*([^:]+)(?::\s*(.*))?$/i);
+        const dashColon = b.match(/^Class\s+(?:XII|12(?:th)?)[^:\-–\u2014]*[-–\u2014]\s*([^:]+)(?::\s*(.*))?$/i);
         if (dashColon) {
           institution = dashColon[1]?.trim() || '';
           details = dashColon[2]?.trim() || '';
@@ -102,14 +102,14 @@ function unbundleEducation(eduItems) {
 
         let desc = details;
         if (desc) {
-          desc = desc.replace(/\s*[-–—]\s*/g, ' · ');
+          desc = desc.replace(/\s*[-–\u2014]\s*/g, ' · ');
           if (!/^percentage/i.test(desc) && !/^score/i.test(desc) && !/^gpa/i.test(desc)) {
             desc = `Percentage: ${desc}`;
           }
         }
 
         extracted.push({
-          id: `edu_twelfth_${Date.now()}`,
+          id: `edu_twelfth_${Date.now()}_${extracted.length}`,
           title: 'Class XII (Senior Secondary)',
           institution: institution,
           company: institution,
@@ -121,7 +121,7 @@ function unbundleEducation(eduItems) {
         let institution = '';
         let details = '';
 
-        const dashColon = b.match(/^Class\s+(?:X|10(?:th)?)[^:\-–—]*[-–—]\s*([^:]+)(?::\s*(.*))?$/i);
+        const dashColon = b.match(/^Class\s+(?:X|10(?:th)?)[^:\-–\u2014]*[-–\u2014]\s*([^:]+)(?::\s*(.*))?$/i);
         if (dashColon) {
           institution = dashColon[1]?.trim() || '';
           details = dashColon[2]?.trim() || '';
@@ -137,14 +137,14 @@ function unbundleEducation(eduItems) {
 
         let desc = details;
         if (desc) {
-          desc = desc.replace(/\s*[-–—]\s*/g, ' · ');
+          desc = desc.replace(/\s*[-–\u2014]\s*/g, ' · ');
           if (!/^percentage/i.test(desc) && !/^score/i.test(desc) && !/^gpa/i.test(desc)) {
             desc = `Percentage: ${desc}`;
           }
         }
 
         extracted.push({
-          id: `edu_tenth_${Date.now()}`,
+          id: `edu_tenth_${Date.now()}_${extracted.length}`,
           title: 'Class X (Secondary)',
           institution: institution,
           company: institution,
@@ -187,7 +187,7 @@ export function isCandidateProfileLink(url) {
   return !lower.includes('live') && !lower.includes('demo') && !lower.includes('store');
 }
 
-export function normalizeExtractedData(source, profileData) {
+export function normalizeExtractedData(source) {
   const data = source && typeof source === 'object' ? source : {};
   const records = key => Array.isArray(data[key]) ? data[key].filter(item => item && typeof item === 'object' && !Array.isArray(item)).map(item => {
     const originalTitle = item.title || item.role || item.company || item.institution || item.name || '';
@@ -285,7 +285,7 @@ export function normalizeExtractedData(source, profileData) {
       hackerrank: data.personal?.hackerrank || '',
     },
     summary: { text: data.summary?.text || '' },
-    education: unbundleEducation(records('education'), profileData),
+    education: unbundleEducation(records('education')),
     experience: records('experience'),
     projects: records('projects'),
     certifications: records('certifications'),
@@ -432,7 +432,9 @@ function formatExperienceHeader(item) {
 function ensureUrl(url) {
   if (!url) return '';
   const str = String(url).trim();
+  if (!str) return '';
   if (/^https?:\/\//i.test(str)) return str;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(str)) return '';
   return `https://${str}`;
 }
 
@@ -540,12 +542,8 @@ function getProjectLinks(item) {
   return { liveUrl, repoUrl };
 }
 
-function formatLinkDisplay(url) {
-  return formatPlatformLabel(url);
-}
-
 function printable(data, template, isCompact = false, docTitle = '', condenseDesc = false, autoDensity = false) {
-  const escapeHtml = input => String(input || '').replace(/[&<>\"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[char]));
+  const escapeHtml = input => String(input || '').replace(/[&<>\"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char]));
   const personal = data.personal || {};
   const skillsObj = data.skills || {};
 
@@ -575,10 +573,12 @@ function printable(data, template, isCompact = false, docTitle = '', condenseDes
     if (key === 'projects') {
       const pl = getProjectLinks(item);
       if (pl.liveUrl) {
-        projectLinks += `<span class="proj-link proj-link--live"><a href="${escapeHtml(ensureUrl(pl.liveUrl))}" target="_blank">Live</a></span>`;
+        const safeLive = ensureUrl(pl.liveUrl);
+        if (safeLive) projectLinks += `<span class="proj-link proj-link--live"><a href="${escapeHtml(safeLive)}" target="_blank" rel="noopener noreferrer">Live</a></span>`;
       }
       if (pl.repoUrl && pl.repoUrl !== pl.liveUrl) {
-        projectLinks += `<span class="proj-link proj-link--repo"><a href="${escapeHtml(ensureUrl(pl.repoUrl))}" target="_blank">${escapeHtml(getRepoLabel(pl.repoUrl))}</a></span>`;
+        const safeRepo = ensureUrl(pl.repoUrl);
+        if (safeRepo) projectLinks += `<span class="proj-link proj-link--repo"><a href="${escapeHtml(safeRepo)}" target="_blank" rel="noopener noreferrer">${escapeHtml(getRepoLabel(pl.repoUrl))}</a></span>`;
       }
     }
 
@@ -654,7 +654,9 @@ function printable(data, template, isCompact = false, docTitle = '', condenseDes
       const label = (typeof l === 'object' && (l?.label || l?.name || l?.platform))
         ? (l.label || l.name || l.platform)
         : formatPlatformLabel(url);
-      return `<a href="${escapeHtml(ensureUrl(url))}" target="_blank">${escapeHtml(label)}</a>`;
+      const safeUrl = ensureUrl(url);
+      if (!safeUrl) return '';
+      return `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
     })
     .filter(Boolean)
     .join('<span class="link-sep"> | </span>');
@@ -911,4 +913,4 @@ function printable(data, template, isCompact = false, docTitle = '', condenseDes
 }
 
 
-export { printable, formatIsoDateStr, value, recordDates, recordSubMeta, recordMeta, recordDescription, formatEducationEntry, formatExperienceHeader, ensureUrl, getRepoLabel, getProjectLinks, formatLinkDisplay };
+export { printable, formatIsoDateStr, value, recordDates, recordSubMeta, recordMeta, recordDescription, formatEducationEntry, formatExperienceHeader, ensureUrl, getRepoLabel, getProjectLinks };
