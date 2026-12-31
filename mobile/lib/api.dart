@@ -52,7 +52,8 @@ class PathfolioApi {
                     'PATHFOLIO_API_URL',
                     defaultValue: 'https://pathfolio.potenfyr.in',
                   ))
-              .replaceFirst(RegExp(r'/+$'), '');
+              .replaceFirst(RegExp(r'/+$'), '')
+              .replaceFirst(RegExp(r'/api$', caseSensitive: false), '');
   final http.Client client;
   final String origin;
   VoidCallback? onUnauthorized;

@@ -7,7 +7,7 @@
  * Personal API keys use Authorization: Bearer and are separate from this client.
  */
 
-const RAW_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const RAW_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '').replace(/\/api$/i, '');
 export const API_BASE = `${RAW_BASE}/api`;
 
 /**

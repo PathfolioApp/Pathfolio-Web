@@ -36,6 +36,12 @@
                 <data android:path="/verify-email"/>
                 <data android:path="/onboarding/verify-email"/>
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="pathfolio" android:host="signin"/>
+            </intent-filter>
         </activity>
         <service android:name=".PathfolioMessagingService" android:exported="false">
             <intent-filter>

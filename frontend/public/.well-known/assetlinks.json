@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.potenfyr.pathfolio",
+      "sha256_cert_fingerprints": [
+        "03:25:5A:31:24:38:3E:2E:1C:FF:3D:EE:C5:36:97:AF:D2:EF:02:9D:E9:54:BA:E8:F9:07:2A:8D:33:86:20:54"
+      ]
+    }
+  }
+]

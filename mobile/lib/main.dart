@@ -140,13 +140,15 @@ class _PathfolioAppState extends State<PathfolioApp>
   }
 
   void receiveLink(Uri link) {
+    final isCustomSignin = link.scheme == 'pathfolio' && link.host == 'signin';
     if (!mounted ||
-        link.scheme != 'https' ||
-        link.host != Uri.parse(webOrigin).host) {
+        (!isCustomSignin &&
+            (link.scheme != 'https' ||
+                link.host != Uri.parse(webOrigin).host))) {
       return;
     }
     if (handledLink == link.toString()) return;
-    if (link.path == '/signin') {
+    if (isCustomSignin || link.path == '/signin') {
       final magicToken = link.queryParameters['magicToken'];
       if (magicToken != null && magicToken.isNotEmpty) {
         handledLink = link.toString();
