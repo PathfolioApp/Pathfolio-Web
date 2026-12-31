@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Camera, UserRound, ShieldCheck, Eye, ArrowUpRight, Trash2, CheckCircle2 } from 'lucide-react';
+import { Camera, Palette, UserRound, ShieldCheck, Eye, ArrowUpRight, Trash2, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../../../app/providers/AuthProvider';
+import { AppearancePicker } from '../../../../app/providers/ThemeProvider';
 import { profileApi } from '../../profile/services/profileApi';
 import { SignOutButton } from '../../../../components/ui/SignOutButton';
 import { AvatarEditor } from '../../../../components/ui/AvatarEditor';
@@ -23,6 +24,10 @@ export function SettingsPage() {
     catch (e) { setDeleteError(e.message || 'Unable to delete your account.'); setDeleting(false); }
   };
   return <SettingsLayout title="Account settings" description="A few personal touches. Everything important, in your control.">
+    <section className="pf-settings-card" style={{ marginBottom: '1rem' }}>
+      <SettingsCardHeading icon={Palette} title="Appearance" description="Follow your system theme or pick a reading palette." />
+      <AppearancePicker />
+    </section>
     <div className="pf-settings-grid">
       <section className="pf-settings-card pf-settings-photo">
         <SettingsCardHeading icon={Camera} title="Profile picture" description="Put a face to your story. Your photo appears across your profile and portals." />
