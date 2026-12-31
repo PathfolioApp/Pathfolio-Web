@@ -22,6 +22,7 @@ export function ConsentBanner() {
     if (!decision) {
       // Storage blocked: the server-side record is the fallback so returning
       // visitors are not re-prompted on every visit.
+      let timer;
       consentApi.get()
         .then(data => {
           const stored = data?.consent?.choice || data?.choice;
@@ -29,10 +30,10 @@ export function ConsentBanner() {
             try { window.localStorage.setItem(STORAGE_KEY, stored); } catch { /* ignore */ }
             return;
           }
-          setTimeout(() => setVisible(true), 900);
+          timer = setTimeout(() => setVisible(true), 900);
         })
         .catch(() => { setVisible(true); });
-      return undefined;
+      return () => { if (timer) clearTimeout(timer); };
     }
     // Inform the API of the stored choice so server-side behaviour matches.
     consentApi.set(decision).catch(() => {});

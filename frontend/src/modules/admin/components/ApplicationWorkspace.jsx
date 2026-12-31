@@ -3,7 +3,7 @@ import {
   Calendar, Eye, Filter, Download, BriefcaseBusiness, FileText,
   ExternalLink, CheckSquare, Check,
   Globe, Share2, ChevronLeft, ChevronRight, X,
-  Building2, ArrowLeft, ArrowUpDown
+  Building2, ArrowLeft
 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { AdminModal as Modal } from './AdminDialogs';
@@ -75,6 +75,7 @@ export function ApplicationWorkspace({
   applications,
   loading,
   updateApplication,
+  onReload,
   saving
 }) {
   // Job selection page search & filter
@@ -271,11 +272,9 @@ export function ApplicationWorkspace({
       const ids = Array.from(selectedAppIds);
       if (adminApi.updateApplicationsBulk) {
         await adminApi.updateApplicationsBulk(ids, { status: bulkStatus });
+        if (onReload) await onReload();
       } else {
         await Promise.all(ids.map(id => updateApplication(id, bulkStatus)));
-      }
-      for (const id of ids) {
-        updateApplication(id, bulkStatus);
       }
       setSelectedAppIds(new Set());
     } catch (err) {
@@ -286,7 +285,7 @@ export function ApplicationWorkspace({
   };
 
   // Recruiter sharing
-  const openShareModal = async (targetStudentIds = null) => {
+  const openShareModal = async (_targetStudentIds = null) => {
     try {
       const data = await adminApi.recruiters();
       setRecruiters(data.recruiters || []);
@@ -382,7 +381,11 @@ export function ApplicationWorkspace({
     }
 
     const activeColumns = allAvailableColumns.filter(c => selectedColumnIds.includes(c.id));
-    const escapeCsv = val => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const escapeCsv = val => {
+      const raw = String(val ?? '');
+      const neutralized = /^[=+\-@\t\r|]/.test(raw.trimStart()) ? `'${raw}` : raw;
+      return `"${neutralized.replace(/"/g, '""')}"`;
+    };
 
     const header = activeColumns.map(c => escapeCsv(c.label)).join(',');
     const rows = targetApps.map(app => {

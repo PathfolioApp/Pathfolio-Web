@@ -70,10 +70,11 @@ export function OnboardingProvider({ children }) {
   // Result of the early email/roll-number duplicate check (step 2).
   const [emailCheck, setEmailCheck] = useState(null);
 
-  // Sync to localStorage
+  // Sync non-sensitive draft fields to localStorage (never persist credentials or sensitive family context).
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(formData));
+      const { credentials: _credentials, familyContext: _familyContext, ...safeDraft } = formData;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(safeDraft));
     } catch (e) {
       console.warn('Failed to save onboarding state to localStorage', e);
     }
@@ -87,8 +88,8 @@ export function OnboardingProvider({ children }) {
 
   // Keep the derived roll number in sync with the email.
   useEffect(() => {
-    const derived = extractRollNumber(formData.personal.email);
-    if (derived && derived !== formData.academic.rollNumber) {
+    const derived = extractRollNumber(formData.personal.email) || '';
+    if (derived !== (formData.academic.rollNumber || '')) {
       setFormData(prev => ({ ...prev, academic: { ...prev.academic, rollNumber: derived } }));
     }
   }, [formData.personal.email, formData.academic.rollNumber]);
@@ -138,7 +139,9 @@ export function OnboardingProvider({ children }) {
   const updateFamilyContext = (field, value) => {
     setFormData(prev => ({
       ...prev,
-      familyContext: { ...prev.familyContext, [field]: value }
+      familyContext: field === 'details'
+        ? { ...prev.familyContext, details: value, ...(!String(value || '').trim() ? { consentGiven: false } : {}) }
+        : { ...prev.familyContext, [field]: value }
     }));
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: null }));

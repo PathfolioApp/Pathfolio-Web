@@ -1,6 +1,6 @@
 import '../styles/ProfileEditViewport.css';
 import React, { useState, useEffect, useRef } from 'react';
-import { FolderGit2, Calendar, Globe, ExternalLink, Plus, Trash2, Upload, UploadCloud, FileText, Check, AlertCircle, X, Star, Code2, Sparkles, Layers } from 'lucide-react';
+import { Calendar, Globe, Plus, Trash2, UploadCloud, FileText, AlertCircle, X, Star, Code2, Sparkles, Layers } from 'lucide-react';
 import { Modal } from '../../../../components/ui/Modal';
 import { Button } from '../../../../components/ui/Button';
 import { PdfIcon } from '../../../../components/ui/PdfIcon';

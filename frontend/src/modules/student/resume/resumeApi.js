@@ -21,7 +21,7 @@ export const resumeApi = {
         credentials: 'include', headers: apiHeaders(), signal: controller.signal,
       }));
     } catch (error) {
-      if (error.name === 'AbortError') throw new Error('PDF download timed out. Please try again.');
+      if (error.name === 'AbortError') throw new Error('PDF download timed out. Please try again.', { cause: error });
       throw error;
     } finally { clearTimeout(timeout); }
   },
@@ -36,7 +36,7 @@ export const resumeApi = {
       });
       return await readPdfResponse(res);
     } catch (error) {
-      if (error.name === 'AbortError') throw new Error('PDF export timed out. Please try again or use Print.');
+      if (error.name === 'AbortError') throw new Error('PDF export timed out. Please try again or use Print.', { cause: error });
       throw error;
     } finally { clearTimeout(timeout); }
   },

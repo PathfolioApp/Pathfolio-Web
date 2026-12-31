@@ -2,12 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle, CheckCircle2, Clock, Download, FileSearch, ListChecks,
   Sparkles, Target, Upload, UserRound, Wand2, X, ChevronDown, ChevronUp,
-  Briefcase, FolderGit2, Award, ExternalLink, Linkedin, Github, CheckSquare,
-  Square, Mail, Copy, Check
+  Briefcase, FolderGit2, Award, Linkedin, Github, CheckSquare,
+  Mail, Copy, Check
 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { adminApi } from '../adminApi';
-import { Input, PanelHeading, Empty, downloadCsvFile } from '../utils/adminHelpers';
+import { Input, PanelHeading, Empty, downloadCsvFile, safeHref } from '../utils/adminHelpers';
 
 const SAMPLE_JD = `Software Engineer (Frontend), Full-time, Bengaluru
 
@@ -226,7 +226,11 @@ export function JDWorkspace() {
       ? (result?.candidates || []).filter(c => selectedIds.has(c.id))
       : candidates;
     if (!list.length) return;
-    const escapeCsv = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const escapeCsv = value => {
+      const raw = String(value ?? '');
+      const neutralized = /^[=+\-@\t\r|]/.test(raw.trimStart()) ? `'${raw}` : raw;
+      return `"${neutralized.replace(/"/g, '""')}"`;
+    };
     const header = ['Roll Number', 'Name', 'Match score', 'Department', 'Batch', 'CGPA', 'Matched skills', 'Projects', 'Internships', 'Eligibility', 'Email'].map(escapeCsv);
     const rows = list.map(c => [
       c.rollNumber || c.academic?.rollNumber || '',
@@ -600,23 +604,23 @@ export function JDWorkspace() {
                         </div>
 
                         <div className="pf-admin-jd-socials">
-                          {githubLink && (
+                          {githubLink && safeHref(githubLink) && (
                             <a
                               className="pf-admin-jd-social-btn"
-                              href={githubLink}
+                              href={safeHref(githubLink)}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               title="GitHub Profile"
                             >
                               <Github size={13} /> GitHub
                             </a>
                           )}
-                          {linkedinLink && (
+                          {linkedinLink && safeHref(linkedinLink) && (
                             <a
                               className="pf-admin-jd-social-btn"
-                              href={linkedinLink}
+                              href={safeHref(linkedinLink)}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               title="LinkedIn Profile"
                             >
                               <Linkedin size={13} /> LinkedIn

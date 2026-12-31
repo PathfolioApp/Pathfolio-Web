@@ -34,10 +34,15 @@ export function PendingVerificationPage() {
   };
 
   // Token can arrive via ?token=... from the verification email.
+  const consumedRef = React.useRef(false);
   React.useEffect(() => {
+    if (consumedRef.current) return;
     const token = new URLSearchParams(window.location.search).get('token');
-    if (token) consume(token);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (token) {
+      consumedRef.current = true;
+      window.history.replaceState({}, '', window.location.pathname);
+      consume(token);
+    }
   }, []);
 
   return (
@@ -83,7 +88,7 @@ export function PendingVerificationPage() {
             </>
           ) : (
             <p className="pf-completion-sub">
-              We sent a verification link{email ? <> to <b>{email}</b></> : ''}. Open it to finish creating your account, the link is time-limited and can be used once.
+              We sent a verification link{email ? <> to <b>{email}</b></> : ''}. Open it to finish creating your account; the link is time-limited and can be used once.
             </p>
           )}
 

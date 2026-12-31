@@ -470,8 +470,10 @@ export function LandingPage() {
                       alt={member.name}
                       loading="lazy"
                       onError={e => {
-                        if (member.fallbackImage && e.currentTarget.src !== member.fallbackImage) {
-                          e.currentTarget.src = member.fallbackImage;
+                        const img = e.currentTarget;
+                        if (member.fallbackImage && !img.dataset.fallbackApplied) {
+                          img.dataset.fallbackApplied = '1';
+                          img.src = member.fallbackImage;
                         }
                       }}
                     />

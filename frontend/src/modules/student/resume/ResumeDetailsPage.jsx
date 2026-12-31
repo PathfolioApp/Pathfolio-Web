@@ -1,7 +1,7 @@
 import { can } from '../../../app/config/roles';
 import { useAuth } from '../../../app/providers/AuthProvider';
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, ArrowLeft, CheckCircle2, Download, Edit3, ExternalLink, FileText, Loader, Save, Star, UploadCloud, WandSparkles } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Download, Edit3, ExternalLink, Loader, Save, Star, UploadCloud, WandSparkles } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { replaceResume, resumeApi } from './resumeApi';
 import { apiUrl, apiHeaders } from '../../../app/services/apiClient.js';

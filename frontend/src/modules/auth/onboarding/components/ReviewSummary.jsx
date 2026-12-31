@@ -223,7 +223,7 @@ export function ReviewSummary({ formData, onEditSection }) {
             <p className="pf-review-sensitive-text">{familyContext.details}</p>
             <div className="pf-review-consent-pill">
               <CheckCircle size={14} />
-              <span>Consent confirmed</span>
+              <span>{familyContext.consentGiven ? 'Consent confirmed' : 'Consent pending'}</span>
             </div>
           </div>
         ) : (

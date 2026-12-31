@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, Globe, ExternalLink, Eye, Code2, Star, CheckCircle2, FileText, Layers, FolderGit2 } from 'lucide-react';
+import { Calendar, Globe, ExternalLink, Eye, Code2, Star, FolderGit2 } from 'lucide-react';
 import { Modal } from '../../../../components/ui/Modal';
 import { PdfIcon } from '../../../../components/ui/PdfIcon';
 import { formatProjectTimeline } from '../utils/projectUtils';

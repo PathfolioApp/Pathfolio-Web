@@ -184,7 +184,7 @@ export function UserWorkspace({ catalogue, onSectionRule }) {
           {maySetMode && <Button variant="secondary" onClick={() => openBulk('editMode')}>Set edit mode</Button>}
           {mayBlock && <><Button variant="secondary" onClick={() => openBulk('block')}>Block</Button><Button variant="secondary" onClick={() => openBulk('unblock')}>Unblock</Button></>}
         </div>}
-        {loading ? <p role="status">Loading users?</p> : loadError ? <div role="alert">{loadError} <Button onClick={reload}>Try again</Button></div> : !visibleUsers.length ? (
+        {loading ? <p role="status">Loading users...</p> : loadError ? <div role="alert">{loadError} <Button onClick={reload}>Try again</Button></div> : !visibleUsers.length ? (
           <EmptyState icon={UserRound} title="No users found" text="Adjust the filters or add a user." />
         ) : <div className="pf-access-table-scroll" tabIndex={0} role="region" aria-label="Users table">
           <table className="pf-access-table">
@@ -220,7 +220,7 @@ export function UserWorkspace({ catalogue, onSectionRule }) {
         </div>}
         {!!result?.total && <nav className="pf-access-actions" aria-label="User pages">
           <Button variant="secondary" disabled={filters.page <= 1} onClick={() => updateFilter('page', filters.page - 1)}>Previous</Button>
-          <span>Page {result.page} of {Math.ceil(result.total / result.limit)} ? {result.total} users</span>
+          <span>Page {result.page} of {Math.ceil(result.total / result.limit)} · {result.total} users</span>
           <Button variant="secondary" disabled={filters.page * result.limit >= result.total} onClick={() => updateFilter('page', filters.page + 1)}>Next</Button>
         </nav>}
       </section>
@@ -423,8 +423,8 @@ export function UserWorkspace({ catalogue, onSectionRule }) {
                           {project.description && <span className="pf-user-dossier__note">{project.description}</span>}
                           {project.contributions?.map((item, index) => <span key={index}>- {item}</span>)}
                           <span className="pf-user-dossier__links">
-                            {project.projectUrl && <a href={project.projectUrl} target="_blank" rel="noreferrer">live</a>}
-                            {project.repoUrl && <a href={project.repoUrl} target="_blank" rel="noreferrer">repo</a>}
+                            {project.projectUrl && safeHref(project.projectUrl) && <a href={safeHref(project.projectUrl)} target="_blank" rel="noopener noreferrer">live</a>}
+                            {project.repoUrl && safeHref(project.repoUrl) && <a href={safeHref(project.repoUrl)} target="_blank" rel="noopener noreferrer">repo</a>}
                             {project.hasDocument && <span>document on file</span>}
                           </span>
                         </div>
@@ -474,8 +474,12 @@ export function UserWorkspace({ catalogue, onSectionRule }) {
                   <div className="pf-user-dossier__section">
                     <p className="pf-rec-why__title">Links</p>
                     <div className="pf-user-dossier__links">
-                      {viewingDetail.social.linkedin && <a href={viewingDetail.social.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>}
-                      {viewingDetail.social.links.map((link, index) => <a key={index} href={link} target="_blank" rel="noreferrer">{link.replace(/^https?:\/\//, '').slice(0, 40)}</a>)}
+                      {viewingDetail.social.linkedin && safeHref(viewingDetail.social.linkedin) && <a href={safeHref(viewingDetail.social.linkedin)} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
+                      {viewingDetail.social.links.map((link, index) => {
+                        const raw = typeof link === 'string' ? link : link?.url;
+                        const href = safeHref(raw);
+                        return href ? <a key={index} href={href} target="_blank" rel="noopener noreferrer">{String(raw).replace(/^https?:\/\//, '').slice(0, 40)}</a> : null;
+                      })}
                     </div>
                   </div>
                 )}

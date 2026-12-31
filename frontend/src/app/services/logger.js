@@ -23,7 +23,11 @@ function formatTime() {
     .replace('T', ' ');
 }
 
+const IS_DEV = Boolean(import.meta.env?.DEV);
+
 function emit(level, scope, args) {
+  // Suppress noisy debug/info logs in production builds; keep warn/error visible.
+  if (!IS_DEV && (level === 'debug' || level === 'info')) return;
   const fn = level === 'error' ? console.error : level === 'warn' ? console.warn : console.log;
   const typeTag = `[${level.toUpperCase().padEnd(5, ' ')}]`;
   const scopeTag = scope ? ` [${scope}]` : '';

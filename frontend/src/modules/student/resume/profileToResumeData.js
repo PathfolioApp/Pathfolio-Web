@@ -94,7 +94,6 @@ export function profileToResumeData(student) {
   const collegeInst = 'Kalinga Institute of Industrial Technology (KIIT)';
   const kiitDates = academic.batchYear ? academic.batchYear : academic.graduationYear ? `Class of ${academic.graduationYear}` : '2023 – 2027';
   const cgpaText = academic.cgpa ? `CGPA: ${academic.cgpa} / 10.0` : '';
-  const collegeSubline = [mainDegreeTitle, cgpaText].filter(Boolean).join(' · ');
 
   education.push({
     id: 'edu_college',

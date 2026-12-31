@@ -33,8 +33,12 @@ const emptyShare = { recruiterId: '', jobPostId: '', note: '' };
 const PAGE_SIZE = 50;
 
 function downloadSpreadsheet(filename, rows) {
-  const header = Object.keys(rows[0] || {}).join(',');
-  const escape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const escape = value => {
+    const raw = String(value ?? '');
+    const neutralized = /^[=+\-@\t\r|]/.test(raw.trimStart()) ? `'${raw}` : raw;
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  };
+  const header = Object.keys(rows[0] || {}).map(escape).join(',');
   const csv = [header, ...rows.map(row => Object.values(row).map(escape).join(','))].join('\r\n');
   const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

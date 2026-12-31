@@ -14,7 +14,10 @@ export function TabFade({ tabKey, children, className = '' }) {
   const pending = useRef(null);
 
   useEffect(() => {
-    if (tabKey === renderKey) return;
+    if (tabKey === renderKey) {
+      setStage('in');
+      return;
+    }
     pending.current = { tabKey, children };
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {

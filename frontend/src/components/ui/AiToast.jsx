@@ -8,11 +8,13 @@ export default function AiToast({ toast, onClose, isLeaving = false }) {
 
   const { type = 'success', title, message, actionLabel, onAction, actionLink } = toast;
 
+  const safeActionLink = typeof actionLink === 'string' && (/^\/(?!\/)/.test(actionLink) || /^https?:\/\//i.test(actionLink)) ? actionLink : '';
+
   return createPortal(
     <div
       className={`pf-ai-toast-portal ${isLeaving ? 'is-leaving' : ''}`}
-      role="alert"
-      aria-live="polite"
+      role={type === 'error' ? 'alert' : 'status'}
+      aria-live={type === 'error' ? 'assertive' : 'polite'}
     >
       <div className={`pf-ai-toast pf-ai-toast--${type}`}>
         <div className="pf-ai-toast-icon-wrapper">
@@ -37,11 +39,11 @@ export default function AiToast({ toast, onClose, isLeaving = false }) {
           <h4 className="pf-ai-toast-title">{title}</h4>
           {message && <p className="pf-ai-toast-desc">{message}</p>}
 
-          {(actionLabel || actionLink) && (
+          {(actionLabel || safeActionLink) && (
             <div className="pf-ai-toast-action-row">
-              {actionLink ? (
+              {safeActionLink ? (
                 <a
-                  href={actionLink}
+                  href={safeActionLink}
                   className="pf-ai-toast-action-btn"
                   onClick={onClose}
                 >

@@ -88,7 +88,7 @@ export function AdminPage() {
   const [companyDrawerOpen, setCompanyDrawerOpen] = useState(false);
   const [jobDrawerOpen, setJobDrawerOpen] = useState(false);
   const [companyImportOpen, setCompanyImportOpen] = useState(false);
-  const [jobFilter, setJobFilter] = useState(''); const [applicationFilter, setApplicationFilter] = useState(''); const [applicationJobFilter, setApplicationJobFilter] = useState('');
+  const [jobFilter, setJobFilter] = useState(''); const [applicationFilter] = useState(''); const [applicationJobFilter, setApplicationJobFilter] = useState('');
   const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false); const [error, setError] = useState('');
 
   const update = (setter, field) => event => {
@@ -169,7 +169,12 @@ export function AdminPage() {
       salaryMin: job.salaryMin ?? '', salaryMax: job.salaryMax ?? '', salaryCurrency: job.salaryCurrency || 'INR',
       minCgpa: job.eligibility?.minCgpa ?? '', minTenthPercentage: job.eligibility?.minTenthPercentage ?? '', minTwelfthPercentage: job.eligibility?.minTwelfthPercentage ?? '', maxActiveBacklogs: job.eligibility?.maxActiveBacklogs ?? '',
       allowedBatches: (job.eligibility?.allowedBatches || []).join(', '), allowedDepartments: (job.eligibility?.allowedDepartments || []).join(', '),
-      applicationDeadline: job.applicationDeadline ? new Date(job.applicationDeadline).toISOString().slice(0, 16) : ''
+      applicationDeadline: job.applicationDeadline ? (() => {
+        const d = new Date(job.applicationDeadline);
+        if (Number.isNaN(d.getTime())) return '';
+        const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 16);
+      })() : ''
     });
     setNamedAttachments((job.attachments || []).map((item, i) => ({ id: `existing_${i}`, name: item.name, url: item.url, type: item.type, file: null })));
     setJobDrawerOpen(true);
@@ -208,7 +213,7 @@ export function AdminPage() {
           allowedBatches: jobForm.allowedBatches.split(',').map(s => s.trim()).filter(Boolean),
           allowedDepartments: jobForm.allowedDepartments.split(',').map(s => s.trim()).filter(Boolean)
         },
-        applicationForm: { fields: [] }
+        ...(editingJob ? {} : { applicationForm: { fields: [] } })
       };
       if (editingJob) await adminApi.updateJobPost(editingJob, payload); else await adminApi.createJobPost(payload);
       setJobDrawerOpen(false); resetJob(); await loadBase();
@@ -371,6 +376,7 @@ export function AdminPage() {
           applications={applications}
           loading={loading}
           updateApplication={updateApplication}
+          onReload={loadBase}
           saving={saving}
         />
       )}

@@ -44,7 +44,7 @@ export function RequireRole({ role, children }) {
 
 export function RequirePermission({ permission, children }) {
   const { student } = useAuth();
-  return can(student, permission) ? children : <p role="status">You don?t have access to this page.</p>;
+  return can(student, permission) ? children : <p role="status">You don't have access to this page.</p>;
 }
 
 /**
@@ -60,9 +60,9 @@ export function GuestRoute({ children }) {
 
   if (student) {
     if (student.mustChangePassword) return <Navigate to="/change-password" replace />;
-    if (isAdmin(student)) return <Navigate to="/admin" replace />;
     // Allow logged-in users to open the admin/recruiter sign-in form to switch accounts.
     if (portal === 'admin' || portal === 'recruiter') return children;
+    if (isAdmin(student)) return <Navigate to="/admin" replace />;
     if (isRecruiter(student)) return <Navigate to="/recruiter" replace />;
     return student.onboarding?.completed ? <Navigate to="/dashboard" replace /> : <Navigate to="/onboarding" replace />;
   }

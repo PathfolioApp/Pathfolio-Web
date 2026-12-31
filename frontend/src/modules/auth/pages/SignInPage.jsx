@@ -52,14 +52,14 @@ export function SignInPage() {
     const magicToken = params.get('magicToken');
     if (magicToken) {
       let active = true;
+      window.history.replaceState({}, '', '/signin');
       setBusy(true);
       setError('');
       webLog.auth.info('Completing Pathfolio magic-link sign-in.');
       loginWithEmailLink(magicToken)
         .then(student => {
           if (!active) return;
-          window.history.replaceState({}, '', '/signin');
-          navigate(homeFor(student));
+          navigate(homeFor(student), { replace: true });
         })
         .catch(err => {
           if (!active) return;
@@ -87,7 +87,7 @@ export function SignInPage() {
       .then(student => {
         if (!active) return;
         window.history.replaceState({}, '', '/signin');
-        navigate(homeFor(student));
+        navigate(homeFor(student), { replace: true });
       })
       .catch(err => {
         if (!active) return;
@@ -179,8 +179,8 @@ export function SignInPage() {
 
   const handleGoogle = async () => {
     if (!firebaseEnabled) {
-      webLog.auth.warn('Google Sign-In clicked before VITE_FIREBASE_* env vars were configured.');
-      setError('Google Sign-In is not configured yet. Add VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID to frontend/.env and restart.');
+      webLog.auth.warn('Google Sign-In is unavailable in this deployment.');
+      setError('Google Sign-In is currently unavailable. Please sign in with your email and password or request a sign-in link.');
       return;
     }
     setBusy(true);
@@ -214,7 +214,11 @@ export function SignInPage() {
           <label>Email<input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
           {!awaitingEmailForLink && (
             <>
-              <label>Password<div className="pf-auth-password"><input type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /><button type="button" aria-label="Show or hide password" onClick={() => setShow(!show)}>{show ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div></label>
+              <label htmlFor="pf-signin-password">Password</label>
+              <div className="pf-auth-password">
+                <input id="pf-signin-password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
+                <button type="button" aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} onClick={() => setShow(!show)}>{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+              </div>
               <Link className="pf-auth-forgot" to="/forgot-password">Forgot password?</Link>
             </>
           )}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Globe, Link2, ExternalLink } from 'lucide-react';
+import { Globe, Link2 } from 'lucide-react';
 
 export const PRESET_PLATFORMS = [
   {
@@ -97,7 +97,7 @@ export function formatSocialUrl(url) {
   return `https://${trimmed}`;
 }
 
-export function displaySocialHandle(url, platformId) {
+export function displaySocialHandle(url, _platformId) {
   if (!url) return '';
   try {
     let clean = url.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '');

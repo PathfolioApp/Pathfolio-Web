@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Building2, Send, Sparkles, ThumbsUp, ThumbsDown, EyeOff, RefreshCw,
-  CalendarRange, Users, MessageSquare, Target, FileText, X, ChevronDown, ChevronUp,
+  CalendarRange, MessageSquare, X, ChevronDown, ChevronUp,
   ShieldAlert, ClipboardList, Wand2
 } from 'lucide-react';
 import { recruitmentApi } from '../recruitmentApi';

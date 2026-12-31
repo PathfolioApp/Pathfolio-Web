@@ -1,12 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { Award, BriefcaseBusiness, Compass, ExternalLink, FolderGit2, GraduationCap, Linkedin, Github, Globe, Sparkles, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import './PublicProfilePage.css';
 
 import { apiUrl, apiHeaders } from '../../../app/services/apiClient.js';
 
-async function fetchProfile(token) {
-  const response = await fetch(apiUrl(`/api/public-profile/p/${token}`), { headers: apiHeaders() });
+function safeHref(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.toString() : '';
+  } catch {
+    return '';
+  }
+}
+
+async function fetchProfile(token, signal) {
+  const response = await fetch(apiUrl(`/api/public-profile/p/${encodeURIComponent(token)}`), { headers: apiHeaders(), signal });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.message || 'This profile is not available.');
   return data;
@@ -20,16 +31,20 @@ const initials = name => String(name || 'S').split(/\s+/).map(part => part[0]).j
  * projection served by /api/public-profile/p/:token.
  */
 export function PublicProfilePage() {
-  const token = window.location.pathname.split('/p/')[1] || '';
+  const { token = '' } = useParams();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchProfile(token)
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    fetchProfile(token, controller.signal)
       .then(setData)
-      .catch(err => setError(err.message))
-      .finally(() => setLoading(false));
+      .catch(err => { if (err.name !== 'AbortError') setError(err.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, [token]);
 
   if (loading) {
@@ -50,6 +65,10 @@ export function PublicProfilePage() {
   }
 
   const profile = data.profile || {};
+  const avatarSrc = safeHref(profile.avatarUrl);
+  const linkedinHref = safeHref(profile.social?.linkedin);
+  const githubHref = safeHref(profile.social?.github);
+  const portfolioHref = safeHref(profile.social?.portfolio);
   const sections = [
     profile.bio ? { title: 'About', body: <p>{profile.bio}</p> } : null,
     profile.internships?.length ? {
@@ -63,18 +82,22 @@ export function PublicProfilePage() {
       ))
     } : null,
     profile.projects?.length ? {
-      title: 'Projects', icon: FolderGit2, body: profile.projects.map((item, index) => (
+      title: 'Projects', icon: FolderGit2, body: profile.projects.map((item, index) => {
+        const projectHref = safeHref(item.projectUrl);
+        const repoHref = safeHref(item.repoUrl);
+        return (
         <article className="pf-public-profile__entry" key={index}>
           <h3>
             {item.projectName || 'Project'}
-            {item.projectUrl && <a href={item.projectUrl} target="_blank" rel="noreferrer"><ExternalLink size={13} /></a>}
-            {item.repoUrl && <a href={item.repoUrl} target="_blank" rel="noreferrer"><Github size={13} /></a>}
+            {projectHref && <a href={projectHref} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.projectName || 'project'} live site`}><ExternalLink size={13} /></a>}
+            {repoHref && <a href={repoHref} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.projectName || 'project'} source repository`}><Github size={13} /></a>}
           </h3>
           {item.projectType && <p className="pf-public-profile__entry-meta">{item.projectType}</p>}
           {item.description && <p>{item.description}</p>}
           {item.technologies?.length > 0 && <div className="pf-public-profile__chips">{item.technologies.map((tech, i) => <span key={i}>{tech}</span>)}</div>}
         </article>
-      ))
+        );
+      })
     } : null,
     profile.achievements?.length ? {
       title: 'Achievements', icon: Award, body: profile.achievements.map((item, index) => (
@@ -91,8 +114,8 @@ export function PublicProfilePage() {
     <main className="pf-public-profile">
       <header className="pf-public-profile__hero">
         <div className="pf-public-profile__identity">
-          {profile.avatarUrl
-            ? <img src={profile.avatarUrl} alt="" className="pf-public-profile__avatar" />
+          {avatarSrc
+            ? <img src={avatarSrc} alt="" className="pf-public-profile__avatar" />
             : <span className="pf-public-profile__avatar pf-public-profile__avatar--fallback">{initials(profile.fullName)}</span>}
           <div>
             <h1>{profile.fullName || 'Student'}</h1>
@@ -101,9 +124,9 @@ export function PublicProfilePage() {
               {[profile.department, profile.batchYear ? `Class of ${profile.batchYear}` : '', profile.cgpa ? `CGPA ${profile.cgpa}` : ''].filter(Boolean).join(' · ')}
             </p>
             <div className="pf-public-profile__links">
-              {profile.social?.linkedin && <a href={profile.social.linkedin} target="_blank" rel="noreferrer"><Linkedin size={15} /> LinkedIn</a>}
-              {profile.social?.github && <a href={profile.social.github} target="_blank" rel="noreferrer"><Github size={15} /> GitHub</a>}
-              {profile.social?.portfolio && <a href={profile.social.portfolio} target="_blank" rel="noreferrer"><Globe size={15} /> Portfolio</a>}
+              {linkedinHref && <a href={linkedinHref} target="_blank" rel="noopener noreferrer"><Linkedin size={15} /> LinkedIn</a>}
+              {githubHref && <a href={githubHref} target="_blank" rel="noopener noreferrer"><Github size={15} /> GitHub</a>}
+              {portfolioHref && <a href={portfolioHref} target="_blank" rel="noopener noreferrer"><Globe size={15} /> Portfolio</a>}
             </div>
           </div>
         </div>

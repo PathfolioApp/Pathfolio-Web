@@ -36,7 +36,7 @@ import { InternshipDetailModal } from '../components/InternshipDetailModal';
 import { formatInternshipTimeline, sortInternships } from '../utils/internshipUtils';
 import { ProjectDetailModal } from '../components/ProjectDetailModal';
 import { formatProjectTimeline, sortProjects } from '../utils/projectUtils';
-import { PRESET_PLATFORMS, getSocialPlatform, formatSocialUrl, displaySocialHandle, SocialIcon } from '../utils/socialUtils';
+import { getSocialPlatform, formatSocialUrl, displaySocialHandle, SocialIcon } from '../utils/socialUtils';
 import '../styles/ProfilePages.css';
 import '../styles/ProfileEligibility.css';
 import '../styles/AcademicStyles.css';
@@ -65,25 +65,6 @@ const Tags = ({ values, empty }) => {
   );
 };
 const displayValue = value => value === undefined || value === '' ? 'Not added yet' : value;
-
-function formatDuration(startDateStr, endDateStr, currentlyWorking) {
-  if (!startDateStr) return '';
-  const start = new Date(startDateStr);
-  const end = currentlyWorking || !endDateStr ? new Date() : new Date(endDateStr);
-  const months = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()) + 1;
-  if (months <= 0) return '';
-  if (months < 12) return `${months} mo${months > 1 ? 's' : ''}`;
-  const years = Math.floor(months / 12);
-  const remMonths = months % 12;
-  return `${years} yr${years > 1 ? 's' : ''}${remMonths ? ` ${remMonths} mo${remMonths > 1 ? 's' : ''}` : ''}`;
-}
-
-function formatDateMonthYear(dateStr) {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-}
 
 export function ProfilePage() {
   const editState = useProfileEditState();

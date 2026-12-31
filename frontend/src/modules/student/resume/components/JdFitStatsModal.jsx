@@ -3,7 +3,6 @@ import './JdFitStatsModal.css';
 import { createPortal } from 'react-dom';
 import {
   X,
-  Target,
   CheckCircle2,
   AlertCircle,
   ArrowRight,

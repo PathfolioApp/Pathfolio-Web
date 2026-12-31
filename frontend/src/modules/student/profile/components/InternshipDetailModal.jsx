@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, Calendar, MapPin, Globe, ExternalLink, Eye, Award, CheckCircle2, ShieldCheck, X } from 'lucide-react';
+import { Building2, Calendar, MapPin, Globe, ExternalLink, Eye } from 'lucide-react';
 import { Modal } from '../../../../components/ui/Modal';
 import { PdfIcon } from '../../../../components/ui/PdfIcon';
 import { formatInternshipTimeline } from '../utils/internshipUtils';

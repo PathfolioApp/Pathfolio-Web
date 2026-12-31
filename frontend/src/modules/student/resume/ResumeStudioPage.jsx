@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft, Check, Download, Printer, ExternalLink, FileText, Loader, Plus, RefreshCw, Save, Sparkles, Trash2,
+  ArrowLeft, Check, Download, Printer, FileText, Loader, Plus, RefreshCw, Save, Sparkles, Trash2,
   ChevronDown, ChevronUp, GripVertical, User, Code2, Briefcase, FolderGit2, GraduationCap, Award, Trophy, Users, Eye, ZoomIn, ZoomOut, RotateCcw, Layers,
   Maximize2, Minimize2, Copy, Edit2, X, AlertCircle,
   ChevronLeft, ChevronRight, EyeOff, PanelLeftClose, PanelLeftOpen
@@ -19,7 +19,7 @@ import { fitPreviewZoom } from './studioViewport.mjs';
 import { browserPrintDocument } from './browserPrint.mjs';
 
 import {
-  DEFAULT_SECTION_ORDER, getValidSectionOrder, normalizeExtractedData, formatPlatformLabel,
+  getValidSectionOrder, normalizeExtractedData, formatPlatformLabel,
   printable, formatIsoDateStr, value, recordDates, recordSubMeta, recordDescription,
   formatEducationEntry, formatExperienceHeader, ensureUrl, getRepoLabel, getProjectLinks,
   DENSITY_LIMITS, getSavedLayout,
@@ -44,11 +44,6 @@ const TEMPLATES = [
   ['compact', 'Compact', 'High density one-pager'],
   ['technical', 'Technical', 'Skills & engineering forward'],
   ['editorial', 'Editorial', 'Refined typography'],
-];
-
-const SECTIONS = [
-  'personal',
-  ...DEFAULT_SECTION_ORDER,
 ];
 
 const RECORD_SECTIONS = ['education', 'experience', 'projects', 'certifications', 'achievements', 'leadership'];
@@ -1269,7 +1264,7 @@ function ResumeStudioInner() {
 
   const openSaveAsModal = () => {
     if (!data) return;
-    let base = '';
+    let base;
     if (resume?.filename) {
       base = resume.filename.replace(/\.pdf$/i, '').trim();
       if (!base.endsWith('_Copy')) {
@@ -2158,7 +2153,7 @@ function ResumeStudioInner() {
                     type="text"
                     value={saveAsFilename}
                     onChange={e => setSaveAsFilename(e.target.value)}
-                    placeholder="e.g. Aman_Agarwal_Google_SWE.pdf"
+                    placeholder="e.g. Software_Engineer_Resume.pdf"
                     className="pf-studio-modal-input"
                     required
                     autoFocus

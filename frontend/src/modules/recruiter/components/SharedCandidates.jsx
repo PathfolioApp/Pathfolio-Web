@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Users, FileText, ThumbsUp, MessageSquare, Building2, GraduationCap } from 'lucide-react';
 import { recruiterApi } from '../recruiterApi';
 import { recruiterRecruitmentApi } from '../recruitmentApi';
+import { apiUrl } from '../../../app/services/apiClient.js';
+import { safeHref } from '../../admin/utils/adminHelpers';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { StatusBadge } from '../../../components/ui/Badge';
 import './SharedCandidates.css';
@@ -90,7 +92,7 @@ export function SharedCandidates() {
       await recruiterRecruitmentApi.selectResume(shareId, resumeId);
       setShares(prev => prev.map(item => (item.id === shareId ? {
         ...item,
-        students: (item.students || []).map(student => (student.id === studentId ? { ...student, resumeUrl: `/api/resumes/${resumeId}/file?mode=view`, resumeSelectionPending: false } : student))
+        students: (item.students || []).map(student => (student.id === studentId ? { ...student, resumeUrl: apiUrl(`/api/resumes/${resumeId}/file?mode=view`), resumeSelectionPending: false } : student))
       } : item)));
     } catch (err) { setError(err.message); }
   };
@@ -149,8 +151,8 @@ export function SharedCandidates() {
                             <GraduationCap size={13} /> {student.department || 'Department N/A'} · Roll {student.rollNumber}{student.cgpa ? ` · CGPA ${student.cgpa}` : ''}
                           </span>
                         </div>
-                        {student.resumeUrl && (
-                          <a className="pf-shared-student__resume" href={student.resumeUrl} target="_blank" rel="noreferrer">
+                        {student.resumeUrl && safeHref(student.resumeUrl) && (
+                          <a className="pf-shared-student__resume" href={safeHref(student.resumeUrl)} target="_blank" rel="noopener noreferrer">
                             <FileText size={13} /> Resume
                           </a>
                         )}
@@ -160,7 +162,7 @@ export function SharedCandidates() {
                       {student.resumeSelectionPending && (
                         <div className="pf-shared-student__feedback" style={{ borderColor: 'var(--color-warning)', background: 'var(--color-warning-bg)' }}>
                           <span className="pf-shared-student__feedback-existing"><FileText size={13} /> Choose which of your resumes to submit:</span>
-                          <select value="" onChange={event => event.target.value && selectResume(share.id, student.id, event.target.value)}>
+                          <select aria-label="Select resume to submit" value="" onChange={event => event.target.value && selectResume(share.id, student.id, event.target.value)}>
                             <option value="">Select a resume…</option>
                             {myResumes.map(resume => <option key={resume.id} value={resume.id}>{resume.filename}{resume.category ? ` (${resume.category})` : ''}</option>)}
                           </select>

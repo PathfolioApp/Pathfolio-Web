@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  CalendarRange, MessageSquare, Send, Sparkles, Users, Building2,
-  CheckCircle2, XCircle, CalendarClock, ArrowLeft, TrendingUp, Award, Milestone, Eye
+  CalendarRange, MessageSquare, Sparkles, Building2,
+  CheckCircle2, XCircle, CalendarClock, ArrowLeft, TrendingUp, Milestone
 } from 'lucide-react';
 import { apiUrl, apiHeaders } from '../../../app/services/apiClient.js';
 import { recruiterRecruitmentApi } from '../recruitmentApi';

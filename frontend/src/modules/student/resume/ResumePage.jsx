@@ -4,12 +4,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Archive, BarChart3, Check, CheckCircle2, ChevronDown, Download, Edit3, FileText, Filter, MoreHorizontal,
-  Plus, Search, Settings2, Sparkles, Star, Trash2, UploadCloud, X, Zap, Layers, FileCheck, Gauge,
+  BarChart3, CheckCircle2, ChevronDown, Download, Edit3, MoreHorizontal,
+  Plus, Search, Settings2, Sparkles, Star, Trash2, UploadCloud, X, Layers, FileCheck, Gauge,
   CircleDashed, AlertCircle, Target, Loader, RefreshCw, Compass, Briefcase
 } from 'lucide-react';
 import { resumeApi, uploadResume } from './resumeApi';
-import { Button } from '../../../components/ui/Button';
 import { PdfIcon } from '../../../components/ui/PdfIcon';
 import AiToast from '../../../components/ui/AiToast';
 import TailorJdModal from './components/TailorJdModal';

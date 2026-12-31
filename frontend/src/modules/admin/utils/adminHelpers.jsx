@@ -22,7 +22,7 @@ export function Empty({ text }) {
 export function safeHref(value) {
   const raw = String(value || '').trim();
   if (!raw) return '';
-  if (raw.startsWith('/')) return raw;
+  if (raw.startsWith('/') && !raw.startsWith('//')) return raw;
   if (/^https?:\/\//i.test(raw)) return raw;
   if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return '';
   return `https://${raw}`;

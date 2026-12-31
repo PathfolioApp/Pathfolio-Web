@@ -3,7 +3,6 @@ import { Plus, X, Check, Search } from 'lucide-react';
 import './TagSelector.css';
 
 const nameOf = item => (typeof item === 'string' ? item : item?.name);
-const levelOf = (item, fallback) => (typeof item === 'string' ? fallback : item?.proficiency);
 
 /**
  * Chip-based selection of interests/curiosities. Items are structured
@@ -36,7 +35,7 @@ export function TagSelector({
     e.preventDefault();
     const trimmed = customInput.trim();
     if (!trimmed) return;
-    if (!selectedTags.some(item => nameOf(item) === trimmed) && selectedTags.length < maxTags) {
+    if (!selectedTags.some(item => String(nameOf(item) || '').toLowerCase() === trimmed.toLowerCase()) && selectedTags.length < maxTags) {
       onChange([...selectedTags, { name: trimmed, proficiency: defaultLevel, reason: '' }]);
     }
     setCustomInput('');

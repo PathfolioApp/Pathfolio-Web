@@ -5,7 +5,7 @@ import { ChangeComparison, sectionLabels } from '../../../../components/ui/Chang
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Award, ArrowLeft, FileText, UploadCloud, Trash2, Eye, Plus, Edit2, Briefcase, Building2, Calendar, MapPin, Globe, ExternalLink, FolderGit2, Code2, Star, ChevronDown } from 'lucide-react';
+import { Award, ArrowLeft, FileText, UploadCloud, Trash2, Eye, Plus, Edit2, Briefcase, Building2, Calendar, MapPin, Globe, FolderGit2, Code2, Star, ChevronDown } from 'lucide-react';
 import { useAuth } from '../../../../app/providers/AuthProvider';
 import { profileApi, uploadAcademicDocument } from '../services/profileApi';
 import { Modal } from '../../../../components/ui/Modal';
@@ -17,7 +17,7 @@ import { InternshipModal } from '../components/InternshipModal';
 import { formatInternshipTimeline, sortInternships } from '../utils/internshipUtils';
 import { ProjectModal } from '../components/ProjectModal';
 import { formatProjectTimeline, sortProjects } from '../utils/projectUtils';
-import { PRESET_PLATFORMS, getSocialPlatform, formatSocialUrl, SocialIcon } from '../utils/socialUtils';
+import { PRESET_PLATFORMS, getSocialPlatform, SocialIcon } from '../utils/socialUtils';
 import '../styles/ProfilePages.css';
 import '../styles/ProfileEditEnhancements.css';
 import '../styles/AchievementModal.css';
@@ -38,43 +38,6 @@ const formatSize = (bytes) => {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-};
-
-const formatDateMonthYear = (dateStr) => {
-  if (!dateStr) return '';
-  try {
-    const [year, month] = dateStr.split('-');
-    if (!year || !month) return dateStr;
-    const date = new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1);
-    return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-  } catch {
-    return dateStr;
-  }
-};
-
-const formatDuration = (startDate, endDate, currentlyWorking) => {
-  if (!startDate) return '';
-  try {
-    const [startYear, startMonth] = startDate.split('-').map(Number);
-    let endYear, endMonth;
-    if (currentlyWorking || !endDate) {
-      const now = new Date();
-      endYear = now.getFullYear();
-      endMonth = now.getMonth() + 1;
-    } else {
-      [endYear, endMonth] = endDate.split('-').map(Number);
-    }
-    const months = (endYear - startYear) * 12 + (endMonth - startMonth) + 1;
-    if (months <= 0) return '';
-    const yrs = Math.floor(months / 12);
-    const remMonths = months % 12;
-    const parts = [];
-    if (yrs > 0) parts.push(`${yrs} yr${yrs > 1 ? 's' : ''}`);
-    if (remMonths > 0) parts.push(`${remMonths} mo${remMonths > 1 ? 's' : ''}`);
-    return parts.join(' ');
-  } catch {
-    return '';
-  }
 };
 
 
@@ -1408,7 +1371,7 @@ function EditSection({ id, title, note, onSave, saveLabel = 'Save changes', savi
       </div>
       {mode === 'locked' && <p className="pf-edit-section__note">Editing is locked for this section.</p>}
       {mode === 'approval' && <p className="pf-edit-section__note">Changes need approval before appearing on your profile.</p>}
-      {!!pending.length && <p className="pf-edit-section__note" role="status">Pending approval ? {pending.length} {pending.length === 1 ? 'request' : 'requests'}</p>}
+      {!!pending.length && <p className="pf-edit-section__note" role="status">Pending approval · {pending.length} {pending.length === 1 ? 'request' : 'requests'}</p>}
       {note && <p className="pf-edit-section__note">{note}</p>}
       <fieldset className="pf-edit-policy-fields" disabled={mode === 'locked'}><div className="pf-edit-fields">{children}</div></fieldset>
       {onSave && (
@@ -1437,7 +1400,7 @@ function ProfileChangeRequests({ state, error, reload }) {
     <summary>Profile change requests</summary>
     {actionError && <p role="alert">{actionError}</p>}
     {requests.map(request => <details key={request.id}>
-      <summary>{sectionLabels[request.section]} ? {request.status === 'pending' ? 'Pending approval' : request.status} ? {new Date(request.createdAt).toLocaleDateString()}</summary>
+      <summary>{sectionLabels[request.section]} · {request.status === 'pending' ? 'Pending approval' : request.status} · {new Date(request.createdAt).toLocaleDateString()}</summary>
       <ChangeComparison request={request} />
       {request.note && <p>{request.note}</p>}
       {request.status === 'conflict' && <p>Withdraw this request and edit the current values to submit it again.</p>}

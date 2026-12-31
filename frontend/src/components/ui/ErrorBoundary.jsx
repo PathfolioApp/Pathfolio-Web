@@ -132,7 +132,7 @@ export class ErrorBoundary extends React.Component {
           </button>
           <button
             type="button"
-            onClick={() => { window.location.href = '/dashboard'; }}
+            onClick={() => { window.location.href = '/'; }}
             style={{
               border: 'none',
               borderRadius: 8,

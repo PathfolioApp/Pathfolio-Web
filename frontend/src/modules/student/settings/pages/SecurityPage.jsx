@@ -83,12 +83,12 @@ function AccountSessions() {
   return <section className="pf-settings-card pf-session-card">
     <SettingsCardHeading icon={ShieldCheck} title="Active sessions" description="Review where you are signed in and revoke access from a device." />
     {error && <p role="alert">{error} <Button variant="secondary" onClick={() => setRevision(value => value + 1)}>Try again</Button></p>}
-    {!sessions && !error && <p role="status">Loading sessions?</p>}
+    {!sessions && !error && <p role="status">Loading sessions...</p>}
     {sessions?.length === 0 && <p>No active sessions.</p>}
     {sessions?.map(session => <div className="pf-session-row" key={session.id}>
       <div><strong>{session.current ? 'This session' : 'Other session'}</strong>
         <small>{session.userAgent || 'Device information unavailable'}</small>
-        <small>Signed in {new Date(session.createdAt).toLocaleString()} ? Expires {new Date(session.expiresAt).toLocaleString()}</small>
+        <small>Signed in {new Date(session.createdAt).toLocaleString()} · Expires {new Date(session.expiresAt).toLocaleString()}</small>
       </div>
       <Button variant="secondary" loading={busy === session.id} onClick={() => revoke(session)}>{session.current ? 'Sign out' : 'Revoke session'}</Button>
     </div>)}

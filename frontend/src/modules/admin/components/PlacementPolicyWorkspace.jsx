@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck, Save, RotateCcw, Plus, Trash2,
-  CheckCircle2, XCircle, AlertTriangle, Sparkles, Layers, FileCheck2
+  CheckCircle2, XCircle, Sparkles, Layers, FileCheck2
 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
-import { EmptyState } from '../../../components/ui/EmptyState';
 import { adminApi } from '../adminApi';
 import { recruitmentApi } from '../recruitmentApi';
 import './PlacementPolicyWorkspace.css';

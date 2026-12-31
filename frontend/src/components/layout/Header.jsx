@@ -21,6 +21,7 @@ export function Header() {
 
   const closeOnEscape = (event) => {
     if (event.key !== 'Escape') return;
+    if (!menuOpen && !portalOpen) return;
     setMenuOpen(false);
     setPortalOpen(false);
     if (menuOpen) menuToggleRef.current?.focus();

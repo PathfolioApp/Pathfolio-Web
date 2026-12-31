@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { Button } from './Button';
 import './Modal.css';
 
 export function Modal({ isOpen, onClose, title, children, footer, className = '', maxWidth }) {

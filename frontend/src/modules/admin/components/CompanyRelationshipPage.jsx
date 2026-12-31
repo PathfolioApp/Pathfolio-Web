@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Building2, MessageSquare, Users, FileText, History, BarChart3,
-  BriefcaseBusiness, Send, Sparkles, CalendarRange
+  Building2, MessageSquare, Sparkles, CalendarRange
 } from 'lucide-react';
 import { adminApi } from '../adminApi';
 import { recruitmentApi } from '../recruitmentApi';
@@ -9,10 +8,10 @@ import { Button } from '../../../components/ui/Button';
 import { AdminModal as Modal } from './AdminDialogs';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { StatusBadge } from '../../../components/ui/Badge';
-import { Empty } from '../utils/adminHelpers';
+import { Empty, safeHref } from '../utils/adminHelpers';
 import {
   EngagementStatusBadge, ScoreBreakdown, ScoreChip, RecommendationBadge,
-  AiLabel, AiUnavailable, formatDate, formatDateTime
+  AiUnavailable, formatDate, formatDateTime
 } from './RecruitmentUI';
 
 /**
@@ -80,7 +79,7 @@ export function CompanyRelationshipPage({ companyId, onBack }) {
           <div>
             <h2 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontSize: '1.4rem', fontWeight: 500 }}>{company.name}</h2>
             <p className="pf-rec-company-card__meta">
-              {company.website && <a href={company.website} target="_blank" rel="noreferrer">{company.website}</a>}
+              {company.website && safeHref(company.website) && <a href={safeHref(company.website)} target="_blank" rel="noopener noreferrer">{company.website}</a>}
               {company.website && ' · '}{jobs.length} job post(s) · {engagements.length} engagement(s)
               {recommendation && <> · priority <b>{recommendation.score}/100</b></>}
             </p>
