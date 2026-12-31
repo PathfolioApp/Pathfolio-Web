@@ -457,7 +457,14 @@ export function LandingPage() {
             <div className="pf-team-grid">
               {TEAM_MEMBERS.map((member) => (
                 <article key={member.name} className="pf-team-card">
-                  <div className="pf-team-card__avatar">
+                  <a
+                    className="pf-team-card__avatar"
+                    href={member.socials.github}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${member.name} on GitHub`}
+                    style={{ display: 'block' }}
+                  >
                     <img
                       src={member.image}
                       alt={member.name}
@@ -468,7 +475,7 @@ export function LandingPage() {
                         }
                       }}
                     />
-                  </div>
+                  </a>
                   <h3 className="pf-team-card__name">{member.name}</h3>
                   <p className="pf-team-card__role">{member.role}</p>
                   <p className="pf-team-card__bio">{member.bio}</p>
