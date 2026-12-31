@@ -62,6 +62,7 @@ export function Footer({ compact = false, minimal = false } = {}) {
               <li><Link to="/#how-it-works">How it works</Link></li>
               <li><Link to="/#your-journey">Your journey</Link></li>
               <li><Link to="/#meet-the-team">Meet the team</Link></li>
+              <li><Link to="/changelog">Changelog</Link></li>
               <li><Link to="/onboarding">Begin your journey</Link></li>
               {!loading && <li><Link to={studentDestination}>{studentLabel}</Link></li>}
             </ul>

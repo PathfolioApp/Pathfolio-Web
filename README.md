@@ -104,7 +104,7 @@
 
 ### Android App (`in.potenfyr.pathfolio`)
 
-Built with Flutter 3.38.9, Dart 3.10, and Material 3 featuring a compact icon-only floating glass navigation dock, horizontal swipe transitions (`PageView`), **System / Light / Dark** modes with four editorial color palettes (**Forest**, **Monochrome**, **Midnight**, **Espresso**), smart email-first Sign-In, subtle **Holiday** app icon switcher, focus timers with Android 16 live status-bar promotion, **Shorebird OTA** readiness (`mobile/shorebird.yaml`), and full-stack **Announcements** with 5 emoji reactions (`👍`, `🎉`, `❤️`, `🔥`, `👏`), comments, push notifications, and admin targeting (pan-college, courses, departments, batches, roles, and roll number ranges).
+Built with Flutter 3.38.9, Dart 3.10, and Material 3 featuring a compact icon-only floating glass navigation dock, horizontal swipe transitions (`PageView`), **System / Light / Dark** modes with four editorial color palettes (**Forest**, **Monochrome**, **Midnight**, **Espresso**), smart email-first Sign-In, focus timers with Android 16 live status-bar promotion, **Shorebird OTA** readiness (`mobile/shorebird.yaml`), and full-stack **Announcements** with 5 emoji reactions (`👍`, `🎉`, `❤️`, `🔥`, `👏`), comments, push notifications, and admin targeting (pan-college, courses, departments, batches, roles, and roll number ranges).
 
 <table>
   <tr>

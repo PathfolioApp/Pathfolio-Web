@@ -1,0 +1,109 @@
+.pf-changelog-page {
+  min-height: 100vh;
+  background: var(--bg-page, #fbf9f5);
+  color: var(--text-primary, #18201c);
+  display: flex;
+  flex-direction: column;
+}
+
+.pf-changelog-inner {
+  flex: 1;
+  max-width: 820px;
+  padding: 40px 20px 64px;
+}
+
+.pf-changelog-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--color-primary, #264e36);
+  text-decoration: none;
+  margin-bottom: 24px;
+}
+
+.pf-changelog-back:hover {
+  text-decoration: underline;
+}
+
+.pf-changelog-header {
+  margin-bottom: 32px;
+}
+
+.pf-changelog-pill {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-primary-light, #ebf3ed);
+  color: var(--color-primary, #264e36);
+  margin-bottom: 10px;
+}
+
+.pf-changelog-header h1 {
+  font-family: var(--font-serif, 'Newsreader', Georgia, serif);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  line-height: 1.1;
+  margin: 0 0 8px;
+}
+
+.pf-changelog-header p {
+  margin: 0;
+  color: var(--text-secondary, #48544f);
+  font-size: 1rem;
+}
+
+.pf-changelog-list {
+  display: grid;
+  gap: 18px;
+}
+
+.pf-changelog-card {
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-subtle, #e8e3d8);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(24, 32, 28, 0.035));
+}
+
+.pf-changelog-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.pf-changelog-card-head h2 {
+  font-family: var(--font-serif, 'Newsreader', Georgia, serif);
+  font-size: 1.45rem;
+  margin: 0;
+}
+
+.pf-changelog-tag {
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-tag, #f1ece3);
+  color: var(--text-secondary, #48544f);
+}
+
+.pf-changelog-summary {
+  margin: 0 0 12px;
+  color: var(--text-secondary, #48544f);
+  font-size: 0.94rem;
+}
+
+.pf-changelog-card ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}

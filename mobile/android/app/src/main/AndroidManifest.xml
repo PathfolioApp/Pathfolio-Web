@@ -43,18 +43,6 @@
                 <data android:scheme="pathfolio" android:host="signin"/>
             </intent-filter>
         </activity>
-        <activity-alias
-            android:name=".MainActivityHoliday"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@drawable/ic_launcher_holiday"
-            android:label="Pathfolio"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-        </activity-alias>
         <service android:name=".PathfolioMessagingService" android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT"/>

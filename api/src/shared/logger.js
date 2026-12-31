@@ -33,7 +33,7 @@ const useJson = () => String(process.env.LOG_FORMAT || '').toLowerCase() === 'js
 const useColors = () => {
   if (useJson() || process.env.NO_COLOR !== undefined) return false;
   if (process.env.FORCE_COLOR !== undefined) return process.env.FORCE_COLOR !== '0';
-  return Boolean(process.stdout && process.stdout.isTTY);
+  return true;
 };
 
 const ANSI = {
@@ -83,8 +83,9 @@ function redactUrl(rawUrl) {
 }
 
 function formatTime() {
-  // Full ISO timestamp with explicit IST (+05:30) offset.
-  return `${new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 23)}+05:30`;
+  // Compact MM-DD HH:mm:ss timestamp in IST (+05:30).
+  const ist = new Date(Date.now() + 330 * 60 * 1000).toISOString();
+  return `${ist.slice(5, 10)} ${ist.slice(11, 19)}`;
 }
 
 function currentContext() {
@@ -106,15 +107,13 @@ function write(stream, level, scope, args) {
     }));
     return;
   }
-  const timeTag = colorize(formatTime(), ANSI.gray);
+  const apiBadge = colorize('[API]', ANSI.bold, ANSI.cyan);
+  const timeTag = colorize(`[${formatTime()}]`, ANSI.gray);
   const ipTag = colorize(`[${ip || '-'}]`, ANSI.blue);
-  const reqTag = requestId && requestId !== '-' ? colorize(`[${requestId}]`, ANSI.dim) : null;
   const typeTag = colorize(`[${level.toUpperCase().padEnd(5, ' ')}]`, ANSI.bold, LEVEL_COLOR[level] || ANSI.green);
   const sep = colorize('|', ANSI.gray);
   const scopePrefix = scope && scope !== 'app' ? colorize(`[${scope.toLowerCase()}]`, ANSI.cyan) : null;
-  const parts = [timeTag, typeTag, ipTag];
-  if (reqTag) parts.push(reqTag);
-  parts.push(sep);
+  const parts = [apiBadge, timeTag, ipTag, typeTag, sep];
   if (scopePrefix) parts.push(scopePrefix);
   stream(...parts, ...safeArgs);
 }

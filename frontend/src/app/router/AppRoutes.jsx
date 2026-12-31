@@ -6,6 +6,7 @@ import { RequireAuth, RequireRole, RequirePermission, GuestRoute, OnboardingRout
 import { LoadingScreen } from './guards';
 
 import { LandingPage } from '../../modules/public/pages/LandingPage';
+import { ChangelogPage } from '../../modules/public/pages/ChangelogPage';
 import { PrivacyPolicyPage, TermsPage, CookiePolicyPage } from '../../modules/public/pages/PolicyPages';
 import { NotFoundPage } from '../../modules/public/pages/NotFoundPage';
 import { PublicProfilePage } from '../../modules/public/pages/PublicProfilePage';
@@ -60,6 +61,7 @@ export function AppRoutes() {
       <Routes>
       {/* Public */}
       <Route path="/" element={<LandingPage />} />
+      <Route path="/changelog" element={<ChangelogPage />} />
       <Route path="/p/:token" element={<PublicProfilePage />} />
       <Route path="/privacy" element={<PrivacyPolicyPage />} />
       <Route path="/terms" element={<TermsPage />} />

@@ -13,11 +13,11 @@ class AppUpdateController extends ChangeNotifier {
     FlutterSecureStorage? storage,
     this.currentBuild = const int.fromEnvironment(
       'PATHFOLIO_BUILD',
-      defaultValue: 15,
+      defaultValue: 16,
     ),
     this.currentVersion = const String.fromEnvironment(
       'PATHFOLIO_VERSION',
-      defaultValue: '1.0.14',
+      defaultValue: '1.0.15',
     ),
   }) : _storage = storage ?? const FlutterSecureStorage();
 

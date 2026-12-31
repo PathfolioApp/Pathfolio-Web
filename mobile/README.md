@@ -31,11 +31,10 @@ Run **Android APK and App Bundle** with the next version code. With publication 
 
 The app accepts password reset and verification codes from email. To open email links directly in the app, the site must serve an Android asset association for `in.potenfyr.pathfolio` and the production signing certificate fingerprint. Until then, users can paste the token from the link into the app.
 
-## Appearance, Themes & App Icon
+## Appearance & Themes
 
 - Default brightness follows the device **System** theme across Sign-In and all screens, with manual **Light / Dark** switching in **More → Appearance** and **Settings**.
 - Four editorial color palettes are available: **Forest** (default), **Monochrome** (black & white), **Midnight** (slate-indigo), and **Espresso** (warm archival sepia).
-- Users can toggle between the **Classic** launcher icon and a subtle **Holiday** icon variant (with a delicate gold sparkle accent) inside **More → App icon**.
 
 ## Focus Timers & Live Status Bar Pill
 

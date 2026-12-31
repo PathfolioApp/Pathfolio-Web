@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -14,7 +13,6 @@ import 'updates.dart';
 
 const opportunities = '/api/opportunities';
 const _bookmarksKey = 'pathfolio.saved_jobs.v1';
-const _iconChannel = MethodChannel('pathfolio/icon');
 const allowedAnnouncementReactions = ['👍', '🎉', '❤️', '🔥', '👏'];
 
 BadgeTone statusTone(String status) {
@@ -1575,7 +1573,6 @@ class More extends StatelessWidget {
               AccentThemePicker(controller: themeCtrl),
             ],
           ),
-        const _AppIconPicker(),
         SectionGroup(
           title: 'Tools & prep',
           children: [
@@ -2589,192 +2586,6 @@ class _CommentsSheetState extends State<_CommentsSheet> {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AppIconPicker extends StatefulWidget {
-  const _AppIconPicker();
-
-  @override
-  State<_AppIconPicker> createState() => _AppIconPickerState();
-}
-
-class _AppIconPickerState extends State<_AppIconPicker> {
-  String current = 'classic';
-  bool switching = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _iconChannel
-        .invokeMethod<String>('getIcon')
-        .then((v) {
-          if (mounted && (v == 'holiday' || v == 'classic')) {
-            setState(() => current = v!);
-          }
-        })
-        .catchError((Object _) {});
-  }
-
-  Future<void> choose(String icon) async {
-    if (icon == current || switching) return;
-    setState(() => switching = true);
-    try {
-      final ok =
-          await _iconChannel.invokeMethod<bool>('setIcon', {'icon': icon}) ??
-          false;
-      if (mounted) {
-        setState(() => current = icon);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              ok
-                  ? (icon == 'holiday'
-                        ? 'Holiday icon enabled! Your launcher updates shortly.'
-                        : 'Classic icon restored.')
-                  : 'App icon preference saved.',
-            ),
-          ),
-        );
-      }
-    } catch (_) {
-      if (mounted) setState(() => current = icon);
-    } finally {
-      if (mounted) setState(() => switching = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Surface(
-      title: 'App icon',
-      subtitle: 'Classic or subtle New Year sparkle',
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _IconOptionTile(
-                selected: current == 'classic',
-                title: 'Classic',
-                subtitle: 'Default mark',
-                preview: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.asset(
-                    'assets/icon.png',
-                    width: 38,
-                    height: 38,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-                onTap: () => choose('classic'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _IconOptionTile(
-                selected: current == 'holiday',
-                title: 'Holiday',
-                subtitle: 'Subtle sparkle',
-                preview: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.asset(
-                        'assets/icon.png',
-                        width: 38,
-                        height: 38,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                    Positioned(
-                      right: -3,
-                      top: -3,
-                      child: Container(
-                        width: 15,
-                        height: 15,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: Color(0xff1f422e),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.auto_awesome,
-                          color: Color(0xffdfbe76),
-                          size: 10,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                onTap: () => choose('holiday'),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _IconOptionTile extends StatelessWidget {
-  const _IconOptionTile({
-    required this.selected,
-    required this.title,
-    required this.subtitle,
-    required this.preview,
-    required this.onTap,
-  });
-
-  final bool selected;
-  final String title;
-  final String subtitle;
-  final Widget preview;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = pfColors(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: selected ? c.primaryContainer : c.subtle,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? c.primary.withValues(alpha: 0.45) : c.border,
-          ),
-        ),
-        child: Row(
-          children: [
-            preview,
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );
