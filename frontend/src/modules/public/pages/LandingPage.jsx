@@ -46,7 +46,7 @@ const TEAM_MEMBERS = [
     bio: 'Shapes the student onboarding journey, editorial interface, and portfolio experience.',
     image: '/images/team/akarshan.svg',
     socials: {
-      linkedin: 'https://www.linkedin.com',
+      linkedin: 'https://www.linkedin.com/in/akarshan-gupta-455331258/',
       github: 'https://github.com',
       instagram: 'https://www.instagram.com'
     }
@@ -57,7 +57,7 @@ const TEAM_MEMBERS = [
     bio: 'Leads backend architecture, Flutter Android app delivery, and release automation.',
     image: '/images/team/ashutosh.svg',
     socials: {
-      linkedin: 'https://www.linkedin.com',
+      linkedin: 'https://www.linkedin.com/in/ashutosh-das04/',
       github: 'https://github.com/dashutosh04',
       instagram: 'https://www.instagram.com'
     }
@@ -68,7 +68,7 @@ const TEAM_MEMBERS = [
     bio: 'Builds role-based portal endpoints, eligibility checks, and database workflows.',
     image: '/images/team/ayman.svg',
     socials: {
-      linkedin: 'https://www.linkedin.com',
+      linkedin: 'https://www.linkedin.com/in/ayman-jamal7/',
       github: 'https://github.com',
       instagram: 'https://www.instagram.com'
     }
@@ -79,7 +79,7 @@ const TEAM_MEMBERS = [
     bio: 'Crafts the calm academic design tokens, typography hierarchy, and responsive layouts.',
     image: '/images/team/amrit.svg',
     socials: {
-      linkedin: 'https://www.linkedin.com',
+      linkedin: 'https://www.linkedin.com/in/aamriitt/',
       github: 'https://github.com',
       instagram: 'https://www.instagram.com'
     }
@@ -90,7 +90,7 @@ const TEAM_MEMBERS = [
     bio: 'Drives end-to-end verification, placement workflow audits, and deployment reliability.',
     image: '/images/team/aman.svg',
     socials: {
-      linkedin: 'https://www.linkedin.com',
+      linkedin: 'https://www.linkedin.com/in/agarwalaman598/',
       github: 'https://github.com',
       instagram: 'https://www.instagram.com'
     }
