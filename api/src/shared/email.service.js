@@ -21,6 +21,68 @@ function getTransporter(config) {
   return transporter;
 }
 
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[ch]));
+}
+
+function renderEmailLayout({ eyebrow, title, greeting, bodyHtml, ctaLabel, ctaUrl, expiryNote, footerNote }) {
+  const safeUrl = escapeHtml(ctaUrl);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F6F3EC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1D2420;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F6F3EC;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#FFFFFF;border:1px solid #E4DFD3;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(29,36,32,0.06);">
+          <tr>
+            <td style="background-color:#264E36;padding:24px 32px;">
+              <span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;color:#FBF9F5;letter-spacing:-0.01em;">Pathfolio<span style="color:#A7C7B2;">App</span></span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px;">
+              <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#3F6E52;">${escapeHtml(eyebrow)}</p>
+              <h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.25;font-weight:600;color:#1D2420;">${escapeHtml(title)}</h1>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#34403A;">${escapeHtml(greeting)}</p>
+              <div style="font-size:15px;line-height:1.6;color:#34403A;">${bodyHtml}</div>
+              <table role="presentation" cellspacing="0" cellpadding="0" style="margin:28px 0 22px;">
+                <tr>
+                  <td style="border-radius:10px;background-color:#264E36;">
+                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:10px;">${escapeHtml(ctaLabel)}</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:#5C6861;">${escapeHtml(expiryNote)}</p>
+              <div style="padding:14px 16px;background-color:#FBF9F5;border:1px solid #EAE5D9;border-radius:10px;">
+                <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#5C6861;">Button not working? Copy and paste this link:</p>
+                <p style="margin:0;font-size:12px;line-height:1.45;word-break:break-all;color:#264E36;">${safeUrl}</p>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 32px;background-color:#FBF9F5;border-top:1px solid #EAE5D9;">
+              <p style="margin:0;font-size:12px;line-height:1.5;color:#6E7872;">${escapeHtml(footerNote)}</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
 class EmailService {
   isConfigured(config) { return Boolean(config?.smtp?.configured); }
 
@@ -28,16 +90,29 @@ class EmailService {
     if (!this.isConfigured(config)) throw new Error('Email delivery is not configured.');
     const url = new URL('/reset-password', config.clientOrigins[0]);
     url.hash = 'token=' + encodeURIComponent(token);
+    const link = url.toString();
     await getTransporter(config).sendMail({
       from: config.smtp.from || config.smtp.user,
       to,
       subject: 'Reset your PathfolioApp password',
       text: [
         'We received a request to reset your PathfolioApp password.',
-        url.toString(),
+        '',
+        link,
+        '',
         `This link is valid for ${config.passwordResetMinutes} minutes and works once.`,
-        'If you did not request this reset, you can ignore this email.'
-      ].join('\n')
+        'If you did not request this reset, you can safely ignore this email.'
+      ].join('\n'),
+      html: renderEmailLayout({
+        eyebrow: 'Account Security',
+        title: 'Reset your password',
+        greeting: 'Hello,',
+        bodyHtml: '<p style="margin:0;">We received a request to reset the password for your PathfolioApp account. Click the button below to choose a new password.</p>',
+        ctaLabel: 'Reset password',
+        ctaUrl: link,
+        expiryNote: `This link expires in ${config.passwordResetMinutes} minute(s) and can only be used once.`,
+        footerNote: 'If you did not request a password reset, you can safely ignore this email—your password will remain unchanged.'
+      })
     });
   }
 
@@ -64,14 +139,16 @@ class EmailService {
         '',
         'If you did not start this registration you can ignore this email.'
       ].join('\n'),
-      html: [
-        '<div style="font-family:Georgia,serif;max-width:520px;margin:0 auto;padding:24px">',
-        '<h2 style="color:#264e36">Verify your PathfolioApp account</h2>',
-        `<p>Confirm this email address belongs to roll number <b>${rollNumber}</b> by opening the link below.</p>`,
-        `<p style="margin:24px 0"><a href="${url}" style="background:#264e36;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none">Verify my email</a></p>`,
-        `<p style="color:#687">The link expires in ${minutes} minute(s). If you did not start this registration you can ignore this email.</p>`,
-        '</div>'
-      ].join('\n')
+      html: renderEmailLayout({
+        eyebrow: 'Institutional Verification',
+        title: 'Verify your PathfolioApp account',
+        greeting: 'Welcome to PathfolioApp,',
+        bodyHtml: `<p style="margin:0;">Confirm that this email address belongs to roll number <strong>${escapeHtml(rollNumber)}</strong> to finish creating your student profile.</p>`,
+        ctaLabel: 'Verify my email',
+        ctaUrl: url,
+        expiryNote: `This verification link expires in ${minutes} minute(s).`,
+        footerNote: 'If you did not start this registration, you can safely ignore this email.'
+      })
     });
     return { sent: true, url };
   }

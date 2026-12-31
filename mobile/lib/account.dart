@@ -6,6 +6,7 @@ import 'onboarding.dart';
 import 'ui.dart';
 
 const authChannel = MethodChannel('pathfolio/auth');
+const pendingEmailLinkKey = 'pathfolio.pending_email_link';
 
 const email = FieldSpec(
   'email',
@@ -40,6 +41,7 @@ class _SignInState extends State<SignIn> {
   bool firebaseAvailable = false;
   bool busy = false;
   String? googleError;
+  String? linkStatus;
 
   @override
   void initState() {
@@ -74,6 +76,64 @@ class _SignInState extends State<SignIn> {
     } catch (error) {
       if (mounted) {
         setState(() => googleError = error.toString());
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> requestEmailSignInLink() async {
+    final emailCtrl = TextEditingController();
+    final targetEmail = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign in with email link'),
+        content: TextField(
+          controller: emailCtrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'Institutional email',
+            hintText: '2024cs101@kiit.ac.in',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, emailCtrl.text.trim()),
+            child: const Text('Send link'),
+          ),
+        ],
+      ),
+    );
+    emailCtrl.dispose();
+    if (targetEmail == null || targetEmail.isEmpty) return;
+    setState(() {
+      busy = true;
+      googleError = null;
+      linkStatus = null;
+    });
+    try {
+      await authChannel.invokeMethod<bool>('sendSignInLink', {
+        'email': targetEmail,
+      });
+      await widget.session.storage.write(
+        key: pendingEmailLinkKey,
+        value: targetEmail.toLowerCase(),
+      );
+      if (mounted) {
+        setState(
+          () => linkStatus =
+              'Sign-in link sent to $targetEmail. Open it on this device to sign in.',
+        );
+      }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(
+          () => googleError = error.message ?? 'Unable to send sign-in link.',
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -161,6 +221,10 @@ class _SignInState extends State<SignIn> {
                     },
                   ),
                   if (firebaseAvailable) ...[
+                    if (linkStatus != null) ...[
+                      const SizedBox(height: 8),
+                      Text(linkStatus!, style: const TextStyle(color: forest)),
+                    ],
                     if (googleError != null) ...[
                       const SizedBox(height: 8),
                       Text(
@@ -174,6 +238,11 @@ class _SignInState extends State<SignIn> {
                       child: Text(
                         busy ? 'Signing in…' : 'Continue with Google',
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: busy ? null : requestEmailSignInLink,
+                      child: const Text('Sign in with email link'),
                     ),
                   ],
                   TextButton(
@@ -208,6 +277,103 @@ class _SignInState extends State<SignIn> {
         ),
       ),
     ),
+  );
+}
+
+class EmailLinkSignInScreen extends StatefulWidget {
+  const EmailLinkSignInScreen(this.session, this.link, {super.key});
+  final Session session;
+  final String link;
+
+  @override
+  State<EmailLinkSignInScreen> createState() => _EmailLinkSignInScreenState();
+}
+
+class _EmailLinkSignInScreenState extends State<EmailLinkSignInScreen> {
+  final emailCtrl = TextEditingController();
+  bool busy = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _tryAutoComplete();
+  }
+
+  @override
+  void dispose() {
+    emailCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _tryAutoComplete() async {
+    final saved = await widget.session.storage.read(key: pendingEmailLinkKey);
+    if (saved == null || saved.isEmpty) {
+      if (mounted) setState(() => busy = false);
+      return;
+    }
+    await _complete(saved);
+  }
+
+  Future<void> _complete(String emailAddress) async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final idToken = await authChannel.invokeMethod<String>(
+        'signInWithEmailLink',
+        {'email': emailAddress.trim(), 'link': widget.link},
+      );
+      if (idToken == null || idToken.isEmpty) {
+        throw const ApiException('Sign-in link did not return a token.');
+      }
+      await widget.session.storage.delete(key: pendingEmailLinkKey);
+      await widget.session.adoptFirebaseToken(idToken);
+      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => error = e.message ?? 'Sign-in link failed.');
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Screen(
+    title: 'Complete sign-in',
+    children: [
+      Surface(
+        children: [
+          if (busy)
+            const Center(child: CircularProgressIndicator())
+          else ...[
+            if (error != null) ...[
+              Text(error!, style: const TextStyle(color: Color(0xFFB3261E))),
+              const SizedBox(height: 12),
+            ],
+            const Text('Enter your email address to complete sign-in.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Institutional email',
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () {
+                final v = emailCtrl.text.trim();
+                if (v.isNotEmpty) _complete(v);
+              },
+              child: const Text('Sign in'),
+            ),
+          ],
+        ],
+      ),
+    ],
   );
 }
 

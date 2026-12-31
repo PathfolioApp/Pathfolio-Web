@@ -6,8 +6,13 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendEmailVerification,
+  sendSignInLinkToEmail,
+  isSignInWithEmailLink,
+  signInWithEmailLink,
   signOut as firebaseSignOut
 } from 'firebase/auth';
+
+const EMAIL_LINK_STORAGE_KEY = 'pathfolio_email_link_address';
 
 const firebaseConfig = {
   apiKey: (import.meta.env.VITE_FIREBASE_API_KEY || '').trim(),
@@ -57,6 +62,49 @@ export async function signUpWithFirebaseEmail(email, password) {
   const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
   await sendEmailVerification(credential.user);
   return { email: credential.user.email, verificationSent: true };
+}
+
+export async function sendEmailSignInLink(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    throw new Error('Enter a valid email address first.');
+  }
+  const auth = getFirebaseAuth();
+  const actionCodeSettings = {
+    url: `${window.location.origin}/signin`,
+    handleCodeInApp: true
+  };
+  await sendSignInLinkToEmail(auth, normalized, actionCodeSettings);
+  try {
+    window.localStorage.setItem(EMAIL_LINK_STORAGE_KEY, normalized);
+  } catch { /* ignore storage errors */ }
+  return normalized;
+}
+
+export function isEmailSignInLink(url = window.location.href) {
+  if (!isFirebaseAuthConfigured()) return false;
+  return isSignInWithEmailLink(getFirebaseAuth(), url);
+}
+
+export function getSavedEmailLinkAddress() {
+  try {
+    return window.localStorage.getItem(EMAIL_LINK_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export async function completeEmailSignInLink(emailOverride, url = window.location.href) {
+  const auth = getFirebaseAuth();
+  const email = String(emailOverride || getSavedEmailLinkAddress()).trim().toLowerCase();
+  if (!email) {
+    throw Object.assign(new Error('Enter your email address to complete sign-in.'), { code: 'email_required' });
+  }
+  const credential = await signInWithEmailLink(auth, email, url);
+  try {
+    window.localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
+  } catch { /* ignore */ }
+  return credential.user.getIdToken(true);
 }
 
 export async function signOutFirebase() {

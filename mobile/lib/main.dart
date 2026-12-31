@@ -145,8 +145,31 @@ class _PathfolioAppState extends State<PathfolioApp>
         link.host != Uri.parse(webOrigin).host) {
       return;
     }
+    if (handledLink == link.toString()) return;
+    if (link.path == '/signin') {
+      unawaited(
+        authChannel
+            .invokeMethod<bool>('isSignInLink', {'link': link.toString()})
+            .then((isLink) {
+              if (!mounted || isLink != true) return;
+              handledLink = link.toString();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                navigator.currentState?.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        EmailLinkSignInScreen(widget.session, link.toString()),
+                  ),
+                );
+              });
+              WidgetsBinding.instance.ensureVisualUpdate();
+            })
+            .catchError((Object _) {}),
+      );
+      return;
+    }
     final token = link.queryParameters['token'];
-    if (token == null || token.isEmpty || handledLink == link.toString()) {
+    if (token == null || token.isEmpty) {
       return;
     }
     final type = switch (link.path) {

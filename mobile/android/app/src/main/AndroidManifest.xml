@@ -30,6 +30,7 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="pathfolio.potenfyr.in"/>
+                <data android:path="/signin"/>
                 <data android:path="/reset-password"/>
                 <data android:path="/onboarding/pending-verification"/>
                 <data android:path="/verify-email"/>

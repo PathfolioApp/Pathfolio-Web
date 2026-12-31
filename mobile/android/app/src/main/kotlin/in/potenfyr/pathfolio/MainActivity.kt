@@ -10,6 +10,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.ActionCodeSettings
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.messaging.FirebaseMessaging
@@ -65,6 +66,19 @@ class MainActivity : FlutterActivity() {
                     val email = call.argument<String>("email")?.trim().orEmpty()
                     val password = call.argument<String>("password").orEmpty()
                     signInWithFirebaseEmail(email, password, result)
+                }
+                "sendSignInLink" -> {
+                    val email = call.argument<String>("email")?.trim().orEmpty()
+                    sendFirebaseSignInLink(email, result)
+                }
+                "isSignInLink" -> {
+                    val link = call.argument<String>("link").orEmpty()
+                    result.success(FirebaseApp.getApps(this).isNotEmpty() && link.isNotEmpty() && FirebaseAuth.getInstance().isSignInWithEmailLink(link))
+                }
+                "signInWithEmailLink" -> {
+                    val email = call.argument<String>("email")?.trim().orEmpty()
+                    val link = call.argument<String>("link").orEmpty()
+                    signInWithFirebaseEmailLink(email, link, result)
                 }
                 "signOut" -> {
                     if (FirebaseApp.getApps(this).isNotEmpty()) {
@@ -197,6 +211,57 @@ class MainActivity : FlutterActivity() {
                 if (!user.isEmailVerified) {
                     user.sendEmailVerification()
                     result.error("unverified", "Verify your email address using the link sent to your inbox, then sign in again.", null)
+                    return@addOnCompleteListener
+                }
+                user.getIdToken(true).addOnCompleteListener { tokenTask ->
+                    if (tokenTask.isSuccessful && !tokenTask.result?.token.isNullOrBlank()) {
+                        result.success(tokenTask.result?.token)
+                    } else {
+                        result.error("token", tokenTask.exception?.message ?: "Unable to fetch Firebase ID token.", null)
+                    }
+                }
+            }
+    }
+
+    private fun sendFirebaseSignInLink(email: String, result: MethodChannel.Result) {
+        if (FirebaseApp.getApps(this).isEmpty()) {
+            result.error("unavailable", "Firebase is unavailable in this build.", null)
+            return
+        }
+        if (email.isEmpty()) {
+            result.error("invalid", "Enter your email address.", null)
+            return
+        }
+        val settings = ActionCodeSettings.newBuilder()
+            .setUrl("https://pathfolio.potenfyr.in/signin")
+            .setHandleCodeInApp(true)
+            .setAndroidPackageName(packageName, true, null)
+            .build()
+        FirebaseAuth.getInstance().sendSignInLinkToEmail(email, settings)
+            .addOnCompleteListener { task ->
+                if (task.isSuccessful) result.success(true)
+                else result.error("auth", task.exception?.message ?: "Unable to send sign-in link.", null)
+            }
+    }
+
+    private fun signInWithFirebaseEmailLink(email: String, link: String, result: MethodChannel.Result) {
+        if (FirebaseApp.getApps(this).isEmpty()) {
+            result.error("unavailable", "Firebase is unavailable in this build.", null)
+            return
+        }
+        if (email.isEmpty() || link.isEmpty()) {
+            result.error("invalid", "Email and sign-in link are required.", null)
+            return
+        }
+        FirebaseAuth.getInstance().signInWithEmailLink(email, link)
+            .addOnCompleteListener { authTask ->
+                if (!authTask.isSuccessful) {
+                    result.error("auth", authTask.exception?.message ?: "Invalid or expired sign-in link.", null)
+                    return@addOnCompleteListener
+                }
+                val user = FirebaseAuth.getInstance().currentUser
+                if (user == null) {
+                    result.error("auth", "Firebase user unavailable.", null)
                     return@addOnCompleteListener
                 }
                 user.getIdToken(true).addOnCompleteListener { tokenTask ->
