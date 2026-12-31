@@ -150,7 +150,7 @@ class EmailService {
         ctaUrl: link,
         bannerUrl: attachments.length ? `cid:${BANNER_CID}` : `${origin}/email-banner.png`,
         expiryNote: `This link expires in ${config.passwordResetMinutes} minute(s) and can only be used once.`,
-        footerNote: 'If you did not request a password reset, you can safely ignore this email—your password will remain unchanged.'
+        footerNote: 'If you did not request a password reset, you can safely ignore this email; your password will remain unchanged.'
       })
     });
   }
