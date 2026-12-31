@@ -44,10 +44,11 @@ const TEAM_MEMBERS = [
     name: 'Akarshan Gupta',
     role: 'Product & Frontend',
     bio: 'Shapes the student onboarding journey, editorial interface, and portfolio experience.',
-    image: '/images/team/akarshan.svg',
+    image: 'https://avatars.githubusercontent.com/u/159650602?v=4',
+    fallbackImage: '/images/team/akarshan.svg',
     socials: {
       linkedin: 'https://www.linkedin.com/in/akarshan-gupta-455331258/',
-      github: 'https://github.com',
+      github: 'https://github.com/guptaakarshan',
       instagram: 'https://www.instagram.com'
     }
   },
@@ -55,7 +56,8 @@ const TEAM_MEMBERS = [
     name: 'Ashutosh Das',
     role: 'Full-Stack & Android',
     bio: 'Leads backend architecture, Flutter Android app delivery, and release automation.',
-    image: '/images/team/ashutosh.svg',
+    image: 'https://avatars.githubusercontent.com/u/68150772?v=4',
+    fallbackImage: '/images/team/ashutosh.svg',
     socials: {
       linkedin: 'https://www.linkedin.com/in/ashutosh-das04/',
       github: 'https://github.com/dashutosh04',
@@ -66,10 +68,11 @@ const TEAM_MEMBERS = [
     name: 'Ayman',
     role: 'Backend & API Systems',
     bio: 'Builds role-based portal endpoints, eligibility checks, and database workflows.',
-    image: '/images/team/ayman.svg',
+    image: 'https://avatars.githubusercontent.com/u/221862112?v=4',
+    fallbackImage: '/images/team/ayman.svg',
     socials: {
       linkedin: 'https://www.linkedin.com/in/ayman-jamal7/',
-      github: 'https://github.com',
+      github: 'https://github.com/AymanJamal7',
       instagram: 'https://www.instagram.com'
     }
   },
@@ -77,10 +80,11 @@ const TEAM_MEMBERS = [
     name: 'Amrit',
     role: 'UI/UX & Design',
     bio: 'Crafts the calm academic design tokens, typography hierarchy, and responsive layouts.',
-    image: '/images/team/amrit.svg',
+    image: 'https://avatars.githubusercontent.com/u/138011041?v=4',
+    fallbackImage: '/images/team/amrit.svg',
     socials: {
       linkedin: 'https://www.linkedin.com/in/aamriitt/',
-      github: 'https://github.com',
+      github: 'https://github.com/aamriitt',
       instagram: 'https://www.instagram.com'
     }
   },
@@ -88,10 +92,11 @@ const TEAM_MEMBERS = [
     name: 'Aman',
     role: 'Testing & Operations',
     bio: 'Drives end-to-end verification, placement workflow audits, and deployment reliability.',
-    image: '/images/team/aman.svg',
+    image: 'https://avatars.githubusercontent.com/u/164198944?v=4',
+    fallbackImage: '/images/team/aman.svg',
     socials: {
       linkedin: 'https://www.linkedin.com/in/agarwalaman598/',
-      github: 'https://github.com',
+      github: 'https://github.com/agarwalaman598',
       instagram: 'https://www.instagram.com'
     }
   }
@@ -453,7 +458,16 @@ export function LandingPage() {
               {TEAM_MEMBERS.map((member) => (
                 <article key={member.name} className="pf-team-card">
                   <div className="pf-team-card__avatar">
-                    <img src={member.image} alt={member.name} loading="lazy" />
+                    <img
+                      src={member.image}
+                      alt={member.name}
+                      loading="lazy"
+                      onError={e => {
+                        if (member.fallbackImage && e.currentTarget.src !== member.fallbackImage) {
+                          e.currentTarget.src = member.fallbackImage;
+                        }
+                      }}
+                    />
                   </div>
                   <h3 className="pf-team-card__name">{member.name}</h3>
                   <p className="pf-team-card__role">{member.role}</p>
