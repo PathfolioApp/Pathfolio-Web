@@ -72,11 +72,11 @@
 .pf-admin-logo-upload__text { margin-right: auto; }
 .pf-admin-logo-upload:hover, .pf-admin-logo-upload.is-dragging { border-color: var(--color-primary); color: var(--color-primary); background: var(--color-primary-subtle); }
 .pf-admin-logo-preview { position: relative; display: inline-block; }
-.pf-admin-logo-preview img { display: block; width: 72px; height: 72px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); object-fit: contain; background: #fff; }
+.pf-admin-logo-preview img { display: block; width: 72px; height: 72px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); object-fit: contain; background: var(--bg-surface); }
 .pf-admin-logo-remove { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--border-subtle); border-radius: 50%; padding: 0; background: var(--bg-surface); color: var(--color-error); cursor: pointer; }
 .pf-admin-logo-remove:hover { background: var(--color-error-bg); }
 .pf-admin-company-info { display: flex; align-items: center; gap: 12px; }
-.pf-admin-company-logo { width: 34px; height: 34px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); object-fit: contain; background: #fff; flex-shrink: 0; }
+.pf-admin-company-logo { width: 34px; height: 34px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); object-fit: contain; background: var(--bg-surface); flex-shrink: 0; }
 .pf-admin-company-logo-fallback { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); background: var(--bg-subtle); color: var(--text-faint); flex-shrink: 0; }
 
 /* Attachments */
@@ -136,7 +136,7 @@
   height: 44px;
   border-radius: var(--radius-sm);
   object-fit: contain;
-  background: #ffffff;
+  background: var(--bg-surface);
   border: 1px solid var(--border-soft);
   flex-shrink: 0;
   padding: 2px;
@@ -243,7 +243,7 @@
 /* Match Breakdown Scorecard */
 .pf-admin-jd-breakdown {
   margin: 14px 0 8px;
-  background: var(--bg-subtle, #f9f7f2);
+  background: var(--bg-subtle, var(--bg-subtle));
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
@@ -394,12 +394,12 @@
 }
 .pf-admin-jd-pill--clear {
   background: #f0fdf4;
-  color: #15803d;
+  color: var(--color-success);
   border: 1px solid #dcfce7;
 }
 .pf-admin-jd-pill--warning {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--color-error-bg);
+  color: var(--color-error);
   border: 1px solid #fee2e2;
 }
 .pf-admin-jd-pill--roll {
@@ -413,7 +413,7 @@
   padding: 2px 7px;
 }
 .pf-admin-jd-chips b.pf-chip-success {
-  background: #ecfdf5;
+  background: var(--color-success-bg);
   color: #047857;
   border: 1px solid #a7f3d0;
 }

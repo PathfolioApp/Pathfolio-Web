@@ -26,7 +26,7 @@
 }
 
 .pf-detail-back:hover {
-  color: #142e20;
+  color: var(--text-primary);
   transform: translateX(-2px);
 }
 
@@ -36,7 +36,7 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 24px;
-  border-bottom: 1px solid #e5eae3;
+  border-bottom: 1px solid var(--border-subtle);
   padding-bottom: 22px;
 }
 
@@ -55,7 +55,7 @@
   font-family: var(--font-serif);
   font-size: 1.85rem;
   font-weight: 500;
-  color: #142e20;
+  color: var(--text-primary);
   margin: 0;
   line-height: 1.2;
   letter-spacing: -0.015em;
@@ -95,8 +95,8 @@
   align-items: center;
   gap: 7px;
   border-radius: 8px;
-  background: #173824;
-  color: #ffffff !important;
+  background: var(--color-primary);
+  color: var(--text-on-primary) !important;
   padding: 8px 16px;
   font-size: 0.82rem;
   font-weight: 500;
@@ -107,7 +107,7 @@
 }
 
 .pf-btn-edit-studio:hover {
-  background: #0f2718;
+  background: var(--color-primary);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(20, 46, 32, 0.22);
 }
@@ -116,9 +116,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid #dce4dc;
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--bg-surface);
   color: #233327;
   padding: 8px 14px;
   text-decoration: none;
@@ -130,9 +130,9 @@
 }
 
 .pf-detail-download-btn:hover {
-  background: #f4f7f4;
+  background: var(--bg-subtle);
   border-color: #c9dac9;
-  color: #142e20;
+  color: var(--text-primary);
 }
 
 .pf-detail-more-btn {
@@ -140,17 +140,17 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border: 1px solid #dce4dc;
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: #ffffff;
-  color: #556658;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .pf-detail-more-btn:hover {
-  background: #f4f7f4;
-  color: #142e20;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   border-color: #c9dac9;
 }
 
@@ -172,7 +172,7 @@
 .pf-detail-tabs {
   display: flex;
   gap: 28px;
-  border-bottom: 1px solid #e5eae3;
+  border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 24px;
 }
 
@@ -189,12 +189,12 @@
 }
 
 .pf-detail-tabs button:hover {
-  color: #142e20;
+  color: var(--text-primary);
 }
 
 .pf-detail-tabs button.is-active {
-  border-color: #173824;
-  color: #173824;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 /* Overview Layout */
@@ -206,9 +206,9 @@
 }
 
 .pf-detail-document {
-  border: 1px solid #e5eae3;
+  border: 1px solid var(--border-subtle);
   border-radius: 14px;
-  background: #ffffff;
+  background: var(--bg-surface);
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(24, 32, 28, 0.02), 0 4px 14px rgba(24, 32, 28, 0.015);
 }
@@ -218,15 +218,15 @@
   justify-content: space-between;
   align-items: center;
   padding: 13px 18px;
-  background: #ffffff;
-  border-bottom: 1px solid #e5eae3;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .pf-detail-document-head h2 {
   font-family: var(--font-sans);
   font-size: 0.88rem;
   font-weight: 600;
-  color: #173824;
+  color: var(--color-primary);
   margin: 0;
 }
 
@@ -242,7 +242,7 @@
 
 .pf-detail-document-head a:hover {
   text-decoration: underline;
-  color: #142e20;
+  color: var(--text-primary);
 }
 
 .pf-detail-document iframe {
@@ -264,9 +264,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border: 1px solid #e5eae3;
+  border: 1px solid var(--border-subtle);
   border-radius: 14px;
-  background: #ffffff;
+  background: var(--bg-surface);
   padding: 18px;
   box-shadow: 0 1px 3px rgba(24, 32, 28, 0.02);
 }
@@ -319,8 +319,8 @@
   padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid #d4ded4;
-  background: #ffffff;
-  color: #173824;
+  background: var(--bg-surface);
+  color: var(--color-primary);
   font-size: 0.82rem;
   font-weight: 500;
   cursor: pointer;
@@ -344,9 +344,9 @@
   justify-content: space-between;
   gap: 20px;
   align-items: flex-start;
-  border: 1px solid #e5eae3;
+  border: 1px solid var(--border-subtle);
   border-radius: 16px;
-  background: #ffffff;
+  background: var(--bg-surface);
   padding: 24px 28px;
   box-shadow: 0 1px 3px rgba(24, 32, 28, 0.02), 0 4px 14px rgba(24, 32, 28, 0.015);
 }
@@ -355,14 +355,14 @@
   font-family: var(--font-serif);
   font-size: 2.8rem;
   font-weight: 600;
-  color: #142e20;
+  color: var(--text-primary);
   margin: 4px 0 6px;
   line-height: 1;
 }
 
 .pf-analysis-hero p {
   max-width: 580px;
-  color: #556658;
+  color: var(--text-secondary);
   font-size: 0.84rem;
   line-height: 1.5;
   margin: 0;
@@ -375,7 +375,7 @@
   gap: 6px;
   border: 0;
   border-radius: 8px;
-  background: #173824;
+  background: var(--color-primary);
   color: #fff;
   padding: 9px 15px;
   font-size: 0.8rem;
@@ -387,14 +387,14 @@
 
 .pf-analysis-hero button:hover,
 .pf-open-studio:hover {
-  background: #0f2718;
+  background: var(--color-primary);
 }
 
 .pf-analysis-breakdown {
   margin-top: 16px;
-  border: 1px solid #e5eae3;
+  border: 1px solid var(--border-subtle);
   border-radius: 14px;
-  background: #ffffff;
+  background: var(--bg-surface);
   padding: 20px 24px;
   box-shadow: 0 1px 3px rgba(24, 32, 28, 0.02);
 }
@@ -403,7 +403,7 @@
   font-family: var(--font-serif);
   font-size: 1.15rem;
   font-weight: 500;
-  color: #142e20;
+  color: var(--text-primary);
   margin: 0 0 4px;
 }
 
@@ -418,7 +418,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px solid #edf2ec;
+  border-top: 1px solid var(--border-subtle);
   padding: 11px 0;
   font-size: 0.82rem;
 }
@@ -437,8 +437,8 @@
 }
 
 .pf-analysis-breakdown b.is-review {
-  color: #995b00;
-  background: #fcf4e9;
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
   border: 1px solid #f5dfb8;
 }
 
@@ -446,7 +446,7 @@
   display: grid;
   grid-template-columns: 260px 1fr;
   gap: 14px;
-  border-top: 1px solid #edf2ec;
+  border-top: 1px solid var(--border-subtle);
   padding: 12px 0;
 }
 
@@ -466,7 +466,7 @@
 
 .pf-analysis-finding p {
   margin: 0;
-  color: #556658;
+  color: var(--text-secondary);
   font-size: 0.8rem;
   line-height: 1.45;
 }
@@ -492,7 +492,7 @@
   font-family: var(--font-serif);
   font-weight: 500;
   font-size: 1.45rem;
-  color: #142e20;
+  color: var(--text-primary);
   margin: 0 0 4px;
 }
 
@@ -503,9 +503,9 @@
 }
 
 .pf-detail-section {
-  border: 1px solid #e5eae3;
+  border: 1px solid var(--border-subtle);
   border-radius: 14px;
-  background: #ffffff;
+  background: var(--bg-surface);
   padding: 20px;
   margin-bottom: 16px;
   box-shadow: 0 1px 3px rgba(24, 32, 28, 0.02);
@@ -523,7 +523,7 @@
   font-family: var(--font-serif);
   font-size: 1.05rem;
   font-weight: 500;
-  color: #142e20;
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -544,7 +544,7 @@
 .pf-extracted-grid label {
   display: grid;
   gap: 5px;
-  color: #556658;
+  color: var(--text-secondary);
   font-size: 0.74rem;
   font-weight: 600;
 }
@@ -555,7 +555,7 @@
 .pf-summary-editor {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #dce4dc;
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
   padding: 8px 11px;
   resize: vertical;
@@ -563,7 +563,7 @@
   font-size: 0.82rem;
   color: #152219;
   outline: none;
-  background: #fbfdfb;
+  background: var(--bg-subtle);
   transition: all 0.15s ease;
 }
 
@@ -571,8 +571,8 @@
 .pf-detail-record input:focus,
 .pf-detail-record textarea:focus,
 .pf-summary-editor:focus {
-  background: #ffffff;
-  border-color: #173824;
+  background: var(--bg-surface);
+  border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(23, 56, 36, 0.08);
 }
 
@@ -582,9 +582,9 @@
 }
 
 .pf-detail-record {
-  border: 1px solid #e1e7e0;
+  border: 1px solid var(--border-subtle);
   border-radius: 10px;
-  background: #f8faf8;
+  background: var(--bg-subtle);
   padding: 13px;
 }
 
@@ -597,7 +597,7 @@
 
 .pf-detail-record-head strong {
   font-size: 0.88rem;
-  color: #173824;
+  color: var(--color-primary);
 }
 
 .pf-detail-record p,
@@ -621,8 +621,8 @@
 .pf-skill-groups > div {
   padding: 11px;
   border-radius: 8px;
-  background: #f4f7f4;
-  border: 1px solid #e1e7e0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
 }
 
 .pf-skill-groups b {

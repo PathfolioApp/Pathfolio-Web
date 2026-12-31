@@ -1,0 +1,147 @@
+.pf-appearance {
+  display: grid;
+  gap: 18px;
+}
+
+.pf-appearance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pf-appearance-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.pf-theme-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.pf-theme-segment button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.pf-theme-segment button:hover {
+  color: var(--text-primary);
+}
+
+.pf-theme-segment button.is-active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+.pf-accent-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pf-accent-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 13px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast), transform var(--transition-fast);
+}
+
+.pf-accent-card:hover {
+  border-color: var(--border-accent);
+  background: var(--bg-tag-hover);
+}
+
+.pf-accent-card.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.pf-accent-swatch {
+  width: 100%;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  display: flex;
+  align-items: flex-end;
+  padding: 6px;
+  gap: 5px;
+}
+
+.pf-accent-bar {
+  height: 8px;
+  width: 58%;
+  border-radius: 999px;
+}
+
+.pf-accent-dot {
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+  opacity: 0.45;
+}
+
+.pf-accent-meta {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pf-accent-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pf-accent-check {
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+  .pf-accent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pf-appearance-row {
+    align-items: stretch;
+  }
+  .pf-theme-segment {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+}

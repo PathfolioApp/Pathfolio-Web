@@ -36,9 +36,9 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border: 2px solid #ffffff;
-  background: #173824;
-  color: #ffffff;
+  border: 2px solid var(--bg-surface);
+  background: var(--color-primary);
+  color: var(--text-on-primary);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -46,7 +46,7 @@
 }
 
 .pf-avatar-editor__camera:hover:not(:disabled) {
-  background: #0f2718;
+  background: var(--color-primary-hover);
   transform: scale(1.06);
 }
 
@@ -72,27 +72,27 @@
   padding: 7px 13px;
   font-size: 0.82rem;
   font-weight: 500;
-  color: #173824;
-  background: #ffffff;
-  border: 1px solid #cbd7c8;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-medium);
   border-radius: 6px;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .pf-avatar-editor__btn:hover:not(:disabled) {
-  background: #f0f4f0;
-  border-color: #b5c7b3;
+  background: var(--bg-subtle);
+  border-color: var(--border-accent);
 }
 
 .pf-avatar-editor__btn--danger {
-  color: #b42318;
-  border-color: #f0d0cb;
+  color: var(--color-error);
+  border-color: var(--color-error-border);
 }
 
 .pf-avatar-editor__btn--danger:hover:not(:disabled) {
-  background: #fff5f5;
-  border-color: #e7a89f;
+  background: var(--color-error-bg);
+  border-color: var(--color-error);
 }
 
 .pf-avatar-editor__hint {

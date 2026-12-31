@@ -8,6 +8,9 @@
   --bg-tag: #F1ECE3;
   --bg-tag-hover: #E7E0D3;
   --bg-tag-active: #EAF2EC;
+  --surface: var(--bg-surface);
+  --surface-muted: var(--bg-subtle);
+  --surface-alt: var(--bg-subtle);
 
   /* Forest & Sage Accents */
   --color-primary: #264E36;

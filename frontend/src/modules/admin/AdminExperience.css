@@ -10,13 +10,13 @@
 .pf-admin-page .pf-page-header__title-row { flex-wrap: wrap; gap: 12px; }
 .pf-admin-page .pf-page-header__title { font-size: clamp(1.85rem, 2.6vw, 2.45rem); line-height: 1.17; letter-spacing: -.03em; color: #24362a; overflow-wrap: anywhere; }
 .pf-admin-page .pf-page-header__sub { max-width: 690px; margin-top: 10px; font-size: .88rem; line-height: 1.7; color: #687660; }
-.pf-admin-page .pf-page-header__count { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; padding: 4px 8px; background: #edf3e8; border: 1px solid #dce6d3; border-radius: 9px; font-size: .82rem; line-height: 1.2; color: #5a7850; }
+.pf-admin-page .pf-page-header__count { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; padding: 4px 8px; background: var(--bg-subtle); border: 1px solid #dce6d3; border-radius: 9px; font-size: .82rem; line-height: 1.2; color: #5a7850; }
 .pf-admin-page .pf-page-header__actions { flex-wrap: wrap; flex-shrink: 0; }
 .pf-admin-page .pf-btn, .pf-admin-overlay .pf-btn { min-height: 40px; height: auto; padding-block: 9px; border-radius: 9px; white-space: normal; line-height: 1.4; }
 .pf-admin-page .pf-btn--sm, .pf-admin-overlay .pf-btn--sm { min-height: 36px; padding-block: 7px; }
 .pf-admin-page :is(button, a, input, select, textarea):focus-visible,
 .pf-admin-overlay :is(button, a, input, select, textarea):focus-visible { outline: 2px solid #7b9d71; outline-offset: 3px; }
-.pf-admin-page :is(.pf-admin-panel, .pf-admin-list, .pf-policy-card) { min-width: 0; padding: 24px; border: 1px solid #e1e7dc; border-radius: 16px; background: #fff; box-shadow: 0 3px 16px #2e462905; }
+.pf-admin-page :is(.pf-admin-panel, .pf-admin-list, .pf-policy-card) { min-width: 0; padding: 24px; border: 1px solid #e1e7dc; border-radius: 16px; background: var(--bg-surface); box-shadow: 0 3px 16px #2e462905; }
 .pf-admin-page .pf-admin-single { margin-top: 20px; }
 .pf-admin-page .pf-admin-panel-heading { flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
 .pf-admin-page .pf-admin-panel-heading > div { min-width: 0; }
@@ -45,9 +45,9 @@
 .pf-admin-overlay .pf-admin-attachment-name { flex: 1 1 120px; min-width: 0; }
 .pf-admin-overlay .pf-admin-logo-upload { max-width: 100%; }
 .pf-admin-page .pf-admin-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 11px; line-height: 1.6; font-size: .85rem; }
-.pf-admin-loading { min-height: 180px; display: grid; place-items: center; border: 1px solid #e2e8dc; background: #fff; border-radius: 16px; color: #7c8873; font-size: .9rem; }
+.pf-admin-loading { min-height: 180px; display: grid; place-items: center; border: 1px solid #e2e8dc; background: var(--bg-surface); border-radius: 16px; color: #7c8873; font-size: .9rem; }
 .pf-admin-page .pf-overview-cards { gap: 16px; margin-bottom: 32px; }
-.pf-admin-page .pf-stat-card { min-width: 0; padding: 22px; border: 1px solid #e0e6d9; border-radius: 15px; background: #fff; box-shadow: 0 3px 12px #344a2d04; }
+.pf-admin-page .pf-stat-card { min-width: 0; padding: 22px; border: 1px solid #e0e6d9; border-radius: 15px; background: var(--bg-surface); box-shadow: 0 3px 12px #344a2d04; }
 .pf-admin-page .pf-stat-card__icon { display: grid; place-items: center; flex-shrink: 0; background: #eef4e8; border: 1px solid #e1ead8; color: #6a885b; width: 36px; height: 36px; border-radius: 10px; margin-bottom: 14px; }
 .pf-admin-page .pf-stat-card__value { font-size: 2.1rem; font-family: var(--font-serif); font-weight: 500; color: #354e36; }
 .pf-admin-page .pf-stat-card__label { color: #53674d; font-size: .83rem; }
@@ -65,7 +65,7 @@
 .pf-admin-quick-links small { display: block; margin-top: 5px; font-size: .8rem; line-height: 1.6; font-weight: 400; color: #687660; }
 .pf-admin-page .pf-rec-subnav { display: flex; flex-wrap: wrap; gap: 5px; padding: 5px; border: 1px solid #dfe6d6; border-radius: 12px; background: #f1f5eb; margin-bottom: 22px; }
 .pf-admin-page .pf-rec-subnav button { min-height: 40px; padding: 9px 14px; border: 1px solid transparent; border-radius: 8px; font-size: .82rem; color: #728267; white-space: normal; }
-.pf-admin-page .pf-rec-subnav button.is-active { background: #fff; border-color: #dbe5d0; box-shadow: 0 2px 4px #3c522c0a; color: #4e6e41; }
+.pf-admin-page .pf-rec-subnav button.is-active { background: var(--bg-surface); border-color: #dbe5d0; box-shadow: 0 2px 4px #3c522c0a; color: #4e6e41; }
 .pf-admin-page .pf-rec-company-card { border-color: #e2e8db; border-radius: 13px; padding: 20px; box-shadow: none; margin-top: 16px; }
 .pf-admin-page .pf-rec-company-card__head { flex-wrap: wrap; gap: 14px; min-width: 0; }
 .pf-admin-page .pf-rec-company-card__title { min-width: 0; flex-wrap: wrap; }

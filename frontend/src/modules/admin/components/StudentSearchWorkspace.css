@@ -617,7 +617,7 @@
 }
 
 .pf-student-pill--high {
-  background: #e6f4ea;
+  background: var(--color-success-bg);
   color: #1b5e20;
   font-weight: 600;
   border: 1px solid #c8e6c9;

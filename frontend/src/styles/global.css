@@ -85,6 +85,18 @@ button, input, select, textarea {
   font-size: inherit;
 }
 
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  color: var(--text-primary);
+  background-color: var(--bg-surface);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-faint);
+}
+
 button, a, input, select, textarea { max-width: 100%; }
 p, h1, h2, h3, h4, dd, li, small { overflow-wrap: anywhere; }
 button { min-width: 0; }

@@ -1,7 +1,7 @@
 .pf-changelog-page {
   min-height: 100vh;
-  background: var(--bg-page, #fbf9f5);
-  color: var(--text-primary, #18201c);
+  background: var(--bg-page, var(--bg-subtle));
+  color: var(--text-primary, var(--text-primary));
   display: flex;
   flex-direction: column;
 }
@@ -18,7 +18,7 @@
   gap: 6px;
   font-size: 0.9rem;
   font-weight: 500;
-  color: var(--color-primary, #264e36);
+  color: var(--color-primary, var(--color-primary));
   text-decoration: none;
   margin-bottom: 24px;
 }
@@ -39,8 +39,8 @@
   text-transform: uppercase;
   padding: 4px 10px;
   border-radius: 999px;
-  background: var(--color-primary-light, #ebf3ed);
-  color: var(--color-primary, #264e36);
+  background: var(--color-primary-light, var(--bg-subtle));
+  color: var(--color-primary, var(--color-primary));
   margin-bottom: 10px;
 }
 
@@ -53,7 +53,7 @@
 
 .pf-changelog-header p {
   margin: 0;
-  color: var(--text-secondary, #48544f);
+  color: var(--text-secondary, var(--text-secondary));
   font-size: 1rem;
 }
 
@@ -63,8 +63,8 @@
 }
 
 .pf-changelog-card {
-  background: var(--bg-surface, #ffffff);
-  border: 1px solid var(--border-subtle, #e8e3d8);
+  background: var(--bg-surface, var(--bg-surface));
+  border: 1px solid var(--border-subtle, var(--border-subtle));
   border-radius: 16px;
   padding: 20px 22px;
   box-shadow: var(--shadow-sm, 0 1px 2px rgba(24, 32, 28, 0.035));
@@ -89,13 +89,13 @@
   font-weight: 600;
   padding: 3px 9px;
   border-radius: 999px;
-  background: var(--bg-tag, #f1ece3);
-  color: var(--text-secondary, #48544f);
+  background: var(--bg-tag, var(--bg-subtle));
+  color: var(--text-secondary, var(--text-secondary));
 }
 
 .pf-changelog-summary {
   margin: 0 0 12px;
-  color: var(--text-secondary, #48544f);
+  color: var(--text-secondary, var(--text-secondary));
   font-size: 0.94rem;
 }
 

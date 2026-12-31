@@ -410,7 +410,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #f5f8f5;
+  background: var(--bg-subtle);
   border: 1px solid #d4e5d4;
   border-radius: var(--radius-sm);
   padding: 0.75rem 1rem;
@@ -578,7 +578,7 @@
   height: 44px;
   border-radius: var(--radius-sm);
   object-fit: contain;
-  background: #ffffff;
+  background: var(--bg-surface);
   border: 1px solid var(--border-soft);
   flex-shrink: 0;
   padding: 2px;

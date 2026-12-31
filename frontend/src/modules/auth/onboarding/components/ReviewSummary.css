@@ -19,7 +19,7 @@
 }
 
 .pf-review-card--sensitive {
-  background-color: #FAF8F3;
+  background-color: var(--bg-subtle);
   border-color: #E6DECC;
 }
 
@@ -192,7 +192,7 @@
   font-size: 0.875rem;
   color: var(--text-secondary);
   line-height: 1.5;
-  background-color: #FFFFFF;
+  background-color: var(--bg-surface);
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);

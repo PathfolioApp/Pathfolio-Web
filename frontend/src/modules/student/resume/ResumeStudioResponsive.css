@@ -8,7 +8,7 @@
   .pf-resume-studio .pf-studio-tools-trigger, .pf-resume-studio .pf-studio-mobile-views { display: none; }
   .pf-resume-studio .pf-studio-tools-menu { display: flex; gap: 8px; flex-wrap: wrap; }
   .pf-resume-studio .pf-studio-topbar button { min-height: 40px; }
-  .pf-resume-studio .pf-studio-print-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #d9e3d1; border-radius: 8px; background: #fff; color: #5f7651; padding: 8px 12px; font: inherit; font-size: .8rem; cursor: pointer; }
+  .pf-resume-studio .pf-studio-print-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #d9e3d1; border-radius: 8px; background: var(--bg-surface); color: #5f7651; padding: 8px 12px; font: inherit; font-size: .8rem; cursor: pointer; }
   .pf-resume-studio .pf-studio-print-btn:disabled { opacity: .5; cursor: not-allowed; }
   .pf-resume-studio .pf-studio-file-selector-wrap { flex: 1 1 200px; min-width: 0; }
   .pf-resume-studio .pf-studio-file-selector, .pf-resume-studio .pf-studio-rename-form { min-width: 0; max-width: 100%; flex: 1; }
@@ -29,19 +29,19 @@
   .pf-resume-studio[data-narrow="true"] .pf-studio-top-actions { width: 100%; justify-content: flex-end; }
   .pf-resume-studio[data-narrow="true"] .pf-studio-tools-wrap { margin-right: auto; }
   .pf-resume-studio[data-narrow="true"] .pf-studio-tools-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #dce5d5; background: #f5f8f0; border-radius: 8px; padding: 9px 12px; color: #5d7651; font: inherit; font-size: .8rem; }
-  .pf-resume-studio[data-narrow="true"] .pf-studio-tools-menu { display: none; position: absolute; top: calc(100% + 8px); left: 0; width: min(280px, calc(100vw - 40px)); padding: 8px; box-sizing: border-box; border: 1px solid #dce5d4; border-radius: 10px; background: #fff; box-shadow: 0 8px 28px #31482c1a; z-index: 40; }
+  .pf-resume-studio[data-narrow="true"] .pf-studio-tools-menu { display: none; position: absolute; top: calc(100% + 8px); left: 0; width: min(280px, calc(100vw - 40px)); padding: 8px; box-sizing: border-box; border: 1px solid #dce5d4; border-radius: 10px; background: var(--bg-surface); box-shadow: 0 8px 28px #31482c1a; z-index: 40; }
   .pf-resume-studio[data-narrow="true"] .pf-studio-tools-menu[data-open="true"] { display: flex; flex-direction: column; }
   .pf-resume-studio[data-narrow="true"] .pf-studio-tools-menu button { width: 100%; justify-content: flex-start; white-space: normal; min-height: 44px; }
   .pf-resume-studio[data-narrow="true"] .pf-studio-tools-menu .pf-studio-view-toggle-btn { display: none; }
   .pf-resume-studio[data-narrow="true"] .pf-studio-mobile-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 16px; padding: 4px; background: #eef3e8; border: 1px solid #dfe7d5; border-radius: 10px; }
   .pf-studio-mobile-views button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid transparent; border-radius: 7px; background: transparent; font: inherit; font-size: .85rem; color: #728166; cursor: pointer; }
-  .pf-studio-mobile-views button[aria-pressed="true"] { background: #fff; border-color: #dde6d4; color: #45643a; box-shadow: 0 1px 4px #273c2210; }
+  .pf-studio-mobile-views button[aria-pressed="true"] { background: var(--bg-surface); border-color: #dde6d4; color: #45643a; box-shadow: 0 1px 4px #273c2210; }
   .pf-studio-mobile-navigation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px 0 0; }
   .pf-studio-mobile-navigation label { display: grid; gap: 6px; min-width: 0; font-size: .75rem; color: #677a5c; }
-  .pf-studio-mobile-navigation select { min-width: 0; width: 100%; min-height: 44px; padding: 8px; border: 1px solid #dce5d3; border-radius: 8px; background: #fff; color: #475e3e; font: inherit; font-size: 16px; }
+  .pf-studio-mobile-navigation select { min-width: 0; width: 100%; min-height: 44px; padding: 8px; border: 1px solid #dce5d3; border-radius: 8px; background: var(--bg-surface); color: #475e3e; font: inherit; font-size: 16px; }
   .pf-studio-mobile-reorder { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: .75rem; color: #74836a; }
   .pf-studio-mobile-reorder > span { margin-right: auto; }
-  .pf-studio-mobile-reorder button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid #dce4d4; border-radius: 8px; background: #fff; color: #5e7a50; }
+  .pf-studio-mobile-reorder button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid #dce4d4; border-radius: 8px; background: var(--bg-surface); color: #5e7a50; }
   .pf-studio-mobile-reorder button:disabled { opacity: .45; }
   .pf-resume-studio[data-narrow="true"] .pf-studio-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 16px; transition: none; }
   .pf-resume-studio[data-narrow="true"] .pf-studio-editor { min-height: 0; padding: 18px; margin: 0; }

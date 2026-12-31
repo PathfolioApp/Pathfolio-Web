@@ -202,7 +202,7 @@ input:checked + .pf-slider:before {
 
 /* Simulator Card */
 .pf-sim-box {
-  background: #f8faf8;
+  background: var(--bg-subtle);
   border: 1.5px solid #d0e5d0;
   border-radius: var(--radius-md);
   padding: 1.25rem;

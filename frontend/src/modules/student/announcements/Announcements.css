@@ -1,32 +1,36 @@
 ﻿.pf-announcements { max-width: 860px; margin: 0 auto; display: grid; gap: 1rem; }
+.pf-announcements header h1 { color: var(--text-primary); margin: 0 0 .25rem; }
+.pf-announcements header p { color: var(--text-secondary); margin: 0; }
 .pf-announcement-filters, .pf-announcement-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.pf-announcement-filters [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 1px; }
-.pf-announcement { padding: 1rem 1.2rem; border: 1px solid var(--border-subtle, #dce1da); border-radius: .7rem; background: var(--surface, #fff); scroll-margin-top: 5rem; display: grid; gap: .6rem; }
-.pf-announcement:target { outline: 2px solid var(--text-secondary); }
-.pf-announcement-meta { color: var(--text-secondary); font-size: .85rem; }
+.pf-announcement-filters [aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-light); color: var(--text-primary); }
+.pf-announcement { padding: 1.15rem 1.3rem; border: 1px solid var(--border-subtle); border-radius: 14px; background: var(--bg-surface); scroll-margin-top: 5rem; display: grid; gap: .65rem; box-shadow: var(--shadow-sm); }
+.pf-announcement h2 { color: var(--text-primary); font-size: 1.3rem; margin: 0; }
+.pf-announcement:target { outline: 2px solid var(--color-primary); }
+.pf-announcement-meta { color: var(--text-secondary); font-size: .84rem; }
 .pf-announcement-meta span { display: inline-flex; align-items: center; gap: .2rem; }
-.pf-announcement-body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
-.pf-announcement-reactions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .25rem; }
-.pf-react-pill { display: inline-flex; align-items: center; gap: .3rem; border: 1px solid var(--border-subtle, #dce1da); background: var(--bg-subtle, #f3efe7); color: var(--text-primary, #18201c); border-radius: 999px; padding: .28rem .65rem; font-size: .88rem; cursor: pointer; transition: all 140ms ease; }
-.pf-react-pill:hover { border-color: var(--color-primary, #264e36); }
-.pf-react-pill.active { background: var(--color-primary-light, #ebf3ed); border-color: var(--color-primary, #264e36); font-weight: 600; }
-.pf-react-pill small { font-size: .78rem; color: var(--text-secondary, #48544f); }
-.pf-announcement-comments { border-top: 1px solid var(--border-subtle, #e8e3d8); padding-top: .55rem; }
-.pf-comment-toggle { display: inline-flex; align-items: center; gap: .4rem; background: transparent; border: none; color: var(--text-secondary, #48544f); font-size: .85rem; font-weight: 600; cursor: pointer; padding: .2rem 0; }
-.pf-comment-toggle:hover { color: var(--color-primary, #264e36); }
+.pf-announcement-body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; color: var(--text-secondary); }
+.pf-announcement-reactions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-top: .25rem; }
+.pf-react-pill { display: inline-flex; align-items: center; gap: .32rem; border: 1px solid var(--border-subtle); background: var(--bg-subtle); color: var(--text-primary); border-radius: 999px; padding: .3rem .7rem; font-size: .88rem; cursor: pointer; transition: border-color var(--transition-fast), background var(--transition-fast); }
+.pf-react-pill:hover { border-color: var(--color-primary); background: var(--bg-tag-hover); }
+.pf-react-pill.active { background: var(--color-primary-light); border-color: var(--color-primary); font-weight: 600; }
+.pf-react-pill small { font-size: .78rem; color: var(--text-secondary); }
+.pf-announcement-comments { border-top: 1px solid var(--border-subtle); padding-top: .6rem; }
+.pf-comment-toggle { display: inline-flex; align-items: center; gap: .4rem; background: transparent; border: none; color: var(--text-secondary); font-size: .85rem; font-weight: 600; cursor: pointer; padding: .2rem 0; }
+.pf-comment-toggle:hover { color: var(--color-primary); }
 .pf-comments-panel { margin-top: .6rem; display: grid; gap: .6rem; }
 .pf-comment-list { display: grid; gap: .45rem; }
-.pf-comment-item { padding: .55rem .75rem; border-radius: .5rem; background: var(--bg-subtle, #f3efe7); font-size: .88rem; }
+.pf-comment-item { padding: .6rem .8rem; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-soft); font-size: .88rem; color: var(--text-primary); }
 .pf-comment-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .15rem; }
-.pf-comment-head small { color: var(--text-muted, #5f6b65); font-size: .76rem; }
-.pf-comment-del { margin-left: auto; background: transparent; border: none; color: var(--text-muted, #5f6b65); cursor: pointer; padding: .15rem; }
-.pf-comment-del:hover { color: #a83232; }
-.pf-comment-item p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pf-comment-head strong { color: var(--text-primary); }
+.pf-comment-head small { color: var(--text-muted); font-size: .76rem; }
+.pf-comment-del { margin-left: auto; background: transparent; border: none; color: var(--text-muted); cursor: pointer; padding: .15rem; }
+.pf-comment-del:hover { color: var(--color-error); }
+.pf-comment-item p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-secondary); }
 .pf-comment-form { display: flex; gap: .5rem; }
-.pf-comment-form input { flex: 1; padding: .48rem .75rem; border: 1px solid var(--border-medium, #d8d2c4); border-radius: .5rem; font: inherit; font-size: .88rem; }
-.pf-comment-muted { margin: 0; font-size: .84rem; color: var(--text-muted, #5f6b65); }
-.pf-comment-error { margin: 0; font-size: .84rem; color: #a83232; }
+.pf-comment-form input { flex: 1; padding: .5rem .78rem; border: 1px solid var(--border-medium); border-radius: 9px; font: inherit; font-size: .88rem; background: var(--bg-subtle); color: var(--text-primary); }
+.pf-comment-muted { margin: 0; font-size: .84rem; color: var(--text-muted); }
+.pf-comment-error { margin: 0; font-size: .84rem; color: var(--color-error); }
 .pf-announcement-preview { margin-bottom: 1rem; }
-.pf-announcement-preview > a { display: grid; gap: .2rem; padding: .55rem 0; text-decoration: none; }
+.pf-announcement-preview > a { display: grid; gap: .2rem; padding: .55rem 0; text-decoration: none; color: var(--text-primary); }
 .pf-announcement-preview > a:hover strong { text-decoration: underline; }
 .pf-announcement-preview small { color: var(--text-secondary); }

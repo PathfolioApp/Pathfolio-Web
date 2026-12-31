@@ -3,8 +3,8 @@
    ========================================================================== */
 
 .pf-footer {
-  background-color: #f7faf7;
-  border-top: 1px solid #e5eae3;
+  background-color: var(--bg-subtle);
+  border-top: 1px solid var(--border-subtle);
   padding: 48px 0 28px;
   margin-top: 56px;
 }
@@ -12,7 +12,7 @@
 /* Compact variant for inside the app shell / student dashboard */
 .pf-footer--compact {
   background-color: transparent !important;
-  border-top: 1px solid #e5eae3;
+  border-top: 1px solid var(--border-subtle);
   padding: 32px 0 24px;
   margin-top: 48px;
 }
@@ -29,7 +29,7 @@
   align-items: flex-start;
   gap: 40px;
   padding-bottom: 24px;
-  border-bottom: 1px solid #e8ede6;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .pf-footer--compact .pf-footer__brand {
@@ -70,7 +70,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #163624;
+  color: var(--text-primary);
   margin-bottom: 10px;
 }
 
@@ -83,14 +83,14 @@
 .pf-footer--compact .pf-footer__list a,
 .pf-footer--compact .pf-footer__btn-link {
   font-size: 0.84rem;
-  color: #5a6b5d;
+  color: var(--text-muted);
   line-height: 1.4;
   transition: color 0.15s ease;
 }
 
 .pf-footer--compact .pf-footer__list a:hover,
 .pf-footer--compact .pf-footer__btn-link:hover {
-  color: #163624;
+  color: var(--text-primary);
   text-decoration: underline;
 }
 
@@ -106,7 +106,7 @@
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 2fr);
   gap: 48px;
   padding-bottom: 36px;
-  border-bottom: 1px solid #e5eae3;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .pf-footer__brand {
@@ -130,7 +130,7 @@
   border-radius: 9px;
   background-color: #e2ede5;
   border: 1px solid #c2d8c7;
-  color: #173824;
+  color: var(--color-primary);
 }
 
 .pf-footer__name {
@@ -138,7 +138,7 @@
   font-size: 1.25rem;
   font-weight: 600;
   letter-spacing: -0.02em;
-  color: #142e20;
+  color: var(--text-primary);
 }
 
 .pf-footer__name span {
@@ -152,7 +152,7 @@
 
 .pf-footer__desc {
   font-size: 0.875rem;
-  color: #556658;
+  color: var(--text-secondary);
   line-height: 1.6;
 }
 
@@ -177,7 +177,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #163624;
+  color: var(--text-primary);
   margin-bottom: 12px;
 }
 
@@ -191,7 +191,7 @@
 .pf-footer__list a,
 .pf-footer__btn-link {
   font-size: 0.86rem;
-  color: #556658;
+  color: var(--text-secondary);
   transition: color 0.15s ease;
   background: none;
   border: none;
@@ -204,7 +204,7 @@
 
 .pf-footer__list a:hover,
 .pf-footer__btn-link:hover {
-  color: #163624;
+  color: var(--text-primary);
   text-decoration: underline;
 }
 
@@ -228,7 +228,7 @@
   align-items: center;
   gap: 6px;
   font-weight: 500;
-  color: #173824;
+  color: var(--color-primary);
   font-size: 0.82rem;
 }
 

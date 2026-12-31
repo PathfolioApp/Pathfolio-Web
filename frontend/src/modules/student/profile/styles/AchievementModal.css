@@ -15,10 +15,10 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  border: 1px solid #173824;
+  border: 1px solid var(--color-primary);
   border-radius: 8px;
   padding: 8px 14px;
-  background: #173824;
+  background: var(--color-primary);
   color: #ffffff;
   font-weight: 500;
   font-size: 0.85rem;
@@ -27,8 +27,8 @@
 }
 
 .pf-achievement-add-button:hover {
-  background: #0f2718;
-  border-color: #0f2718;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
 }
 
 .pf-achievement-add-button:active {
@@ -37,7 +37,7 @@
 
 .pf-achievement-modal-intro {
   margin: 0 0 18px;
-  color: #627164;
+  color: var(--text-muted);
   font-size: 0.9rem;
   line-height: 1.5;
 }
@@ -52,7 +52,7 @@
   display: block;
   font-size: 0.86rem;
   font-weight: 500;
-  color: #364438;
+  color: var(--text-secondary);
 }
 
 .pf-achievement-modal-form input,
@@ -62,19 +62,19 @@
   width: 100%;
   margin-top: 6px;
   padding: 9px 12px;
-  border: 1px solid #cad4c8;
+  border: 1px solid var(--border-medium);
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--bg-surface);
   font: inherit;
   font-size: 0.92rem;
-  color: #18221b;
+  color: var(--text-primary);
 }
 
 .pf-achievement-modal-form input:focus,
 .pf-achievement-modal-form select:focus,
 .pf-achievement-modal-form textarea:focus {
   outline: none;
-  border-color: #264e36;
+  border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(38, 78, 54, 0.12);
 }
 

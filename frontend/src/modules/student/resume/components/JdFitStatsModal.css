@@ -9,7 +9,7 @@
 .pf-jd-insights .pf-stats-meta-row { flex-wrap: wrap; gap: 4px 8px; margin-top: 9px; font-size: .75rem; line-height: 1.6; color: #6d7a66; }
 .pf-jd-insights .pf-stats-meta-row > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .pf-jd-insights .pf-stats-meta-row svg { flex-shrink: 0; }
-.pf-jd-insights .pf-tailor-modal-close { flex-shrink: 0; min-width: 40px; min-height: 40px; color: #77836e; border: 1px solid #e3e8db; border-radius: 50%; background: #fff; }
+.pf-jd-insights .pf-tailor-modal-close { flex-shrink: 0; min-width: 40px; min-height: 40px; color: #77836e; border: 1px solid #e3e8db; border-radius: 50%; background: var(--bg-surface); }
 .pf-jd-insights .pf-tailor-modal-close:hover { background: #edf3e6; color: #435d38; }
 .pf-jd-insights .pf-tailor-modal-body { padding: 24px; min-height: 0; max-height: none; overscroll-behavior: contain; }
 .pf-jd-insights .pf-stats-score-banner { padding: 22px; gap: 22px; margin-bottom: 12px; background: #f2f6fa; border-color: #dfe8ef; border-radius: 14px; }
@@ -46,14 +46,14 @@
 .pf-jd-insights .pf-stats-empty-note { font-size: .75rem; font-style: normal; line-height: 1.7; color: #7b8572; }
 .pf-jd-insights .pf-stats-section-sub { font-size: .75rem; color: #7b8572; line-height: 1.8; margin: -4px 0 16px; }
 .pf-jd-insights .pf-stats-roadmap-list { list-style: none; margin: 0; padding: 0; gap: 10px; }
-.pf-jd-insights .pf-stats-roadmap-card { padding: 16px; gap: 14px; background: #fff; border-color: #e4e8de; border-radius: 12px; }
+.pf-jd-insights .pf-stats-roadmap-card { padding: 16px; gap: 14px; background: var(--bg-surface); border-color: #e4e8de; border-radius: 12px; }
 .pf-jd-insights .pf-stats-roadmap-num { min-width: 29px; min-height: 29px; box-sizing: border-box; display: grid; place-items: center; background: #f0f3e9; border: 1px solid #dfe6d3; color: #7a9168; font-size: .7rem; font-weight: 500; border-radius: 8px; padding: 3px 6px; }
 .pf-jd-insights .pf-stats-roadmap-content { min-width: 0; gap: 5px; }
 .pf-jd-insights .pf-stats-roadmap-cat { font-size: .65rem; font-weight: 600; color: #7f8f73; letter-spacing: .06em; overflow-wrap: anywhere; }
 .pf-jd-insights .pf-stats-roadmap-content p { font-size: .8rem; color: #56684b; line-height: 1.8; overflow-wrap: anywhere; }
 .pf-jd-insights .pf-tailor-modal-footer { flex-shrink: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px; border-top: 1px solid #e5e9dc; background: #fbfcf7; }
 .pf-jd-insights .pf-tailor-modal-footer button { min-height: 44px; height: auto; padding: 10px 16px; border-radius: 8px; font: inherit; font-size: .8rem; font-weight: 500; line-height: 1.5; white-space: normal; }
-.pf-jd-insights .pf-btn-tailor-cancel { background: #fff; border: 1px solid #dbe2d2; color: #617455; }
+.pf-jd-insights .pf-btn-tailor-cancel { background: var(--bg-surface); border: 1px solid #dbe2d2; color: #617455; }
 .pf-jd-insights .pf-btn-tailor-submit { background: #e9f1e2; border: 1px solid #cadcbb; color: #466538; box-shadow: none; }
 .pf-jd-insights .pf-btn-tailor-submit:hover:not(:disabled) { background: #deebd4; border-color: #acc695; color: #365729; box-shadow: none; }
 .pf-jd-insights button:focus-visible { outline: 2px solid #7d9870; outline-offset: 3px; }

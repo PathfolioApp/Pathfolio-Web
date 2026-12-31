@@ -91,6 +91,6 @@
 }
 
 .pf-btn--danger:hover:not(:disabled) {
-  background-color: #fee2e2;
+  background-color: var(--color-error-bg);
   border-color: var(--color-error);
 }

@@ -9,11 +9,11 @@
 .pf-dashboard-side nav button:hover, .pf-dashboard-side nav a:hover, .pf-mobile-nav__panel nav button:hover, .pf-mobile-nav__panel nav a:hover { background: var(--bg-subtle); color: var(--text-primary); }
 .pf-dashboard-side nav button.active, .pf-dashboard-side nav a.active, .pf-mobile-nav__panel nav button.active, .pf-mobile-nav__panel nav a.active { background: var(--color-primary-light); color: var(--color-primary); font-weight: 700; }
 .pf-nav-group-header { margin-top: 10px; padding: 6px 10px 3px; color: var(--text-muted); font-size: .63rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.pf-dashboard-side small { margin-left: auto; color: #9ca49a; font-size: .68rem; }
+.pf-dashboard-side small { margin-left: auto; color: var(--text-muted); font-size: .68rem; }
 .pf-dashboard-side .pf-side-signout,
-.pf-mobile-nav__panel .pf-side-signout { min-height: 44px; flex-shrink: 0; margin-top: 6px; color: #87504a; display: flex; align-items: center; gap: 9px; padding: 8px 11px; border: 0; border-radius: 8px; background: transparent; text-align: left; font: inherit; font-size: .86rem; cursor: pointer; }
+.pf-mobile-nav__panel .pf-side-signout { min-height: 44px; flex-shrink: 0; margin-top: 6px; color: var(--color-error); display: flex; align-items: center; gap: 9px; padding: 8px 11px; border: 0; border-radius: 8px; background: transparent; text-align: left; font: inherit; font-size: .86rem; cursor: pointer; }
 .pf-dashboard-side .pf-side-signout:hover,
-.pf-mobile-nav__panel .pf-side-signout:hover { background: #fff0ef; }
+.pf-mobile-nav__panel .pf-side-signout:hover { background: var(--color-error-bg); }
 
 /* Portal switcher: a sleek horizontal segmented toggle */
 .pf-portal-links { margin: auto 0 4px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
@@ -57,8 +57,8 @@
   .pf-dashboard-main { margin: 0; width: 100%; padding: 0 22px 35px; }
   .pf-dashboard-top { justify-content: space-between; }
   .pf-mobile-top-left { display: flex !important; align-items: center; gap: 12px; }
-  .pf-mobile-back { border: 0; background: transparent; color: #334; padding: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 8px; }
-  .pf-mobile-back:hover { background: #f0f0e6; }
+  .pf-mobile-back { border: 0; background: transparent; color: var(--text-secondary); padding: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 8px; }
+  .pf-mobile-back:hover { background: var(--bg-subtle); color: var(--text-primary); }
   .pf-mobile-menu { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--text-primary); cursor: pointer; }
   .pf-mobile-menu:hover { background: var(--bg-subtle); }
   .pf-mobile-dashboard-brand { display: inline-flex; padding: 0; }

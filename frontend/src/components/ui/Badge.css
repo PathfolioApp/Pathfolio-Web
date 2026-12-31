@@ -40,7 +40,7 @@
 .pf-badge--amber {
   background-color: var(--color-warning-bg);
   color: var(--color-warning);
-  border: 1px solid #f2dab4;
+  border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
 }
 
 .pf-badge--success {
@@ -56,8 +56,8 @@
 }
 
 .pf-badge--coming-soon {
-  background-color: #f7f3eb;
-  color: #7a6e5d;
-  border: 1px dashed #d5cab7;
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+  border: 1px dashed var(--border-medium);
   font-style: italic;
 }

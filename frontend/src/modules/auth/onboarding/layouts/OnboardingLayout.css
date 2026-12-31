@@ -14,7 +14,7 @@
 .pf-onboarding-bar-fill { height: 100%; background: #54765f; border-radius: inherit; transition: width var(--transition-base); }
 .pf-onboarding-main { flex: 1; min-width: 0; display: flex; align-items: flex-start; justify-content: center; padding: clamp(24px, 4vw, 48px) 0 16px; }
 .pf-onboarding-content-container { display: flex; flex-direction: column; align-items: center; width: 100%; min-width: 0; max-width: 808px; }
-.pf-onboarding-card-frame { width: 100%; min-width: 0; max-width: 760px; background: #fff; border: 1px solid #dde5dc; border-radius: 20px; padding: clamp(24px, 4.5vw, 48px); box-shadow: 0 16px 48px -30px rgba(25, 61, 43, 0.2); }
+.pf-onboarding-card-frame { width: 100%; min-width: 0; max-width: 760px; background: var(--bg-surface); border: 1px solid #dde5dc; border-radius: 20px; padding: clamp(24px, 4.5vw, 48px); box-shadow: 0 16px 48px -30px rgba(25, 61, 43, 0.2); }
 .pf-onboarding-card-frame:focus { outline: none; }
 .pf-onboarding-alert-error { width: 100%; padding: 16px; border: 1px solid var(--color-error-border); border-radius: 12px; background: var(--color-error-bg); color: var(--color-error); font-size: 0.875rem; margin-bottom: 16px; overflow-wrap: anywhere; }
 .pf-onboarding-footer { padding: 16px 0 28px; }

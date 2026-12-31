@@ -30,7 +30,7 @@
 .pf-apply-job-header__company {
   font-size: 0.8rem;
   font-weight: 700;
-  color: #1a4d33;
+  color: var(--color-primary);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -58,10 +58,10 @@
   align-items: flex-start;
   gap: 12px;
   padding: 14px 16px;
-  background: #fff8f6;
-  border: 1.5px solid #fecaca;
+  background: var(--color-error-bg);
+  border: 1.5px solid var(--color-error-border);
   border-radius: 10px;
-  color: #991b1b;
+  color: var(--color-error);
 }
 
 .pf-apply-eligibility-warning__icon {
@@ -112,7 +112,7 @@
   padding: 12px 16px;
   border: 1.5px solid #d8e4db;
   border-radius: 10px;
-  background: #ffffff;
+  background: var(--bg-surface);
   cursor: pointer;
   transition: all 0.15s ease;
   position: relative;
@@ -120,7 +120,7 @@
 
 .pf-resume-radio-card:hover {
   border-color: #23593d;
-  background: #fbfdfb;
+  background: var(--bg-subtle);
 }
 
 .pf-resume-radio-card--selected {
@@ -141,8 +141,8 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--color-error-bg);
+  color: var(--color-error);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -167,7 +167,7 @@
 .pf-resume-radio-card__name {
   font-size: 0.9rem;
   font-weight: 600;
-  color: #173824;
+  color: var(--color-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -196,7 +196,7 @@
   font-size: 0.78rem;
   font-weight: 600;
   color: #23543b;
-  background: #ffffff;
+  background: var(--bg-surface);
   border: 1px solid #cad8cf;
   padding: 5px 10px;
   border-radius: 6px;
@@ -290,7 +290,7 @@
   border-radius: 50%;
   background: #e7f7ed;
   border: 2px solid #b7e6c6;
-  color: #15803d;
+  color: var(--color-success);
   display: flex;
   align-items: center;
   justify-content: center;

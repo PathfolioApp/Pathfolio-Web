@@ -375,7 +375,7 @@ export function ProfilePage() {
             </div>
           </div>
         ) : (
-          <div className="pf-profile-empty-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', background: '#f4f7f4', border: '1px dashed #cfdacf', borderRadius: '10px' }}>
+          <div className="pf-profile-empty-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', background: 'var(--bg-subtle)', border: '1px dashed var(--border-medium)', borderRadius: '10px' }}>
             <p className="pf-empty" style={{ margin: 0 }}>You haven't uploaded a resume yet.</p>
             <Link to="/resume" className="pf-btn-primary-pill">
               Upload resume

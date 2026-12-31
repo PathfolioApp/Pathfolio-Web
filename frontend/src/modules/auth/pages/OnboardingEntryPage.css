@@ -34,7 +34,7 @@
 }
 
 .pf-onboarding-entry__signin > span:last-child { color: var(--color-primary); font-weight: 600; }
-.pf-onboarding-entry__signin:hover { background: #fff; border-color: #90b397; }
+.pf-onboarding-entry__signin:hover { background: var(--bg-surface); border-color: #90b397; }
 
 .pf-onboarding-entry__main {
   flex: 1;
@@ -62,8 +62,8 @@
   align-items: flex-start;
   gap: 16px;
   text-align: left;
-  background: #fff;
-  border: 1px solid #cddbc8;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-medium);
   border-radius: 18px;
   padding: clamp(24px, 3vw, 36px);
   cursor: pointer;
@@ -75,7 +75,7 @@
 }
 .pf-onboarding-choice-card:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
 .pf-onboarding-choice-card__icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 13px; flex-shrink: 0; }
-.pf-onboarding-choice-card__icon--student { background: #edf3e9; color: #264e36; }
+.pf-onboarding-choice-card__icon--student { background: #edf3e9; color: var(--color-primary); }
 .pf-onboarding-choice-card__icon--recruiter { background: #e3ecdf; color: #54765f; }
 .pf-onboarding-choice-card h2 { font-size: 1.625rem; line-height: 1.2; }
 .pf-onboarding-choice-card p { font-size: 0.9rem; line-height: 1.75; }
@@ -83,7 +83,7 @@
 .pf-onboarding-choice-card__cta svg { flex-shrink: 0; }
 
 .pf-recruiter-invite { width: min(100%, 600px); min-width: 0; }
-.pf-recruiter-invite__card { background: #fff; border: 1px solid #dde5dc; border-radius: 20px; padding: clamp(24px, 5vw, 48px); text-align: center; box-shadow: 0 16px 48px -28px rgba(25, 61, 43, 0.2); }
+.pf-recruiter-invite__card { background: var(--bg-surface); border: 1px solid #dde5dc; border-radius: 20px; padding: clamp(24px, 5vw, 48px); text-align: center; box-shadow: 0 16px 48px -28px rgba(25, 61, 43, 0.2); }
 .pf-recruiter-invite__badge { width: 52px; height: 52px; margin: 0 auto 20px; display: grid; place-items: center; border-radius: 50%; background: #edf3e9; color: #54765f; }
 .pf-recruiter-invite__card h1 { font-size: clamp(1.875rem, 4vw, 2.5rem); line-height: 1.15; text-wrap: balance; margin: 8px 0 18px; }
 .pf-recruiter-invite__desc { font-size: 0.9375rem; line-height: 1.75; }

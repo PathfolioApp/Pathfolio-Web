@@ -25,10 +25,10 @@
 .pf-resume-library .pf-analysis-status.is-muted { color: #737e6d; background: #f4f5f0; border-color: #e3e7dc; font-weight: 500; }
 .pf-resume-library .pf-resume-row-actions { gap: .5rem; }
 .pf-resume-library .pf-resume-row-actions :is(.pf-btn-subtle, .pf-btn-primary-pill) { min-height: 36px; box-sizing: border-box; font-size: .78rem; padding: .5rem .75rem; line-height: 1.4; }
-.pf-resume-library .pf-resume-row-actions .pf-btn-subtle { background: #fff; color: #384d39; border-color: #d5ded0; font-weight: 600; }
+.pf-resume-library .pf-resume-row-actions .pf-btn-subtle { background: var(--bg-surface); color: #384d39; border-color: #d5ded0; font-weight: 600; }
 .pf-resume-library .pf-resume-row-actions .pf-btn-subtle:hover { background: #f6f8f2; border-color: #afc0a5; }
 /* Legacy shared button rules force white text with !important. Override only library Studio links. */
-.pf-resume-library .pf-resume-row-actions .pf-btn-primary-pill { background: #edf3e8; color: #3f6035 !important; border: 1px solid #c5d6b9; box-shadow: none; font-weight: 600; }
+.pf-resume-library .pf-resume-row-actions .pf-btn-primary-pill { background: var(--bg-subtle); color: #3f6035 !important; border: 1px solid #c5d6b9; box-shadow: none; font-weight: 600; }
 .pf-resume-library .pf-resume-row-actions .pf-btn-primary-pill:hover { background: #e2ecd9; color: #34532c !important; border-color: #a7bf96; box-shadow: none; }
 .pf-resume-library .pf-resume-row-actions .pf-btn-primary-pill svg { color: inherit; }
 .pf-resume-library .pf-resume-row-actions .pf-row-more { min-width: 36px; min-height: 36px; }

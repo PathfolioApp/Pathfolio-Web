@@ -16,7 +16,7 @@
 .pf-placement-results { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
 .pf-placement-results > div:last-child { display: flex; flex-wrap: wrap; gap: .5rem; }
 .pf-placement-results p { margin: 0; font-size: .85rem; color: var(--text-secondary); }
-.pf-placement-logo { display: grid; place-items: center; background: #eef3ec; color: #5d7c65; }
+.pf-placement-logo { display: grid; place-items: center; background: var(--color-primary-light); color: var(--color-primary); }
 .pf-placement-page .pf-job-card { width: 100%; min-width: 0; padding: 1.35rem; border-radius: 16px; box-shadow: none; }
 .pf-placement-page .pf-job-card-header { gap: .75rem; flex-wrap: wrap; }
 .pf-placement-page .pf-job-card-company { min-width: 0; overflow-wrap: anywhere; }
@@ -119,10 +119,10 @@
 .pf-placement-discovery-summary > span > strong { font-weight: 500; color: #283f30; margin-right: .2rem; }
 .pf-placement-discovery-summary button { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .4rem; min-height: 44px; padding: .5rem .85rem; border: 1px solid #d9e3d7; border-radius: 999px; background: #eff4eb; color: #4e6c54; font: inherit; cursor: pointer; }
 .pf-placement-discovery-summary button:hover, .pf-placement-discovery-summary button[aria-pressed="true"] { background: #e2ecde; border-color: #a6bda5; }
-.pf-placement-tools { padding: 1.25rem 1.4rem; border-radius: 14px; background: #fffefa; box-shadow: 0 2px 6px #263e2a03; }
+.pf-placement-tools { padding: 1.25rem 1.4rem; border-radius: 14px; background: var(--bg-surface); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-sm); }
 .pf-placement-tools-title { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; font-size: .75rem; color: #48624d; font-weight: 600; }
 .pf-placement-tools-title small { margin-left: auto; color: #70796f; font-size: .75rem; font-weight: 400; }
-.pf-placement-search { border-color: #e3e5da; background: #fff; }
+.pf-placement-search { border-color: #e3e5da; background: var(--bg-surface); }
 .pf-placement-search input { font-size: .875rem; }
 .pf-placement-field { font-size: .75rem; letter-spacing: .03em; }
 .pf-placement-field select { border-color: #e7e5dc; font-size: .8rem; letter-spacing: 0; color: #4c5d50; }
@@ -130,7 +130,7 @@
 .pf-placement-results > p { font-size: .75rem; }
 .pf-placement-results > div:last-child > button { font-size: .75rem; min-height: 40px; }
 .pf-placement-browse .pf-placement-list { grid-template-columns: minmax(0, 1fr); gap: 1.15rem; align-items: stretch; }
-.pf-placement-page .pf-opportunity-card { position: relative; padding: 1.4rem 1.4rem 0; border-radius: 16px; background: #fff; border-color: #e5e7de; box-shadow: 0 3px 12px #2c402a03; transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+.pf-placement-page .pf-opportunity-card { position: relative; padding: 1.4rem 1.4rem 0; border-radius: 16px; background: var(--bg-surface); border-color: #e5e7de; box-shadow: 0 3px 12px #2c402a03; transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
 .pf-placement-page .pf-opportunity-card:hover { border-color: #aabea5; box-shadow: 0 8px 24px #3d573c0d; transform: translateY(-3px); }
 .pf-opportunity-card .pf-job-card-header { width: 100%; flex-wrap: nowrap; align-items: center; margin-bottom: 1.4rem; }
 .pf-opportunity-card .pf-job-company-logo { width: 45px; height: 45px; border-radius: 12px; padding: 6px; box-sizing: border-box; border-color: #e9ebe3; }
@@ -149,12 +149,12 @@
 .pf-opportunity-pay span { font-size: .75rem; color: #687564; }
 .pf-opportunity-pay strong { font-size: .875rem; font-weight: 600; color: #3c543e; overflow-wrap: anywhere; }
 .pf-opportunity-card .pf-placement-skills { margin-block: 1rem; min-height: 24px; }
-.pf-opportunity-card .pf-job-skill-chip { padding: .25rem .5rem; background: #fff; color: #6a7568; border: 1px solid #e7e9e0; border-radius: 5px; font-size: .75rem; overflow-wrap: anywhere; }
+.pf-opportunity-card .pf-job-skill-chip { padding: .25rem .5rem; background: var(--bg-surface); color: #6a7568; border: 1px solid #e7e9e0; border-radius: 5px; font-size: .75rem; overflow-wrap: anywhere; }
 .pf-opportunity-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .6rem; width: calc(100% + 2.8rem); box-sizing: border-box; margin-inline: -1.4rem; padding: .9rem 1.4rem; border-top: 1px solid #edf0e8; background: #fcfdf9; border-radius: 0 0 16px 16px; }
 .pf-opportunity-deadline { display: inline-flex; align-items: center; gap: .35rem; font-size: .75rem; color: #667363; }
 .pf-placement-page .pf-job-status-badge { font-size: .75rem; font-weight: 500; letter-spacing: 0; padding: .35rem .6rem; border-radius: 6px; line-height: 1.4; }
 .pf-placement-page .pf-job-status-badge--eligible, .pf-placement-page .pf-job-status-badge--selected { background: #eaf2e6; color: #45684a; border-color: #d8e5d1; }
-.pf-placement-page .pf-job-status-badge--warning { background: #f8f0e3; color: #826139; border-color: #eee2cd; }
+.pf-placement-page .pf-job-status-badge--warning { background: var(--color-warning-bg); color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 30%, transparent); }
 .pf-placement-page .pf-job-status-badge--applied, .pf-placement-page .pf-job-status-badge--interview { background: #edf1f1; color: #4a6970; border-color: #dde6e5; }
 .pf-placement-page .pf-job-status-badge--shortlisted { background: #f0eef4; color: #70617e; border-color: #e5dfec; }
 .pf-placement-page .pf-job-status-badge--rejected { background: #f3f1ed; color: #6e7168; border-color: #e6e4dd; }
@@ -164,7 +164,7 @@
 .pf-placement-page .pf-opp-tab-btn.active { color: #4f704f; border-bottom-color: #71936b; }
 .pf-placement-page .pf-elig-cell.is-met { background: #f3f7ee; border-color: #dce8d3; }
 .pf-placement-page .pf-elig-cell.is-met .pf-elig-cell-icon { color: #62835b; }
-.pf-placement-page .pf-elig-cell.is-unmet { background: #faf5ee; border-color: #e9dbca; }
+.pf-placement-page .pf-elig-cell.is-unmet { background: var(--color-warning-bg); border-color: color-mix(in srgb, var(--color-warning) 30%, transparent); }
 .pf-placement-page .pf-elig-cell.is-unmet .pf-elig-cell-icon { color: #99784e; }
 .pf-placement-page .pf-elig-cell-info { min-width: 0; overflow-wrap: anywhere; }
 .pf-placement-summary { border-color: #e1e6d9; background: #f3f5ec; padding: 1.5rem; gap: 1.5rem; }

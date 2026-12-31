@@ -30,7 +30,7 @@
   .pf-resume-library .pf-resume-row-analysis .pf-analysis-status { width: auto; min-width: 132px; }
   .pf-resume-library .pf-resume-row-actions { grid-column: 2; grid-row: 1 / span 2; }
   .pf-resume-library .pf-library-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .pf-resume-library .pf-library-count { grid-column: 1 / -1; width: auto; border-right: 0; border-bottom: 1px solid #edf1eb; padding: 0 0 10px; }
+  .pf-resume-library .pf-library-count { grid-column: 1 / -1; width: auto; border-right: 0; border-bottom: 1px solid var(--border-subtle); padding: 0 0 10px; }
   .pf-resume-library .pf-library-search { grid-column: 1 / -1; width: auto; }
   .pf-resume-library :is(.pf-toolbar-select, .pf-library-sort, .pf-filter-toggle) { width: 100%; min-width: 0; box-sizing: border-box; }
   .pf-resume-library .pf-library-sort select { min-width: 0; flex: 1; }

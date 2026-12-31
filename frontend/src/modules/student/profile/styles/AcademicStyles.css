@@ -10,8 +10,8 @@
 }
 
 .pf-schooling-card {
-  background: #f4f7f4;
-  border: 1px solid #e1e7e0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
   border-radius: 14px;
   padding: 22px 24px;
   display: flex;
@@ -25,7 +25,7 @@
   align-items: center;
   justify-content: space-between;
   padding-bottom: 12px;
-  border-bottom: 1px solid #e1e7e0;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .pf-schooling-card__title {
@@ -34,7 +34,7 @@
   gap: 10px;
   font-size: 1rem;
   font-weight: 600;
-  color: #18221b;
+  color: var(--text-primary);
 }
 
 .pf-schooling-card__badge {
@@ -43,7 +43,7 @@
   padding: 3px 9px;
   border-radius: 999px;
   background: rgba(38, 78, 54, 0.08);
-  color: #264e36;
+  color: var(--color-primary);
 }
 
 .pf-schooling-card__fields {
@@ -55,24 +55,24 @@
 .pf-schooling-card__fields label {
   font-size: 0.84rem;
   font-weight: 500;
-  color: #364438;
+  color: var(--text-secondary);
 }
 
 .pf-schooling-card__fields input {
   width: 100%;
   margin-top: 5px;
   padding: 9px 11px;
-  border: 1px solid #cad4c8;
+  border: 1px solid var(--border-medium);
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--bg-surface);
   font-size: 0.9rem;
-  color: #18221b;
+  color: var(--text-primary);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .pf-schooling-card__fields input:focus {
   outline: none;
-  border-color: #264e36;
+  border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(38, 78, 54, 0.12);
 }
 
@@ -86,13 +86,13 @@
   display: block;
   font-size: 0.82rem;
   font-weight: 500;
-  color: #556658;
+  color: var(--text-secondary);
   margin-bottom: 6px;
 }
 
 .pf-doc-upload-dropzone {
   border: 1px dashed #cbd6c8;
-  background: #ffffff;
+  background: var(--bg-surface);
   border-radius: 8px;
   padding: 18px 14px;
   text-align: center;
@@ -105,18 +105,18 @@
 }
 
 .pf-doc-upload-dropzone:hover {
-  border-color: #264e36;
+  border-color: var(--color-primary);
   background: rgba(38, 78, 54, 0.03);
 }
 
 .pf-doc-upload-dropzone svg {
-  color: #264e36;
+  color: var(--color-primary);
 }
 
 .pf-doc-upload-dropzone span {
   font-size: 0.85rem;
   font-weight: 600;
-  color: #173824;
+  color: var(--color-primary);
 }
 
 .pf-doc-upload-dropzone small {
@@ -131,8 +131,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  background: #ffffff;
-  border: 1px solid #e1e7e0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
   box-shadow: 0 1px 3px rgba(24, 32, 28, 0.02);
 }
@@ -159,7 +159,7 @@
 .pf-doc-card__name {
   font-size: 0.88rem;
   font-weight: 600;
-  color: #18221b;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -169,7 +169,7 @@
 
 .pf-doc-card__sub {
   font-size: 0.75rem;
-  color: #6d7b6e;
+  color: var(--text-muted);
   margin-top: 2px;
 }
 
@@ -190,25 +190,25 @@
   align-items: center;
   gap: 4px;
   text-decoration: none;
-  border: 1px solid #cbd7c8;
-  background: #ffffff;
-  color: #173824;
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface);
+  color: var(--color-primary);
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .pf-doc-btn:hover {
-  background: #f0f4f0;
-  border-color: #b5c7b3;
+  background: var(--bg-subtle);
+  border-color: var(--border-medium);
 }
 
 .pf-doc-btn--danger {
-  border-color: #f0d0cb;
-  color: #b42318;
+  border-color: var(--color-error-border);
+  color: var(--color-error);
 }
 
 .pf-doc-btn--danger:hover {
-  background: #fff5f5;
-  border-color: #e7a89f;
+  background: var(--color-error-bg);
+  border-color: var(--color-error-border);
 }
 
 /* Semester Management Section */
@@ -224,9 +224,9 @@
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  background: #173824;
-  color: #ffffff !important;
-  border: 1px solid #173824;
+  background: var(--color-primary);
+  color: var(--text-on-primary) !important;
+  border: 1px solid var(--color-primary);
   border-radius: 8px;
   font-size: 0.85rem;
   font-weight: 500;
@@ -235,8 +235,8 @@
 }
 
 .pf-add-semester-btn:hover {
-  background: #0f2718;
-  border-color: #0f2718;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
 }
 
 .pf-semester-grid {
@@ -247,8 +247,8 @@
 }
 
 .pf-semester-card {
-  background: #f4f7f4;
-  border: 1px solid #e1e7e0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
   padding: 16px;
   display: flex;
@@ -258,7 +258,7 @@
 }
 
 .pf-semester-card:hover {
-  border-color: #cbd7c6;
+  border-color: var(--border-medium);
   box-shadow: 0 4px 14px rgba(24, 32, 28, 0.03);
 }
 
@@ -271,7 +271,7 @@
 .pf-semester-badge {
   font-size: 0.95rem;
   font-weight: 600;
-  color: #18221b;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -287,10 +287,10 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  background: #ffffff;
+  background: var(--bg-surface);
   padding: 10px 14px;
   border-radius: 8px;
-  border: 1px solid #e1e7e0;
+  border: 1px solid var(--border-subtle);
 }
 
 .pf-score-item {
@@ -300,7 +300,7 @@
 
 .pf-score-item span {
   font-size: 0.72rem;
-  color: #627164;
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   font-weight: 600;
@@ -308,7 +308,7 @@
 
 .pf-score-item strong {
   font-size: 1.15rem;
-  color: #142e20;
+  color: var(--text-primary);
   font-weight: 700;
 }
 
@@ -319,7 +319,7 @@
 .pf-semester-empty {
   padding: 32px 20px;
   text-align: center;
-  background: #f4f7f4;
+  background: var(--bg-subtle);
   border: 1px dashed #cbd6c8;
   border-radius: 12px;
   display: flex;
@@ -330,7 +330,7 @@
 
 .pf-semester-empty p {
   margin: 0;
-  color: #627164;
+  color: var(--text-muted);
   font-size: 0.9rem;
   max-width: 420px;
 }
@@ -355,10 +355,10 @@
 .pf-semester-modal-form input,
 .pf-semester-modal-form select {
   padding: 9px 11px;
-  border: 1px solid var(--border-medium, #cbd7c6);
+  border: 1px solid var(--border-medium, var(--border-medium));
   border-radius: 6px;
   font-size: 0.92rem;
-  background: #ffffff;
+  background: var(--bg-surface);
 }
 
 .pf-semester-modal-form input:focus,
@@ -393,7 +393,7 @@
 .pf-schooling-showcase-card h3 {
   font-size: 0.96rem;
   font-weight: 700;
-  color: var(--color-text, #202b24);
+  color: var(--color-text, var(--text-primary));
   margin: 0;
   display: flex;
   align-items: center;
@@ -415,16 +415,16 @@
 .pf-schooling-showcase-card dd {
   margin: 0;
   font-weight: 500;
-  color: #202b24;
+  color: var(--text-primary);
 }
 
 /* Transcripts Table in Profile Page */
 .pf-transcripts-table-wrapper {
   overflow-x: auto;
   margin-top: 14px;
-  border: 1px solid #e1e7e0;
+  border: 1px solid var(--border-subtle);
   border-radius: 10px;
-  background: #ffffff;
+  background: var(--bg-surface);
 }
 
 .pf-transcripts-table {
@@ -435,19 +435,19 @@
 }
 
 .pf-transcripts-table th {
-  background: #f4f7f4;
+  background: var(--bg-subtle);
   padding: 10px 16px;
   font-size: 0.76rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #556658;
+  color: var(--text-secondary);
   font-weight: 600;
-  border-bottom: 1px solid #e1e7e0;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .pf-transcripts-table td {
   padding: 11px 16px;
-  border-bottom: 1px solid #edf1eb;
+  border-bottom: 1px solid var(--border-subtle);
   color: #1c261e;
   font-weight: 400;
 }
@@ -463,7 +463,7 @@
 .pf-sgpa-pill {
   display: inline-block;
   font-weight: 600;
-  color: #1e5e34;
+  color: var(--color-primary);
   background: #dcf2e3;
   padding: 2px 8px;
   border-radius: 999px;
@@ -502,13 +502,13 @@
   font-family: var(--font-serif);
   font-size: 1.28rem;
   font-weight: 500;
-  color: #163624;
+  color: var(--text-primary);
   letter-spacing: -0.015em;
   line-height: 1.25;
 }
 
 .pf-title-with-icon svg {
-  color: #264e36;
+  color: var(--color-primary);
   flex-shrink: 0;
 }
 
@@ -525,7 +525,7 @@
   font-family: var(--font-sans);
   font-size: 0.84rem;
   font-weight: 500;
-  color: #2b563a;
+  color: var(--color-primary);
   text-decoration: none;
   transition: all 0.15s ease;
   white-space: nowrap;
@@ -533,7 +533,7 @@
 
 .pf-section-link:hover {
   text-decoration: underline;
-  color: #173822;
+  color: var(--text-primary);
 }
 
 /* Verified Pill Badge */
@@ -545,7 +545,7 @@
   border-radius: 999px;
   background: #edf1ed;
   color: #607062;
-  border: 1px solid #dce3db;
+  border: 1px solid var(--border-subtle);
   letter-spacing: 0.015em;
   white-space: nowrap;
 }
@@ -562,7 +562,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 11px 0;
-  border-bottom: 1px solid #edf2ec;
+  border-bottom: 1px solid var(--border-subtle);
   font-size: 0.89rem;
   line-height: 1.45;
 }
@@ -578,14 +578,14 @@
 
 .pf-info-label {
   font-family: var(--font-sans);
-  color: #556658;
+  color: var(--text-secondary);
   font-weight: 400;
   letter-spacing: -0.005em;
 }
 
 .pf-info-value {
   font-family: var(--font-sans);
-  color: #18221b;
+  color: var(--text-primary);
   font-weight: 500; /* Clean medium weight, not bold 700 */
   text-align: right;
   display: inline-flex;
@@ -602,7 +602,7 @@
 }
 
 .pf-verified-icon {
-  color: #277941;
+  color: var(--color-primary);
   flex-shrink: 0;
 }
 
@@ -613,8 +613,8 @@
   justify-content: space-between;
   gap: 16px;
   padding: 13px 18px;
-  background: #f4f7f4;
-  border: 1px solid #e1e7e0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
 }
 
@@ -639,7 +639,7 @@
 }
 
 .pf-resume-pdf-icon {
-  color: #0b2416;
+  color: var(--text-primary);
 }
 
 .pf-resume-inner-info {
@@ -651,7 +651,7 @@
   font-family: var(--font-sans);
   font-size: 0.92rem;
   font-weight: 600;
-  color: #152219;
+  color: var(--text-primary);
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -665,13 +665,13 @@
   gap: 6px;
   flex-wrap: wrap;
   font-size: 0.79rem;
-  color: #637265;
+  color: var(--text-muted);
   margin-top: 3px;
   line-height: 1.3;
 }
 
 .pf-resume-status-badge {
-  color: #245834;
+  color: var(--color-primary);
   font-weight: 500;
 }
 
@@ -710,14 +710,14 @@
 
 .pf-btn-subtle:hover {
   background: #d5ddd4;
-  color: #152219;
+  color: var(--text-primary);
 }
 
 .pf-btn-primary-pill {
   padding: 6px 15px;
   border-radius: 6px;
-  background: #173824;
-  color: #ffffff !important;
+  background: var(--color-primary);
+  color: var(--text-on-primary) !important;
   font-weight: 500;
   font-size: 0.8rem;
   text-decoration: none;
@@ -730,7 +730,7 @@
 }
 
 .pf-btn-primary-pill:hover {
-  background: #0f2718;
+  background: var(--color-primary);
 }
 
 /* Schooling Sub-Cards (10th & 12th) */
@@ -742,8 +742,8 @@
 }
 
 .pf-schooling-subcard {
-  background: #f4f7f4;
-  border: 1px solid #e1e7e0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
   padding: 16px 20px;
   display: flex;
@@ -756,14 +756,14 @@
   align-items: center;
   justify-content: space-between;
   padding-bottom: 8px;
-  border-bottom: 1px solid #e3e9e1;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .pf-schooling-subcard__header h3 {
   font-family: var(--font-sans);
   font-size: 0.94rem;
   font-weight: 600;
-  color: #18221b;
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -773,7 +773,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: #d6ecdb;
-  color: #1a622f;
+  color: var(--color-primary);
   border: 1px solid #c2e2ca;
 }
 
@@ -790,12 +790,12 @@
 }
 
 .pf-schooling-subcard__rows .pf-info-label {
-  color: #556658;
+  color: var(--text-secondary);
   font-weight: 400;
 }
 
 .pf-schooling-subcard__rows .pf-info-value {
-  color: #18221b;
+  color: var(--text-primary);
   font-weight: 500;
 }
 
@@ -803,7 +803,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #246a39;
+  color: var(--color-primary);
   font-weight: 500;
   text-decoration: none;
   font-size: 0.84rem;

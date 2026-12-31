@@ -82,7 +82,7 @@
 .pf-cookie__btn--primary {
   background: var(--color-primary);
   border: 1px solid var(--color-primary);
-  color: #fff;
+  color: var(--text-on-primary);
 }
 
 .pf-cookie__btn--primary:hover:not(:disabled) {
