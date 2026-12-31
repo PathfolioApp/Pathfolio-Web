@@ -719,22 +719,65 @@ class Story extends StatelessWidget {
       ]),
       content: (data, refresh) {
         final result = data as List<Json>;
-        final summary = result.first['summary'] ?? result.first['story'];
+        final rawSummary = result.first['summary'] ?? result.first['story'];
+        final summaryMap = rawSummary is Map
+            ? record(rawSummary)
+            : <String, dynamic>{};
+        final summaryText = rawSummary is String
+            ? rawSummary.trim()
+            : str(summaryMap['summary']).trim();
+        final highlights =
+            (summaryMap['highlights'] is List
+                    ? summaryMap['highlights'] as List
+                    : const [])
+                .map((e) => e.toString().trim())
+                .where((e) => e.isNotEmpty)
+                .toList();
+        final themes =
+            (summaryMap['themes'] is List
+                    ? summaryMap['themes'] as List
+                    : const [])
+                .map((e) => e.toString().trim())
+                .where((e) => e.isNotEmpty)
+                .toList();
+        final hasSummary = summaryText.isNotEmpty;
         final profile = record(result.last['student']);
         return [
           Surface(
             title: 'Story summary',
             children: [
-              if (summary == null)
-                const Text(
-                  'Generate a summary from your academic and career experience.',
+              if (!hasSummary)
+                Text(
+                  str(
+                    summaryMap['note'],
+                    'Generate a summary from your academic and career experience.',
+                  ),
                 )
-              else
-                facts(summary),
+              else ...[
+                Text(summaryText),
+                if (highlights.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  for (final item in highlights)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text('• $item'),
+                    ),
+                ],
+                if (themes.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final theme in themes) Chip(label: Text(theme)),
+                    ],
+                  ),
+                ],
+              ],
               if (session.can('story.generate'))
                 ActionRow([
                   ActionButton(
-                    summary == null ? 'Generate summary' : 'Regenerate summary',
+                    !hasSummary ? 'Generate summary' : 'Regenerate summary',
                     () async {
                       if (!await confirm(
                         context,
@@ -746,7 +789,7 @@ class Story extends StatelessWidget {
                       await session.api.request(
                         path,
                         method: 'POST',
-                        body: {'regenerate': summary != null},
+                        body: {'regenerate': hasSummary},
                       );
                       await refresh();
                     },

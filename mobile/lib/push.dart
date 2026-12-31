@@ -13,8 +13,20 @@ class PushRegistration {
   String get key => 'pathfolio.fcm.${session.account['id']}';
   Future<void>? _pending;
 
-  Future<bool> available() async =>
-      await channel.invokeMethod<bool>('available') ?? false;
+  Future<bool> available() async {
+    final native = await channel.invokeMethod<bool>('available') ?? false;
+    if (!native) return false;
+    try {
+      final info = await session.api.get(
+        '/api/mobile/version?platform=android',
+      );
+      if (info['pushAvailable'] == false) return false;
+    } on ApiException {
+      // Ignore transient network errors when checking server capability.
+    }
+    return true;
+  }
+
   Future<bool> enabled() async => await session.storage.read(key: key) != null;
 
   Future<void> sync({bool enable = false}) {
@@ -110,7 +122,7 @@ class _PushSettingsState extends State<PushSettings> {
           final data = status.data;
           if (data == null) return const LinearProgressIndicator();
           if (!data.first) {
-            return const Text('Push is unavailable in this build.');
+            return const Text('Push notifications are unavailable right now.');
           }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

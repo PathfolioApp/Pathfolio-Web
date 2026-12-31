@@ -228,7 +228,7 @@ class EmailService {
         ctaLabel: 'Sign in to PathfolioApp',
         ctaUrl: link,
         bannerUrl: attachments.length ? `cid:${BANNER_CID}` : `${origin}/email-banner.png`,
-        expiryNote: 'This sign-in link expires in 30 minutes and can only be used once.',
+        expiryNote: 'This sign-in link expires in 5 minutes and can only be used once.',
         footerNote: 'If you did not request this sign-in link, you can safely ignore this email.'
       })
     });

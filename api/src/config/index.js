@@ -12,7 +12,7 @@ module.exports = {
   host: process.env.HOST || '0.0.0.0',
   port: process.env.PORT || 5000,
   trustProxyHops: boundedInt(process.env.TRUST_PROXY_HOPS, 1, 0, 10),
-  passwordResetMinutes: boundedInt(process.env.PASSWORD_RESET_TTL_MINUTES, 30, 5, 120),
+  passwordResetMinutes: boundedInt(process.env.PASSWORD_RESET_TTL_MINUTES, 5, 5, 120),
   nodeEnv: process.env.NODE_ENV || 'development',
   clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map(origin => origin.trim()).filter(Boolean),
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',

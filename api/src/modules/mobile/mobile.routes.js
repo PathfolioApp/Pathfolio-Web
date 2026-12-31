@@ -8,7 +8,11 @@ const fcm = require('./fcm.service');
 router.get('/version', (req, res) => {
   const platform = req.query.platform === 'ios' ? 'IOS' : 'ANDROID';
   const build = Number(process.env[`MOBILE_MIN_${platform}_BUILD`]);
-  res.json({ success: true, minimumBuild: Number.isSafeInteger(build) && build > 0 ? build : 1 });
+  res.json({
+    success: true,
+    minimumBuild: Number.isSafeInteger(build) && build > 0 ? build : 1,
+    pushAvailable: fcm.configured() && process.env.MOBILE_PUSH_ENABLED === 'true'
+  });
 });
 
 router.use('/devices', authenticate, requirePermission('notification.view'));

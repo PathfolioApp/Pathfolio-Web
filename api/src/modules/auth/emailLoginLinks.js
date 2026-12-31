@@ -6,7 +6,7 @@ const log = require('../../shared/logger');
 
 const digest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
 const invalid = () => Object.assign(new Error('This sign-in link is invalid or has expired. Request a new one.'), { statusCode: 400 });
-const TTL_MINUTES = 30;
+const TTL_MINUTES = 5;
 
 class EmailLoginLinks {
   links = new Map();
