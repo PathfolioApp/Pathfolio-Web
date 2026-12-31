@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'account.dart';
 import 'api.dart';
@@ -16,6 +17,81 @@ import 'updates.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(PathfolioApp(session: Session(PathfolioApi())));
+}
+
+class NotificationPermissionController extends ChangeNotifier {
+  NotificationPermissionController({FlutterSecureStorage? storage})
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  static const _promptedKey = 'pathfolio.notification_prompted.v1';
+  final FlutterSecureStorage _storage;
+  bool granted = true;
+  bool checked = false;
+
+  Future<void> checkAndPromptFirstLaunch() async {
+    try {
+      final allowed =
+          await PushRegistration.channel.invokeMethod<bool>('permission') ??
+          true;
+      granted = allowed;
+      checked = true;
+      notifyListeners();
+      if (!allowed) {
+        final alreadyPrompted = await _storage.read(key: _promptedKey);
+        if (alreadyPrompted != 'true') {
+          await _storage.write(key: _promptedKey, value: 'true');
+          await request();
+        }
+      }
+    } catch (_) {
+      // Safely ignore in widget tests and web.
+    }
+  }
+
+  Future<void> refresh() async {
+    try {
+      final allowed =
+          await PushRegistration.channel.invokeMethod<bool>('permission') ??
+          true;
+      if (granted != allowed || !checked) {
+        granted = allowed;
+        checked = true;
+        notifyListeners();
+      }
+    } catch (_) {
+      // Ignore on unsupported platforms.
+    }
+  }
+
+  Future<bool> request() async {
+    try {
+      final allowed =
+          await PushRegistration.channel.invokeMethod<bool>(
+            'requestPermission',
+          ) ??
+          false;
+      granted = allowed;
+      checked = true;
+      notifyListeners();
+      return allowed;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+class NotificationPermissionScope
+    extends InheritedNotifier<NotificationPermissionController> {
+  const NotificationPermissionScope({
+    super.key,
+    required NotificationPermissionController controller,
+    required super.child,
+  }) : super(notifier: controller);
+
+  static NotificationPermissionController? maybeOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<NotificationPermissionScope>()
+          ?.notifier;
 }
 
 class PathfolioApp extends StatefulWidget {
@@ -46,6 +122,8 @@ class _PathfolioAppState extends State<PathfolioApp>
       widget.timerController ?? TimerController();
   late final AppUpdateController updates =
       widget.updateController ?? AppUpdateController(widget.session.api);
+  late final NotificationPermissionController notifPerm =
+      NotificationPermissionController();
   bool wasSignedIn = false;
   bool initialRestoreDone = false;
   bool openInbox = false;
@@ -94,6 +172,9 @@ class _PathfolioAppState extends State<PathfolioApp>
     unawaited(theme.restore());
     unawaited(timers.restore());
     unawaited(updates.checkOnLaunch());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(notifPerm.checkAndPromptFirstLaunch());
+    });
     unawaited(
       widget.session.restore().whenComplete(() {
         initialRestoreDone = true;
@@ -153,6 +234,7 @@ class _PathfolioAppState extends State<PathfolioApp>
     if (widget.themeController == null) theme.dispose();
     if (widget.timerController == null) timers.dispose();
     if (widget.updateController == null) updates.dispose();
+    notifPerm.dispose();
     super.dispose();
   }
 
@@ -206,6 +288,7 @@ class _PathfolioAppState extends State<PathfolioApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(updates.checkNow(silent: true));
+      unawaited(notifPerm.refresh());
       if (widget.session.account.isNotEmpty) {
         syncPush();
         unawaited(
@@ -299,19 +382,22 @@ class _PathfolioAppState extends State<PathfolioApp>
       controller: timers,
       child: UpdateScope(
         controller: updates,
-        child: ListenableBuilder(
-          listenable: theme,
-          builder: (context, _) => MaterialApp(
-            title: 'Pathfolio',
-            debugShowCheckedModeBanner: false,
-            theme: pathfolioTheme(Brightness.light, theme.accent),
-            darkTheme: pathfolioDarkTheme(theme.accent),
-            themeMode: theme.mode,
-            navigatorKey: navigator,
-            scaffoldMessengerKey: messages,
-            home: ListenableBuilder(
-              listenable: widget.session,
-              builder: (context, _) => SessionHome(widget.session),
+        child: NotificationPermissionScope(
+          controller: notifPerm,
+          child: ListenableBuilder(
+            listenable: theme,
+            builder: (context, _) => MaterialApp(
+              title: 'Pathfolio',
+              debugShowCheckedModeBanner: false,
+              theme: pathfolioTheme(Brightness.light, theme.accent),
+              darkTheme: pathfolioDarkTheme(theme.accent),
+              themeMode: theme.mode,
+              navigatorKey: navigator,
+              scaffoldMessengerKey: messages,
+              home: ListenableBuilder(
+                listenable: widget.session,
+                builder: (context, _) => SessionHome(widget.session),
+              ),
             ),
           ),
         ),
@@ -462,6 +548,10 @@ class _StudentShellState extends State<StudentShell> {
     final c = pfColors(context);
     final timerCtrl = TimerScope.maybeOf(context);
     final updates = UpdateScope.maybeOf(context);
+    final notifPerm = NotificationPermissionScope.maybeOf(context);
+    final showBellDot =
+        (updates != null && updates.updateAvailable) ||
+        (notifPerm != null && notifPerm.checked && !notifPerm.granted);
     final pages = [
       Dashboard(session, onNavigate: select),
       Placements(session),
@@ -560,7 +650,7 @@ class _StudentShellState extends State<StudentShell> {
                 clipBehavior: Clip.none,
                 children: [
                   const Icon(Icons.notifications_none_rounded, size: 21),
-                  if (updates != null && updates.updateAvailable)
+                  if (showBellDot)
                     Positioned(
                       right: -1,
                       top: -1,
@@ -568,7 +658,11 @@ class _StudentShellState extends State<StudentShell> {
                         width: 7,
                         height: 7,
                         decoration: BoxDecoration(
-                          color: c.primary,
+                          color: notifPerm != null &&
+                                  notifPerm.checked &&
+                                  !notifPerm.granted
+                              ? c.warning
+                              : c.primary,
                           shape: BoxShape.circle,
                         ),
                       ),

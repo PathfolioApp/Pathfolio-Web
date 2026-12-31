@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'account.dart';
 import 'api.dart';
+import 'main.dart';
 import 'push.dart';
 import 'timers.dart';
 import 'ui.dart';
@@ -606,7 +607,44 @@ class _InboxState extends State<Inbox> {
         }
 
         final updates = UpdateScope.maybeOf(context);
+        final notifPerm = NotificationPermissionScope.maybeOf(context);
         return [
+          if (notifPerm != null && notifPerm.checked && !notifPerm.granted)
+            Surface(
+              color: c.warningBg,
+              title: "You're missing out on updates",
+              subtitle: 'Notifications are currently turned off',
+              trailing: Icon(
+                Icons.notifications_off_outlined,
+                size: 20,
+                color: c.warning,
+              ),
+              children: [
+                Text(
+                  'Turn on notifications for instant placement alerts, campus announcements, and live timer reminders.',
+                  style: TextStyle(fontSize: 12.5, color: c.warning),
+                ),
+                ActionRow([
+                  ActionButton(
+                    'Enable notifications',
+                    () async {
+                      final ok = await notifPerm.request();
+                      if (context.mounted && !ok) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Allow Pathfolio notifications in Android Settings.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    primary: true,
+                    icon: Icons.notifications_active_outlined,
+                  ),
+                ]),
+              ],
+            ),
           if (!widget.announcements &&
               updates != null &&
               updates.updateAvailable)

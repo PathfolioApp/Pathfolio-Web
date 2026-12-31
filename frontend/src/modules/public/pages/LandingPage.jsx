@@ -90,8 +90,8 @@ const TEAM_MEMBERS = [
   },
   {
     name: 'Aman',
-    role: 'Testing & Operations',
-    bio: 'Drives end-to-end verification, placement workflow audits, and deployment reliability.',
+    role: 'AI Systems & Placement Workflow',
+    bio: 'Builds the Admin JD Analyser, Resume AI engine, and placement workflow, covering requirement extraction, candidate ranking, resume analysis, and job-specific tailoring.',
     image: 'https://avatars.githubusercontent.com/u/164198944?v=4',
     fallbackImage: '/images/team/aman.svg',
     socials: {
