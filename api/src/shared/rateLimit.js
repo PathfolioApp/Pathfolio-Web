@@ -16,27 +16,39 @@ const log = require('./logger');
 const clientIp = require('./clientIp');
 
 const buckets = new Map(); // key -> { count, resetAt }
+const MAX_BUCKETS = 50000;
 let lastSweep = Date.now();
 let nextLimiterId = 0;
 
 function sweep(now, windowMs) {
-  // Sweep at most once per window to keep the map bounded.
-  if (now - lastSweep < windowMs) return;
+  // Sweep at most once per window (or immediately when map grows large).
+  if (buckets.size < MAX_BUCKETS && now - lastSweep < windowMs) return;
   lastSweep = now;
   for (const [key, bucket] of buckets) {
     if (bucket.resetAt <= now) buckets.delete(key);
+  }
+  // Hard cap against high-cardinality IP/key floods within a single window.
+  if (buckets.size >= MAX_BUCKETS) {
+    const dropCount = Math.max(1, Math.floor(MAX_BUCKETS * 0.1));
+    let dropped = 0;
+    for (const key of buckets.keys()) {
+      buckets.delete(key);
+      if (++dropped >= dropCount) break;
+    }
   }
 }
 
 /**
  * @param {object} options
- * @param {number} [options.windowMs=60000] Sliding-window length.
+ * @param {number} [options.windowMs=60000] Fixed-window length in milliseconds.
  * @param {number} [options.max=10] Max requests per window per key.
+ * @param {string} [options.name] Optional human-readable limiter name for logs.
  * @param {(req: any) => string} [options.keyBy] Extra key material (e.g. email).
  * @param {string} [options.message='Too many requests...'] Rejection message.
  */
-function rateLimit({ windowMs = 60_000, max = 10, keyBy, message = 'Too many requests. Please slow down and try again shortly.' } = {}) {
+function rateLimit({ windowMs = 60_000, max = 10, name, keyBy, message = 'Too many requests. Please slow down and try again shortly.' } = {}) {
   const limiterId = ++nextLimiterId;
+  const label = name ? String(name) : String(limiterId);
   return (req, res, next) => {
     const now = Date.now();
     sweep(now, windowMs);
@@ -56,7 +68,7 @@ function rateLimit({ windowMs = 60_000, max = 10, keyBy, message = 'Too many req
     res.setHeader('RateLimit-Reset', retryAfter);
     if (bucket.count > max) {
       res.setHeader('Retry-After', retryAfter);
-      log.rate.warn(`Rate limit ${limiterId} exceeded (${bucket.count}/${max} in window)`);
+      log.rate.warn(`Rate limit ${label} exceeded (${bucket.count}/${max} in window)`);
       return res.status(429).json({ success: false, message });
     }
     return next();

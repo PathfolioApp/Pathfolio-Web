@@ -73,10 +73,11 @@ app.use(express.urlencoded({ extended: true }));
 if (config.nodeEnv !== 'test') {
   app.use((req, res, next) => {
     log.runWithRequest(req, () => {
+      if (req.requestId) res.setHeader('X-Request-Id', req.requestId);
       const started = Date.now();
       res.on('finish', () => {
         const ms = Date.now() - started;
-        const line = `${req.method} ${req.originalUrl} -> ${res.statusCode} (${ms}ms)`;
+        const line = `${req.method} ${log.redactUrl(req.originalUrl)} -> ${res.statusCode} (${ms}ms)`;
         if (res.statusCode >= 500) log.api.error(line);
         else if (res.statusCode >= 400) log.api.warn(line);
         else log.api.info(line);

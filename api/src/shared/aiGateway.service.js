@@ -3,13 +3,21 @@ const crypto = require('crypto');
 const log = require('./logger').api;
 const cooldowns = new Map();
 
+function urlHostIncludes(rawUrl, suffix) {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return host === suffix || host.endsWith(`.${suffix}`);
+  } catch { return false; }
+}
+
 function providers(geminiModels) {
   const requested = config.ai?.provider || 'auto';
   if (requested === 'none') return [];
   const candidates = [];
-  if (['auto', 'openai-compatible'].includes(requested) && config.ai?.apiKey) candidates.push({ name: 'openai-compatible', key: config.ai.apiKey, base: config.ai.baseUrl || 'https://api.groq.com/openai/v1', model: config.ai.model || (config.ai.baseUrl?.includes('apmix.ai') ? 'claude-sonnet-4-6-free' : (!config.ai.baseUrl || config.ai.baseUrl.includes('groq.com')) ? config.groqModel : 'gpt-4o-mini') });
+  if (['auto', 'openai-compatible'].includes(requested) && config.ai?.apiKey) candidates.push({ name: 'openai-compatible', key: config.ai.apiKey, base: config.ai.baseUrl || 'https://api.groq.com/openai/v1', model: config.ai.model || (urlHostIncludes(config.ai.baseUrl, 'apmix.ai') ? 'claude-sonnet-4-6-free' : (!config.ai.baseUrl || urlHostIncludes(config.ai.baseUrl, 'groq.com')) ? config.groqModel : 'gpt-4o-mini') });
   if (['auto', 'gemini'].includes(requested) && config.geminiApiKey) {
-    for (const model of (geminiModels || [config.ai?.model || 'gemini-flash-latest']).slice(0, 2)) candidates.push({ name: 'gemini', key: config.geminiApiKey, base: 'https://generativelanguage.googleapis.com/v1beta', model });
+    const defaultGemini = requested === 'gemini' && config.ai?.model ? config.ai.model : 'gemini-flash-latest';
+    for (const model of (geminiModels || [defaultGemini]).slice(0, 2)) candidates.push({ name: 'gemini', key: config.geminiApiKey, base: 'https://generativelanguage.googleapis.com/v1beta', model });
   }
   if (['auto', 'groq'].includes(requested) && config.groqApiKey) candidates.push({ name: 'groq', key: config.groqApiKey, base: 'https://api.groq.com/openai/v1', model: requested === 'groq' ? config.ai?.model || config.groqModel : config.groqModel });
   // Reserve the final attempt for the other provider rather than exhausting Gemini models.
@@ -34,7 +42,14 @@ async function readJson(response) {
       return JSON.parse(Buffer.concat(chunks).toString('utf8'));
     } finally { await reader.cancel().catch(() => {}); }
   }
-  return response.json();
+  if (typeof response.text === 'function') {
+    const raw = await response.text();
+    if (Buffer.byteLength(raw, 'utf8') > 65536) throw new Error('response_too_large');
+    return JSON.parse(raw);
+  }
+  const data = await response.json();
+  if (Buffer.byteLength(JSON.stringify(data), 'utf8') > 65536) throw new Error('response_too_large');
+  return data;
 }
 
 async function call(provider, system, user, temperature, maxOutputTokens, timeoutMs, onUsage, lowReasoning = false) {
@@ -49,16 +64,32 @@ async function call(provider, system, user, temperature, maxOutputTokens, timeou
     } : {
       model: provider.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature,
       response_format: { type: 'json_object' },
-      ...(lowReasoning && (provider.name === 'groq' || provider.base.includes('groq.com')) && /^openai\/gpt-oss-(20b|120b)$/.test(provider.model)
+      ...(lowReasoning && (provider.name === 'groq' || urlHostIncludes(provider.base, 'groq.com')) && /^openai\/gpt-oss-(20b|120b)$/.test(provider.model)
         ? { reasoning_effort: 'low', reasoning_format: 'hidden' } : {}),
-      ...(provider.name === 'groq' || provider.base.includes('groq.com') ? { max_completion_tokens: maxOutputTokens } : { max_tokens: maxOutputTokens })
+      ...(provider.name === 'groq' || urlHostIncludes(provider.base, 'groq.com') ? { max_completion_tokens: maxOutputTokens } : { max_tokens: maxOutputTokens })
     };
     const response = await fetch(url, { method: 'POST', signal: controller.signal,
       headers: { 'Content-Type': 'application/json', ...(gemini ? { 'x-goog-api-key': provider.key } : { Authorization: `Bearer ${provider.key}` }) }, body: JSON.stringify(body) });
-    if (!response.ok) { const error = new Error('provider_http_error'); error.status = response.status; const retry = Number(response.headers?.get('retry-after')); error.retryMs = Number.isFinite(retry) && retry > 0 ? Math.min(retry * 1000, 300000) : 60000; await response.body?.cancel?.().catch(() => {}); throw error; }
+    if (!response.ok) {
+      const error = new Error('provider_http_error');
+      error.status = response.status;
+      const retryHeader = response.headers?.get('retry-after');
+      const retrySeconds = Number(retryHeader);
+      const retryDateMs = retryHeader && !Number.isFinite(retrySeconds) ? Date.parse(retryHeader) - Date.now() : NaN;
+      error.retryMs = Number.isFinite(retrySeconds) && retrySeconds > 0
+        ? Math.min(retrySeconds * 1000, 300000)
+        : Number.isFinite(retryDateMs) && retryDateMs > 0
+          ? Math.min(retryDateMs, 300000)
+          : 60000;
+      await response.body?.cancel?.().catch(() => {});
+      throw error;
+    }
     const data = await readJson(response);
+    if (!data || typeof data !== 'object') throw new Error('invalid_response');
     const usage = gemini ? data.usageMetadata : data.usage;
-    onUsage?.({ inputTokens: Number(usage?.promptTokenCount ?? usage?.prompt_tokens ?? 0), outputTokens: gemini ? Number(usage?.candidatesTokenCount || 0) + Number(usage?.thoughtsTokenCount || 0) : Number(usage?.completion_tokens || 0) });
+    try {
+      onUsage?.({ inputTokens: Number(usage?.promptTokenCount ?? usage?.prompt_tokens ?? 0), outputTokens: gemini ? Number(usage?.candidatesTokenCount || 0) + Number(usage?.thoughtsTokenCount || 0) : Number(usage?.completion_tokens || 0) });
+    } catch { /* usage accounting must not trigger provider cooldown */ }
     return gemini ? data?.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('') : data?.choices?.[0]?.message?.content;
   })();
   try {

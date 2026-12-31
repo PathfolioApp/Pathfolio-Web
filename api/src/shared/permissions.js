@@ -1,7 +1,8 @@
 function requirePermission(...required) {
   return (req, res, next) => {
+    if (!required.length) return res.status(403).json({ success: false, message: 'Permission required.' });
     const permissions = req.keyPermissions || req.student?.permissions;
-    if (required.every(permission => permissions?.includes(permission))) return next();
+    if (Array.isArray(permissions) && required.every(permission => permissions.includes(permission))) return next();
     return res.status(403).json({ success: false, message: 'Permission required.' });
   };
 }

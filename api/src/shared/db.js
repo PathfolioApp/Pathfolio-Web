@@ -47,11 +47,10 @@ const TRANSIENT_DB_CODES = new Set([
   'EAI_AGAIN',
   'PROTOCOL_CONNECTION_LOST',
   'PROTOCOL_SEQUENCE_TIMEOUT',
-  'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR',
-  'PROTOCOL_ENQUEUE_AFTER_QUIT'
+  'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR'
 ]);
 
-const TRANSIENT_MESSAGE = /socket hang up|connection (?:was )?(?:lost|closed|terminated)|server has gone away|no connection established/i;
+const TRANSIENT_MESSAGE = /socket hang up|connection (?:was )?(?:lost|terminated)|server has gone away|no connection established/i;
 
 const isTransientDbError = error =>
   Boolean(error) && (TRANSIENT_DB_CODES.has(error.code) || TRANSIENT_MESSAGE.test(String(error.message || '')));
@@ -101,18 +100,18 @@ const POOL_DEFAULTS = {
 };
 
 function createPool(overrides = {}) {
-  const connectionLimit = Number(overrides.connectionLimit || POOL_DEFAULTS.connectionLimit);
+  const connectionLimit = Number(overrides.connectionLimit ?? POOL_DEFAULTS.connectionLimit);
   const pool = mysql.createPool({
     ...POOL_DEFAULTS,
     ...overrides,
-    host: overrides.host || config.db.host,
-    port: overrides.port || config.db.port,
-    user: overrides.user || config.db.user,
-    password: overrides.password || config.db.password,
-    database: overrides.database || config.db.name,
+    host: overrides.host ?? config.db.host,
+    port: overrides.port ?? config.db.port,
+    user: overrides.user ?? config.db.user,
+    password: overrides.password ?? config.db.password,
+    database: overrides.database ?? config.db.name,
     connectionLimit,
     // maxIdle above connectionLimit would be meaningless.
-    maxIdle: Math.min(Number(overrides.maxIdle || POOL_DEFAULTS.maxIdle), connectionLimit)
+    maxIdle: Math.min(Number(overrides.maxIdle ?? POOL_DEFAULTS.maxIdle), connectionLimit)
   });
   livePools.add(pool);
   return pool;

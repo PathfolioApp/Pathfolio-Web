@@ -1,4 +1,5 @@
 const config = require('../config');
+const log = require('./logger').api;
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -30,7 +31,8 @@ function validResumeShape(value) {
 async function parseResume(parts, mode, options = {}) {
   if (!config.geminiApiKey) return null;
   const deadlineAt = options.deadlineAt || Date.now() + 18000;
-  const models = [...new Set(['gemini-3.5-flash','gemini-3.5-flash-lite','gemini-flash-latest','gemini-3.8-flash'])].slice(0, options.maxAttempts || 2);
+  const maxAttempts = options.maxAttempts ?? 2;
+  const models = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.8-flash'].slice(0, Math.max(0, maxAttempts));
   for (const model of models) {
     const timeoutMs = Math.min(9000, deadlineAt - Date.now());
     if (timeoutMs <= 0) break;
@@ -38,15 +40,22 @@ async function parseResume(parts, mode, options = {}) {
     let timer;
     try {
       const work = async () => {
-        const response = await fetch(GEMINI_API_BASE + '/models/' + model + ':generateContent?key=' + config.geminiApiKey, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: RESUME_SCHEMA_PROMPT }] },
-            contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } }),
+        const response = await fetch(`${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.geminiApiKey },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: RESUME_SCHEMA_PROMPT }] },
+            contents: [{ role: 'user', parts }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 4096 }
+          }),
         });
-        if (!response.ok) { await response.text(); return null; }
+        if (!response.ok) { await response.body?.cancel?.().catch(() => {}); return null; }
         const data = await response.json();
-        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim());
+        const rawParts = data.candidates?.[0]?.content?.parts || [];
+        const raw = rawParts.filter(p => !p.thought).map(p => p.text || '').join('');
+        const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+        const parsed = JSON.parse(cleaned);
         if (!validResumeShape(parsed)) return null;
         return { ...parsed, extractedAt: new Date().toISOString(), extractionMethod: 'gemini-' + mode + '-' + model };
       };
@@ -54,8 +63,9 @@ async function parseResume(parts, mode, options = {}) {
         timer = setTimeout(() => { controller.abort(); reject(new Error('Resume provider deadline exceeded')); }, timeoutMs);
       })]);
       if (result) return result;
-    } catch { console.warn('[Resume Parse] Gemini attempt unavailable; trying next eligible fallback.'); }
-    finally { clearTimeout(timer); }
+    } catch (error) {
+      log.warn(`[Resume Parse] Gemini attempt (${model}) unavailable: ${log.describeError(error)}; trying next fallback.`);
+    } finally { clearTimeout(timer); }
   }
   return null;
 }

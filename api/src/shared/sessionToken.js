@@ -9,7 +9,7 @@ function cookieToken(req) {
 function sessionToken(req) {
   const cookie = cookieToken(req);
   if (cookie !== undefined) return cookie;
-  return req.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
+  return req.get('authorization')?.match(/^Bearer\s+([a-f0-9]{64})$/i)?.[1];
 }
 
 function deliverSession(req, res, token, cookieOptions) {

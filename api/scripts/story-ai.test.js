@@ -230,11 +230,15 @@ test('timeout logs name the failure instead of reporting an unspecified outage',
   assert.ok(logs.events().some(e => e.outcome === 'exhausted'));
 });
 test('terminal logger prints explicit IST offset and correct next-day time while respecting log levels', () => {
-  const lines = []; const env = { LOG_LEVEL: 'info' };
+  const lines = []; const env = { LOG_LEVEL: 'info', NO_COLOR: '1' };
   class FixedDate extends Date { static now() { return Date.parse('2026-10-21T18:30:00.123Z'); } }
-  const logger = load('shared/logger.js', {}, { Date: FixedDate, process: { env }, console: { log: (...args) => lines.push(args), warn: (...args) => lines.push(args), error: (...args) => lines.push(args) } });
+  const logger = load('shared/logger.js', {
+    'node:async_hooks': require('node:async_hooks'),
+    'node:crypto': require('node:crypto'),
+    './clientIp': () => '-'
+  }, { Date: FixedDate, process: { env, stdout: { isTTY: false } }, console: { log: (...args) => lines.push(args), warn: (...args) => lines.push(args), error: (...args) => lines.push(args) } });
   logger.api.info('Fixture message');
-  assert.equal(lines[0][0], '2026-10-22T00:00:00.123+05:30'); assert.equal(lines[0][1], '[info ]');
+  assert.equal(lines[0][0], '2026-10-22T00:00:00.123+05:30'); assert.equal(lines[0][1], '[INFO ]');
   env.LOG_LEVEL = 'warn'; logger.api.info('hidden'); logger.api.warn('visible'); assert.equal(lines.length, 2);
 });
 test('Story time allocation gives Gemini 12 seconds and retains an 8-second Groq attempt', async () => {

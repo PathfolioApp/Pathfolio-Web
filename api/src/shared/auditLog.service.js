@@ -23,24 +23,30 @@ class AuditLogService {
   }
 
   async record({ actorId = null, actorName = '', action, entityType, entityId = null, entityLabel = '', detail = '', context = null }) {
-    if (!action || !entityType) return;
+    const cleanAction = clean(action);
+    const cleanEntityType = clean(entityType);
+    if (!cleanAction || !cleanEntityType) return;
     const actor = actorId && !actorName
       ? await require('../modules/students/studentStore').getStudentById(actorId).catch(() => null) : null;
+    let serializedContext = null;
+    if (context != null) {
+      try { serializedContext = JSON.stringify(context); } catch { serializedContext = null; }
+    }
     const entry = {
       actorId: actorId || null,
-      actorName: clean(actorName || actor?.personal?.fullName).slice(0, 180) || (actorId ? 'Staff user' : 'System'),
-      action: clean(action),
-      entityType: clean(entityType),
+      actorName: clean(actorName || actor?.personal?.fullName).slice(0, 180) || (actorId ? 'User' : 'System'),
+      action: cleanAction,
+      entityType: cleanEntityType,
       entityId: entityId ? String(entityId) : null,
       entityLabel: clean(entityLabel).slice(0, 200),
       detail: clean(detail).slice(0, 480),
-      context,
+      context: serializedContext ? context : null,
       createdAt: new Date().toISOString()
     };
     if (this.pool) {
       await this.pool.execute(
         'INSERT INTO audit_logs (actor_id,actor_name,action,entity_type,entity_id,entity_label,detail,context,created_at) VALUES (?,?,?,?,?,?,?,?,?)',
-        [entry.actorId, entry.actorName, entry.action, entry.entityType, entry.entityId, entry.entityLabel, entry.detail, context == null ? null : JSON.stringify(context), new Date(entry.createdAt)]
+        [entry.actorId, entry.actorName, entry.action, entry.entityType, entry.entityId, entry.entityLabel, entry.detail, serializedContext, new Date(entry.createdAt)]
       );
     } else {
       const recorded = { ...entry, id: this.nextId++ };
@@ -50,19 +56,27 @@ class AuditLogService {
   }
 
   async list({ action = '', actions = '', entity = '', search = '', before = '', actorId = '', entityId = '', from = '', until = '', limit = 60 } = {}) {
+    const safeStr = v => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
+    const safeAction = clean(safeStr(action));
+    const safeEntity = clean(safeStr(entity));
+    const safeBefore = safeStr(before);
+    const safeActorId = clean(safeStr(actorId));
+    const safeEntityId = clean(safeStr(entityId));
+    const safeFrom = safeStr(from);
+    const safeUntil = safeStr(until);
     const safeLimit = Math.min(Math.max(Math.trunc(Number(limit)) || 60, 1), 200);
-    const cursor = /^\d{1,19}$/.test(before) ? before : '';
-    const start = /^\d{4}-\d{2}-\d{2}$/.test(from) && Number.isFinite(Date.parse(from)) ? new Date(from) : null;
-    const end = /^\d{4}-\d{2}-\d{2}$/.test(until) && Number.isFinite(Date.parse(until)) ? new Date(Date.parse(until) + 86400000) : null;
-    const actionSet = clean(actions).split(',').filter(value => /^[\w.-]{1,64}$/.test(value)).slice(0, 200);
-    const term = clean(search).slice(0, 120).toLowerCase();
+    const cursor = /^\d{1,19}$/.test(safeBefore) ? safeBefore : '';
+    const start = /^\d{4}-\d{2}-\d{2}$/.test(safeFrom) && Number.isFinite(Date.parse(safeFrom)) ? new Date(safeFrom) : null;
+    const end = /^\d{4}-\d{2}-\d{2}$/.test(safeUntil) && Number.isFinite(Date.parse(safeUntil)) ? new Date(Date.parse(safeUntil) + 86400000) : null;
+    const actionSet = clean(safeStr(actions)).split(',').filter(value => /^[\w.-]{1,64}$/.test(value)).slice(0, 200);
+    const term = clean(safeStr(search)).slice(0, 120).toLowerCase();
     let rows;
     if (this.pool) {
       const clauses = []; const params = [];
-      if (action) { clauses.push('action=?'); params.push(action); }
+      if (safeAction) { clauses.push('action=?'); params.push(safeAction); }
       if (actionSet.length) { clauses.push(`action IN (${actionSet.map(() => '?').join(',')})`); params.push(...actionSet); }
-      if (entity) { clauses.push('entity_type=?'); params.push(entity); }
-      for (const [clause, value] of [['id<?', cursor], ['actor_id=?', actorId], ['entity_id=?', entityId], ['created_at>=?', start], ['created_at<?', end]]) {
+      if (safeEntity) { clauses.push('entity_type=?'); params.push(safeEntity); }
+      for (const [clause, value] of [['id<?', cursor], ['actor_id=?', safeActorId], ['entity_id=?', safeEntityId], ['created_at>=?', start], ['created_at<?', end]]) {
         if (value) { clauses.push(clause); params.push(value); }
       }
       if (term) {
@@ -77,6 +91,10 @@ class AuditLogService {
     } else {
       rows = [...this.entries].reverse();
     }
+    const parseContext = raw => {
+      if (typeof raw !== 'string') return raw || null;
+      try { return JSON.parse(raw); } catch { return null; }
+    };
     return rows
       .map(row => ({
         id: row.id,
@@ -86,15 +104,15 @@ class AuditLogService {
         entityType: row.entity_type || row.entityType,
         entityId: row.entity_id || row.entityId || null,
         entityLabel: row.entity_label || row.entityLabel || '',
-        detail: row.detail || row.Detail || '',
-        context: typeof row.context === 'string' ? JSON.parse(row.context) : row.context || null,
+        detail: row.detail || '',
+        context: parseContext(row.context),
         createdAt: new Date(row.created_at || row.createdAt).toISOString()
       }))
-      .filter(entry => (!action || entry.action === action) && (!actionSet.length || actionSet.includes(entry.action)) && (!entity || entry.entityType === entity))
-      .filter(entry => this.pool || ((!cursor || BigInt(entry.id) < BigInt(cursor)) && (!actorId || entry.actorId === actorId)
-        && (!entityId || entry.entityId === entityId) && (!start || new Date(entry.createdAt) >= start)
+      .filter(entry => this.pool || ((!safeAction || entry.action === safeAction) && (!actionSet.length || actionSet.includes(entry.action)) && (!safeEntity || entry.entityType === safeEntity)
+        && (!cursor || BigInt(entry.id) < BigInt(cursor)) && (!safeActorId || entry.actorId === safeActorId)
+        && (!safeEntityId || entry.entityId === safeEntityId) && (!start || new Date(entry.createdAt) >= start)
         && (!end || new Date(entry.createdAt) < end) && (!term || [entry.actorName, entry.actorId, entry.action,
-          entry.entityType, entry.entityId, entry.entityLabel, entry.detail, JSON.stringify(entry.context)].join(' ').toLowerCase().includes(term))))
+          entry.entityType, entry.entityId, entry.entityLabel, entry.detail, entry.context ? JSON.stringify(entry.context) : ''].join(' ').toLowerCase().includes(term))))
       .slice(0, safeLimit);
   }
 

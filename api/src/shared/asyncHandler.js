@@ -42,16 +42,17 @@ function wrapHandler(fn) {
   if (fn.pathfolioAsyncSafe) return fn;
 
   const arity = fn.length;
-  const wrapped = function pathfolioAsyncSafe(req, res, next) {
+  const wrapped = function pathfolioAsyncSafe() {
+    const next = arity === 4 ? arguments[3] : arguments[2];
     let result;
     try {
       result = fn.apply(this, arguments);
     } catch (error) {
-      return next(error);
+      return typeof next === 'function' ? next(error) : undefined;
     }
     // Only thenables need help; synchronous handlers keep the old fast path.
     if (result && typeof result.then === 'function') {
-      result.then(undefined, error => next(error));
+      result.then(undefined, error => (typeof next === 'function' ? next(error) : undefined));
     }
     return result;
   };

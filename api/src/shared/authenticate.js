@@ -47,15 +47,21 @@ module.exports = async (req, res, next) => {
     return res.status(403).json({ success: false, code: 'password_change_required', message: 'Change your temporary password to continue.' });
   }
   if (key) {
-    const effective = key.scopes.filter(scope => student.permissions.includes(scope));
-    if (student.role?.portal !== 'admin' || !student.permissions.includes('apikey.manage') || !effective.includes(req.personalKey.endpoint.scope)) {
+    const perms = Array.isArray(student.permissions) ? student.permissions : [];
+    const effective = key.scopes.filter(scope => perms.includes(scope));
+    if (student.role?.portal !== 'admin' || !perms.includes('apikey.manage') || !effective.includes(req.personalKey.endpoint.scope)) {
       return res.status(403).json({ success: false, message: 'This API key lacks the required scope.' });
     }
     const rate = await keys.consume(key);
     res.set('RateLimit-Limit', String(registry.limit.requests));
     res.set('RateLimit-Remaining', String(rate.remaining));
     res.set('RateLimit-Reset', String(rate.reset));
-    if (!rate.allowed) return res.set('Retry-After', String(rate.reset)).status(429).json({ success: false, message: 'API key rate limit exceeded.' });
+    if (!rate.allowed) {
+      if (rate.revoked || rate.expired) {
+        return res.status(401).json({ success: false, message: 'Invalid, revoked, or expired API key.' });
+      }
+      return res.set('Retry-After', String(rate.reset)).status(429).json({ success: false, message: 'API key rate limit exceeded.' });
+    }
     req.keyPermissions = effective;
   } else await touchLastSeen(student, clientIp(req));
   req.student = student;

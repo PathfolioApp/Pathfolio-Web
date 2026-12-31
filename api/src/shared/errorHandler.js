@@ -2,17 +2,22 @@ const log = require('./logger');
 const { isTransientDbError } = require('./db');
 
 function errorHandler(err, req, res, next) {
+  if (res.headersSent) return next(err);
+
+  const errorObj = err && typeof err === 'object' ? err : new Error(String(err ?? 'Unknown error'));
   // A recycled MySQL socket is a transport hiccup, not a bug and not a client
   // fault. 503 tells the caller to retry, where a 500 would read as a broken
   // endpoint. Only for socket-level codes - SQL errors (ER_*) keep their own
   // status and stay 500.
-  const transientDb = isTransientDbError(err);
-  const statusCode = transientDb ? 503 : err.statusCode || 500;
+  const transientDb = isTransientDbError(errorObj);
+  const rawStatus = Number(errorObj.statusCode ?? errorObj.status);
+  const validStatus = Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus <= 599 ? rawStatus : 500;
+  const statusCode = transientDb ? 503 : validStatus;
 
-  // Never log raw body content that could contain sensitive family context
-  // only metadata: route, method, status, and the driver error code if any.
-  const isServerError = !err.statusCode || err.statusCode >= 500;
-  const entry = `${req.method} ${req.path} -> ${statusCode}: ${log.describeError(err)}`;
+  // Never log raw body content that could contain sensitive family context;
+  // log only metadata: route, method, status, and the driver error code if any.
+  const isServerError = statusCode >= 500;
+  const entry = `${req.method} ${req.path} -> ${statusCode}: ${log.describeError(errorObj)}`;
 
   if (transientDb) {
     // Expected under load / flaky network: one line, no stack, no alert noise.
@@ -20,23 +25,27 @@ function errorHandler(err, req, res, next) {
   } else if (isServerError) {
     // Unexpected: keep a short stack trace for debugging.
     log.api.error(entry);
-    if (err.stack) log.api.error(...log.stack(err).slice(0, 4));
+    if (errorObj.stack) {
+      log.stack(errorObj).forEach(line => log.api.error(`  ${line}`));
+    }
   } else {
     // Expected client/domain errors (validation, 404, authz): one line, no stack.
     log.api.warn(entry);
   }
 
+  const isDev = process.env.NODE_ENV === 'development';
   const message = transientDb
     ? 'The service is briefly unreachable. Please retry in a moment.'
-    : err.statusCode && err.statusCode < 500
+    : statusCode < 500
       // Curated domain errors (validation, authz, not-found) keep their copy.
-      ? (err.message || 'The request could not be completed.')
+      ? (errorObj.type === 'entity.parse.failed' ? 'Invalid JSON request body.' : (errorObj.message || 'The request could not be completed.'))
       // Unexpected 5xx: details stay in the log; internals never reach the UI.
-      : (process.env.NODE_ENV === 'development' ? (err.message || 'An unexpected error occurred on the server.') : 'An unexpected error occurred on the server. Please try again.');
+      : (isDev ? (errorObj.message || 'An unexpected error occurred on the server.') : 'An unexpected error occurred on the server. Please try again.');
   res.status(statusCode).json({
     success: false,
     message,
-    ...(process.env.NODE_ENV === 'development' ? { stack: err.stack } : {})
+    ...(req.requestId ? { requestId: req.requestId } : {}),
+    ...(isDev ? { stack: errorObj.stack } : {})
   });
 }
 

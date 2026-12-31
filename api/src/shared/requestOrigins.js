@@ -1,10 +1,14 @@
 ﻿const { cookieToken } = require('./sessionToken');
 const config = require('../config');
 
+const normalizedOrigins = () => config.clientOrigins.map(o => String(o || '').trim().replace(/\/+$/, '')).filter(Boolean);
+
 function originAllowed(req, origin) {
-  if (config.clientOrigins.includes(origin)) return true;
+  const cleanOrigin = String(origin || '').trim().replace(/\/+$/, '');
+  if (!cleanOrigin) return false;
+  if (normalizedOrigins().includes(cleanOrigin)) return true;
   try {
-    const browser = new URL(origin);
+    const browser = new URL(cleanOrigin);
     const api = new URL(`${req.protocol}://${req.get('host')}`);
     if (browser.origin === api.origin) return true;
     // Preserve the same-site API deployment convention over HTTPS.
@@ -16,10 +20,12 @@ function originAllowed(req, origin) {
 }
 
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
+const startSessionPaths = new Set(['/api/auth/login', '/api/auth/firebase', '/api/auth/email-link/verify', '/api/onboarding/register', '/api/onboarding/verify-email']);
 function checkCookieOrigin(req, res, next) {
   if (safeMethods.has(req.method)) return next();
   const sessionCookie = cookieToken(req) !== undefined;
-  const startsSession = ['/api/auth/login', '/api/auth/firebase', '/api/auth/email-link/verify', '/api/onboarding/register', '/api/onboarding/verify-email'].includes(req.path);
+  const normalizedPath = String(req.path || '').toLowerCase().replace(/\/+$/, '');
+  const startsSession = startSessionPaths.has(normalizedPath);
   if (!sessionCookie && !startsSession) return next();
   let origin = req.get('origin');
   if (!origin && req.get('referer')) {

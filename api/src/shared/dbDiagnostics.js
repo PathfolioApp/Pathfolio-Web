@@ -29,7 +29,7 @@ function diagnoseDbError(error) {
       'Checks:',
       '  1. Is the DB host reachable from this machine/network? (firewall, VPN, security groups)',
       '  2. Is a local MySQL server actually running? (e.g. `mysqladmin ping` or check services)',
-      '  3. Cloud DBs (PlanetScale/RDS/Neon for Postgres) usually need TLS or an IP allowlist.'
+      '  3. Cloud DBs (PlanetScale/RDS/managed MySQL) usually need TLS or an IP allowlist.'
     ],
     ECONNREFUSED: [
       'Something is listening elsewhere: the host resolved, but nothing accepted the connection.',
@@ -43,7 +43,7 @@ function diagnoseDbError(error) {
       'Checks:',
       '  1. Verify DB_USER and DB_PASSWORD in api/.env against the DB server.',
       '  2. Does the user have remote access (not just localhost)?',
-      '  3. Special characters in the password may need URL-encoding.'
+      '  3. Verify the DB user password matches verbatim (no URL-encoding needed here).'
     ],
     ER_BAD_DB_ERROR: [
       'The database (schema) does not exist on that server.',
@@ -86,14 +86,15 @@ function diagnoseDbError(error) {
 /** Print a startup banner explaining a DB failure and what to do about it. */
 function reportDbFailure(scope, error, { host, port, database } = {}) {
   const target = `${host || 'unknown'}:${port || '?'} / ${database || 'no database'}`;
-  log[scope] ? log[scope].error(`Cannot reach MySQL at ${target}. ${log.describeError(error)}`) : console.error(error);
+  const out = log[scope] || log.db;
+  out.error(`Cannot reach MySQL at ${target}. ${log.describeError(error)}`);
   const diagnosis = diagnoseDbError(error);
   if (diagnosis) {
-    diagnosis.hints.forEach(line => console.error('  ' + line));
-    if (diagnosis.errno) console.error(`  (driver errno: ${diagnosis.errno})`);
+    diagnosis.hints.forEach(line => out.error('  ' + line));
+    if (diagnosis.errno) out.error(`  (driver errno: ${diagnosis.errno})`);
   } else {
-    log[scope].error('Unrecognized database error - full details:');
-    log.stack(error).forEach(line => log[scope].error(line));
+    out.error('Unrecognized database error - full details:');
+    log.stack(error).forEach(line => out.error(line));
   }
 }
 
