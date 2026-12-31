@@ -97,16 +97,28 @@ class OnboardingService {
     const { personal, academic, interests, achievements, familyContext, credentials } = onboardingData || {};
 
     const email = normalizeEmail(personal?.email);
-    if (!email || !INSTITUTIONAL_EMAIL_PATTERN.test(email)) {
+    if (!email || email.length > 254 || !INSTITUTIONAL_EMAIL_PATTERN.test(email)) {
       throw new Error('Please use your KIIT institutional email in the format rollnumber@kiit.ac.in.');
     }
     const rollNumber = extractRollNumber(email);
+    if (!rollNumber || rollNumber.length > 32) {
+      throw new Error('Roll number must be 32 characters or fewer.');
+    }
     if (!academic?.rollNumber || clean(academic.rollNumber).toUpperCase() !== rollNumber) {
       throw new Error('The roll number must match the one derived from your institutional email.');
     }
 
-    if (!personal?.fullName || clean(personal.fullName).length < 2) {
-      throw new Error('Full name is required (minimum 2 characters).');
+    const fullName = clean(personal?.fullName);
+    if (fullName.length < 2 || fullName.length > 100) {
+      throw new Error('Full name must be between 2 and 100 characters.');
+    }
+
+    const phone = clean(personal?.phone);
+    if (phone) {
+      const digits = phone.replace(/\D/g, '');
+      if (digits.length < 10 || digits.length > 15 || phone.length > 24) {
+        throw new Error('Phone number must contain 10 to 15 digits.');
+      }
     }
 
     if (!personal?.dateOfBirth) throw new Error('Date of birth is required.');
@@ -124,42 +136,46 @@ class OnboardingService {
       throw new Error('Passwords do not match.');
     }
 
-    if (!academic?.department) throw new Error('Department is required.');
-    if (!academic?.batchYear) throw new Error('Batch year is required.');
+    const department = clean(academic?.department);
+    const batchYear = clean(academic?.batchYear);
+    if (!department || department.length > 100) throw new Error('Department is required (max 100 characters).');
+    if (!batchYear || batchYear.length > 48) throw new Error('Batch year is required (max 48 characters).');
 
     // PRIVACY & CONSENT ENFORCEMENT (SRS Requirement):
     // If sensitive family context details are provided, explicit consent must be present.
     let sanitizedFamilyContext = { details: '', consentGiven: false };
-    if (familyContext?.details && clean(familyContext.details).length > 0) {
+    const familyDetails = clean(familyContext?.details).slice(0, 1000);
+    if (familyDetails.length > 0) {
       if (!familyContext.consentGiven) {
         throw new Error('Explicit consent is required to record personal/family context.');
       }
-      sanitizedFamilyContext = { details: clean(familyContext.details), consentGiven: true };
+      sanitizedFamilyContext = { details: familyDetails, consentGiven: true };
     }
 
     const sanitizedAchievements = Array.isArray(achievements)
       ? achievements
           .filter(a => a && a.title && clean(a.title).length > 0)
+          .slice(0, 20)
           .map((a, index) => ({
-            id: a.id || `ach_${Date.now()}_${index}`,
-            title: clean(a.title),
-            category: a.category || 'General',
-            description: clean(a.description),
-            year: clean(a.year)
+            id: clean(a.id).slice(0, 64) || `ach_${Date.now()}_${index}`,
+            title: clean(a.title).slice(0, 120),
+            category: clean(a.category || 'General').slice(0, 60) || 'General',
+            description: clean(a.description).slice(0, 500),
+            year: clean(a.year).slice(0, 16)
           }))
       : [];
 
     const record = {
       personal: {
-        fullName: clean(personal.fullName),
+        fullName,
         dateOfBirth: dob,
         email,
-        phone: clean(personal.phone)
+        phone
       },
       academic: {
         rollNumber,
-        department: clean(academic.department),
-        batchYear: clean(academic.batchYear)
+        department,
+        batchYear
       },
       // Structured interest details: { name, proficiency, reason } per selection.
       interests: {

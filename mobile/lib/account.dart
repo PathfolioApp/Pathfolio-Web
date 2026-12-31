@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'api.dart';
+import 'onboarding.dart';
 import 'ui.dart';
 
 const authChannel = MethodChannel('pathfolio/auth');
@@ -187,7 +188,13 @@ class _SignInState extends State<SignIn> {
               OutlinedButton(
                 onPressed: () => openPage(
                   context,
-                  AccountScreen(widget.session, 'register'),
+                  OnboardingFlow(
+                    widget.session,
+                    onVerifyEmail: () => openPage(
+                      context,
+                      AccountScreen(widget.session, 'verify'),
+                    ),
+                  ),
                 ),
                 child: const Text('Create student account'),
               ),
