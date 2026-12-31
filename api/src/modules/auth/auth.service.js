@@ -183,10 +183,14 @@ class AuthService {
   async register(student) { return { student: await access.resolve(publicStudent(student)), token: await studentStore.createSession(student.id) }; }
   async loginWithFirebase(idToken, userAgent) {
     const identity = await firebaseService.verifyIdToken(idToken);
-    if (identity.email === 'admin@kiit.ac.in') {
+    return this.loginVerifiedEmail(identity, userAgent);
+  }
+  async loginVerifiedEmail(identity, userAgent) {
+    const email = String(identity?.email || '').trim().toLowerCase();
+    if (!email || email === 'admin@kiit.ac.in') {
       throw Object.assign(new Error('This email address is reserved and cannot be used.'), { statusCode: 403 });
     }
-    let student = await studentStore.getStudentByEmail(identity.email);
+    let student = await studentStore.getStudentByEmail(email);
     if (student) {
       if (student.blocked) {
         throw Object.assign(new Error('This account has been blocked by the institution. Please contact your PathfolioApp administrator.'), { statusCode: 403 });
@@ -196,7 +200,7 @@ class AuthService {
       return { student: await access.resolve(publicStudent(student)), token };
     }
 
-    const match = identity.email.match(INSTITUTIONAL_EMAIL_PATTERN);
+    const match = email.match(INSTITUTIONAL_EMAIL_PATTERN);
     if (!match) {
       throw Object.assign(new Error('Use your KIIT institutional email (@kiit.ac.in) to create a student account.'), { statusCode: 403 });
     }
@@ -210,7 +214,7 @@ class AuthService {
       personal: {
         fullName: identity.name && identity.name.length >= 2 ? identity.name : rollNumber,
         dateOfBirth: '',
-        email: identity.email,
+        email,
         phone: '',
         ...(identity.picture ? { avatarUrl: identity.picture } : {})
       },

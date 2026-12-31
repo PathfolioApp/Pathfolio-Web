@@ -304,4 +304,16 @@ class Session extends ChangeNotifier {
     );
     await adopt(result);
   }
+
+  Future<void> adoptEmailLinkToken(String magicToken) async {
+    final result = record(
+      await api.request(
+        '/api/auth/email-link/verify',
+        method: 'POST',
+        body: {'token': magicToken},
+        authenticated: false,
+      ),
+    );
+    await adopt(result);
+  }
 }

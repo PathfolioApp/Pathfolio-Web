@@ -1,4 +1,5 @@
 const passwordResets = require('./src/modules/auth/passwordResets');
+const emailLoginLinks = require('./src/modules/auth/emailLoginLinks');
 const announcementStore = require('./src/modules/announcements/announcementsStore');
 const personalKeys = require('./src/modules/access/personalKeys');
 const profileEdits = require('./src/modules/students/profileEdits');
@@ -27,6 +28,7 @@ async function initialize() {
       await accessStore.initialize();
       await personalKeys.initialize();
       await passwordResets.initialize();
+      await emailLoginLinks.initialize();
       await announcementStore.initialize();
       await profileEdits.initialize();
       await storyStore.initialize();

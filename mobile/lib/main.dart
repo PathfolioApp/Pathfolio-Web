@@ -147,6 +147,24 @@ class _PathfolioAppState extends State<PathfolioApp>
     }
     if (handledLink == link.toString()) return;
     if (link.path == '/signin') {
+      final magicToken = link.queryParameters['magicToken'];
+      if (magicToken != null && magicToken.isNotEmpty) {
+        handledLink = link.toString();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          navigator.currentState?.push(
+            MaterialPageRoute<void>(
+              builder: (_) => EmailLinkSignInScreen(
+                widget.session,
+                link.toString(),
+                magicToken: magicToken,
+              ),
+            ),
+          );
+        });
+        WidgetsBinding.instance.ensureVisualUpdate();
+        return;
+      }
       unawaited(
         authChannel
             .invokeMethod<bool>('isSignInLink', {'link': link.toString()})

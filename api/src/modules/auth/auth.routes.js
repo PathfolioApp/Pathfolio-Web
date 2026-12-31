@@ -2,6 +2,7 @@ const express = require('express');
 const authenticate = require('../../shared/authenticate');
 const auth = require('./auth.service');
 const firebaseService = require('./firebase.service');
+const emailLoginLinks = require('./emailLoginLinks');
 const store = require('../students/studentStore');
 const resets = require('./passwordResets');
 const config = require('../../config');
@@ -48,17 +49,23 @@ router.post('/email-link', forgotLimiter, async (req, res) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
     return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
   }
-  if (address === 'admin@kiit.ac.in') {
-    return res.status(403).json({ success: false, message: 'This email address is reserved and cannot be used.' });
+  try {
+    const sentTo = await emailLoginLinks.request(address);
+    return res.json({ success: true, message: `Sign-in link sent to ${sentTo}.` });
+  } catch (error) {
+    return res.status(error.statusCode || 400).json({ success: false, message: error.message });
   }
-  const emailService = require('../../shared/email.service');
-  if (!emailService.isConfigured(config)) {
-    return res.status(503).json({ success: false, message: 'Custom email delivery is not configured.' });
+});
+
+router.post('/email-link/verify', loginLimiter, async (req, res) => {
+  try {
+    const address = await emailLoginLinks.consume(req.body?.token);
+    const { student, token } = await auth.loginVerifiedEmail({ email: address }, req.get('user-agent') || '');
+    await touchLastSeen(student, clientIp(req));
+    return res.json({ ...sessionResponse(student), ...deliverSession(req, res, token, cookieOptions) });
+  } catch (error) {
+    return res.status(error.statusCode || 401).json({ success: false, message: error.message });
   }
-  const continueUrl = `${(config.clientOrigin || 'https://pathfolio.potenfyr.in').replace(/\/$/, '')}/signin`;
-  const oobLink = await firebaseService.generateEmailSignInLink(address, continueUrl);
-  await emailService.sendEmailSignInLinkEmail(config, { to: address, link: oobLink });
-  return res.json({ success: true, message: `Sign-in link sent to ${address}.` });
 });
 
 router.post('/login', loginLimiter, async (req, res) => {

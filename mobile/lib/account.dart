@@ -116,41 +116,24 @@ class _SignInState extends State<SignIn> {
       linkStatus = null;
     });
     try {
-      var sentViaApi = false;
-      try {
+      final result = record(
         await widget.session.api.request(
           '/api/auth/email-link',
           method: 'POST',
           body: {'email': targetEmail},
           authenticated: false,
-        );
-        sentViaApi = true;
-      } on ApiException catch (apiErr) {
-        if (apiErr.status != 503) rethrow;
-      }
-      if (!sentViaApi) {
-        await authChannel.invokeMethod<bool>('sendSignInLink', {
-          'email': targetEmail,
-        });
-      }
-      await widget.session.storage.write(
-        key: pendingEmailLinkKey,
-        value: targetEmail.toLowerCase(),
+        ),
       );
       if (mounted) {
         setState(
-          () => linkStatus =
-              'Sign-in link sent to $targetEmail. Open it on this device to sign in.',
+          () => linkStatus = str(
+            result['message'],
+            'Sign-in link sent to $targetEmail. Open it on this device to sign in.',
+          ),
         );
       }
     } on ApiException catch (error) {
       if (mounted) setState(() => googleError = error.message);
-    } on PlatformException catch (error) {
-      if (mounted) {
-        setState(
-          () => googleError = error.message ?? 'Unable to send sign-in link.',
-        );
-      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -255,12 +238,12 @@ class _SignInState extends State<SignIn> {
                         busy ? 'Signing in…' : 'Continue with Google',
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      onPressed: busy ? null : requestEmailSignInLink,
-                      child: const Text('Sign in with email link'),
-                    ),
                   ],
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: busy ? null : requestEmailSignInLink,
+                    child: const Text('Sign in with email link'),
+                  ),
                   TextButton(
                     onPressed: () => openPage(
                       context,
@@ -297,9 +280,15 @@ class _SignInState extends State<SignIn> {
 }
 
 class EmailLinkSignInScreen extends StatefulWidget {
-  const EmailLinkSignInScreen(this.session, this.link, {super.key});
+  const EmailLinkSignInScreen(
+    this.session,
+    this.link, {
+    super.key,
+    this.magicToken,
+  });
   final Session session;
   final String link;
+  final String? magicToken;
 
   @override
   State<EmailLinkSignInScreen> createState() => _EmailLinkSignInScreenState();
@@ -323,6 +312,18 @@ class _EmailLinkSignInScreenState extends State<EmailLinkSignInScreen> {
   }
 
   Future<void> _tryAutoComplete() async {
+    final magic = widget.magicToken;
+    if (magic != null && magic.isNotEmpty) {
+      try {
+        await widget.session.adoptEmailLinkToken(magic);
+        if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      } catch (e) {
+        if (mounted) setState(() => error = e.toString());
+      } finally {
+        if (mounted) setState(() => busy = false);
+      }
+      return;
+    }
     final saved = await widget.session.storage.read(key: pendingEmailLinkKey);
     if (saved == null || saved.isEmpty) {
       if (mounted) setState(() => busy = false);

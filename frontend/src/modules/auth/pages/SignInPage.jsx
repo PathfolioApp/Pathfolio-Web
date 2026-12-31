@@ -3,12 +3,12 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../../app/providers/AuthProvider';
+import { authApi } from '../../../app/services/authApi';
 import {
   isFirebaseAuthConfigured,
   isFirebaseEmailAuthEnabled,
   signInWithGoogle,
   signInWithFirebaseEmail,
-  sendEmailSignInLink,
   isEmailSignInLink,
   getSavedEmailLinkAddress,
   completeEmailSignInLink
@@ -33,7 +33,7 @@ const friendlyAuthError = err => {
 
 export function SignInPage() {
   const location = useLocation();
-  const { login, loginWithFirebase } = useAuth();
+  const { login, loginWithFirebase, loginWithEmailLink } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const portal = params.get('portal') || 'student';
@@ -49,6 +49,28 @@ export function SignInPage() {
   const firebaseEmailEnabled = isFirebaseEmailAuthEnabled();
 
   useEffect(() => {
+    const magicToken = params.get('magicToken');
+    if (magicToken) {
+      let active = true;
+      setBusy(true);
+      setError('');
+      webLog.auth.info('Completing Pathfolio magic-link sign-in.');
+      loginWithEmailLink(magicToken)
+        .then(student => {
+          if (!active) return;
+          window.history.replaceState({}, '', '/signin');
+          navigate(homeFor(student));
+        })
+        .catch(err => {
+          if (!active) return;
+          webLog.auth.error('Magic-link sign-in failed:', err?.message || err);
+          setError(friendlyAuthError(err));
+        })
+        .finally(() => {
+          if (active) setBusy(false);
+        });
+      return () => { active = false; };
+    }
     if (!firebaseEnabled || !isEmailSignInLink(window.location.href)) return;
     const saved = getSavedEmailLinkAddress();
     if (!saved) {
@@ -76,7 +98,7 @@ export function SignInPage() {
         if (active) setBusy(false);
       });
     return () => { active = false; };
-  }, [firebaseEnabled, loginWithFirebase, navigate]);
+  }, [firebaseEnabled, loginWithFirebase, loginWithEmailLink, navigate, params]);
 
   const submit = async e => {
     e.preventDefault();
@@ -135,11 +157,8 @@ export function SignInPage() {
   };
 
   const handleEmailLink = async () => {
-    if (!firebaseEnabled) {
-      setError('Email-link sign-in is not configured yet.');
-      return;
-    }
-    if (!email.trim()) {
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed) {
       setError('Enter your email address above, then click "Sign in with email link".');
       return;
     }
@@ -147,9 +166,9 @@ export function SignInPage() {
     setError('');
     setStatusMessage('');
     try {
-      const sentTo = await sendEmailSignInLink(email);
+      const data = await authApi.requestEmailLink(trimmed);
       webLog.auth.info('Passwordless sign-in link sent.');
-      setStatusMessage(`We sent a sign-in link to ${sentTo}. Open it on this device to sign in.`);
+      setStatusMessage(data.message || `We sent a sign-in link to ${trimmed}.`);
     } catch (err) {
       webLog.auth.error('Failed to send email sign-in link:', err?.message || err);
       setError(friendlyAuthError(err));

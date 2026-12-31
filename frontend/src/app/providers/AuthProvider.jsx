@@ -73,6 +73,13 @@ export function AuthProvider({ children }) {
     return data.student;
   };
 
+  const loginWithEmailLink = async token => {
+    const data = await authApi.verifyEmailLink(token);
+    meCacheRef.current = { at: Date.now(), promise: Promise.resolve({ student: data.student }) };
+    setStudent(data.student);
+    return data.student;
+  };
+
   const logout = async () => {
     await Promise.allSettled([authApi.logout(), signOutFirebase()]);
     meCacheRef.current = { at: Date.now(), promise: null };
@@ -80,7 +87,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ student, loading, login, loginWithFirebase, logout, refresh, authenticated: Boolean(student) }}>
+    <AuthContext.Provider value={{ student, loading, login, loginWithFirebase, loginWithEmailLink, logout, refresh, authenticated: Boolean(student) }}>
       {children}
     </AuthContext.Provider>
   );
