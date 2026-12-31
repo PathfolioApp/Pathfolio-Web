@@ -116,9 +116,23 @@ class _SignInState extends State<SignIn> {
       linkStatus = null;
     });
     try {
-      await authChannel.invokeMethod<bool>('sendSignInLink', {
-        'email': targetEmail,
-      });
+      var sentViaApi = false;
+      try {
+        await widget.session.api.request(
+          '/api/auth/email-link',
+          method: 'POST',
+          body: {'email': targetEmail},
+          authenticated: false,
+        );
+        sentViaApi = true;
+      } on ApiException catch (apiErr) {
+        if (apiErr.status != 503) rethrow;
+      }
+      if (!sentViaApi) {
+        await authChannel.invokeMethod<bool>('sendSignInLink', {
+          'email': targetEmail,
+        });
+      }
       await widget.session.storage.write(
         key: pendingEmailLinkKey,
         value: targetEmail.toLowerCase(),
@@ -129,6 +143,8 @@ class _SignInState extends State<SignIn> {
               'Sign-in link sent to $targetEmail. Open it on this device to sign in.',
         );
       }
+    } on ApiException catch (error) {
+      if (mounted) setState(() => googleError = error.message);
     } on PlatformException catch (error) {
       if (mounted) {
         setState(
