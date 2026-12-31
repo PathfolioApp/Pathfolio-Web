@@ -31,8 +31,9 @@ function escapeHtml(value) {
   }[ch]));
 }
 
-function renderEmailLayout({ eyebrow, title, greeting, bodyHtml, ctaLabel, ctaUrl, expiryNote, footerNote }) {
+function renderEmailLayout({ eyebrow, title, greeting, bodyHtml, ctaLabel, ctaUrl, expiryNote, footerNote, bannerUrl }) {
   const safeUrl = escapeHtml(ctaUrl);
+  const safeBanner = bannerUrl ? escapeHtml(bannerUrl) : '';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -44,10 +45,13 @@ function renderEmailLayout({ eyebrow, title, greeting, bodyHtml, ctaLabel, ctaUr
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F6F3EC;padding:32px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#FFFFFF;border:1px solid #E4DFD3;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(29,36,32,0.06);">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background-color:#FFFFFF;border:1px solid #E4DFD3;border-radius:18px;overflow:hidden;box-shadow:0 10px 28px rgba(29,36,32,0.08);">
           <tr>
-            <td style="background-color:#264E36;padding:24px 32px;">
-              <span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;color:#FBF9F5;letter-spacing:-0.01em;">Pathfolio<span style="color:#A7C7B2;">App</span></span>
+            <td style="background-color:#264E36;padding:0;">
+              ${safeBanner ? `<img src="${safeBanner}" alt="PathfolioApp" width="580" style="display:block;width:100%;max-width:580px;height:auto;border:0;" />` : ''}
+              <div style="padding:18px 32px;background-color:#264E36;">
+                <span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;color:#FBF9F5;letter-spacing:-0.01em;">Pathfolio<span style="color:#A7C7B2;">App</span></span>
+              </div>
             </td>
           </tr>
           <tr>
@@ -120,6 +124,7 @@ class EmailService {
         bodyHtml: '<p style="margin:0;">We received a request to reset the password for your PathfolioApp account. Click the button below to choose a new password.</p>',
         ctaLabel: 'Reset password',
         ctaUrl: link,
+        bannerUrl: `${(config.clientOrigin || 'https://pathfolio.potenfyr.in').replace(/\/$/, '')}/email-banner.png`,
         expiryNote: `This link expires in ${config.passwordResetMinutes} minute(s) and can only be used once.`,
         footerNote: 'If you did not request a password reset, you can safely ignore this email—your password will remain unchanged.'
       })
@@ -157,11 +162,47 @@ class EmailService {
         bodyHtml: `<p style="margin:0;">Confirm that this email address belongs to roll number <strong>${escapeHtml(rollNumber)}</strong> to finish creating your student profile.</p>`,
         ctaLabel: 'Verify my email',
         ctaUrl: url,
+        bannerUrl: `${(config.clientOrigin || 'https://pathfolio.potenfyr.in').replace(/\/$/, '')}/email-banner.png`,
         expiryNote: `This verification link expires in ${minutes} minute(s).`,
         footerNote: 'If you did not start this registration, you can safely ignore this email.'
       })
     });
     return { sent: true, url };
+  }
+
+  async sendEmailSignInLinkEmail(config, { to, link }) {
+    assertEmailAllowed(to);
+    if (!this.isConfigured(config)) {
+      const error = new Error('Email delivery is not configured on the server.');
+      error.statusCode = 503;
+      throw error;
+    }
+    const base = (config.clientOrigin || 'https://pathfolio.potenfyr.in').replace(/\/$/, '');
+    await getTransporter(config).sendMail({
+      from: config.smtp.from || config.smtp.user,
+      to,
+      subject: 'Sign in to PathfolioApp',
+      text: [
+        'Hello,',
+        '',
+        `Use this secure link to sign in to PathfolioApp as ${to}:`,
+        '',
+        link,
+        '',
+        'If you did not request this link, you can safely ignore this email.'
+      ].join('\n'),
+      html: renderEmailLayout({
+        eyebrow: 'Passwordless Sign-In',
+        title: 'Sign in to PathfolioApp',
+        greeting: 'Hello,',
+        bodyHtml: `<p style="margin:0;">Tap the button below to sign in to your PathfolioApp account (<strong>${escapeHtml(to)}</strong>) without entering a password.</p>`,
+        ctaLabel: 'Sign in to PathfolioApp',
+        ctaUrl: link,
+        bannerUrl: `${base}/email-banner.png`,
+        expiryNote: 'This sign-in link expires in 6 hours and can only be used once.',
+        footerNote: 'If you did not request this sign-in link, you can safely ignore this email.'
+      })
+    });
   }
 }
 

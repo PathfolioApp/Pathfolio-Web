@@ -72,6 +72,26 @@ export async function sendEmailSignInLink(email) {
   if (normalized === 'admin@kiit.ac.in') {
     throw new Error('This email address is reserved and cannot be used.');
   }
+  try {
+    const { apiUrl } = await import('./apiClient.js');
+    const customRes = await fetch(apiUrl('/api/auth/email-link'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: normalized })
+    });
+    if (customRes.ok) {
+      try { window.localStorage.setItem(EMAIL_LINK_STORAGE_KEY, normalized); } catch { /* ignore */ }
+      return normalized;
+    }
+    if (customRes.status !== 503) {
+      const err = await customRes.json().catch(() => ({}));
+      throw new Error(err.message || 'Unable to send sign-in link.');
+    }
+  } catch (err) {
+    if (err?.message && !/fetch|network/i.test(err.message)) {
+      if (!/not configured/i.test(err.message)) throw err;
+    }
+  }
   const auth = getFirebaseAuth();
   const actionCodeSettings = {
     url: `${window.location.origin}/signin`,

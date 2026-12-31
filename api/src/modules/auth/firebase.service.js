@@ -1,4 +1,4 @@
-const { OAuth2Client } = require('google-auth-library');
+const { OAuth2Client, GoogleAuth } = require('google-auth-library');
 const config = require('../../config');
 
 const SECURETOKEN_CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
@@ -78,4 +78,32 @@ async function verifyIdToken(idToken) {
   };
 }
 
-module.exports = { isConfigured, getProjectId, verifyIdToken };
+async function generateEmailSignInLink(email, continueUrl) {
+  const projectId = getProjectId();
+  const encoded = process.env.MOBILE_FCM_SERVICE_ACCOUNT_BASE64;
+  if (!projectId || !encoded) {
+    throw Object.assign(new Error('Server-side Firebase link generation is not configured.'), { statusCode: 503 });
+  }
+  const credentials = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+  const auth = new GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/identitytoolkit'] });
+  const token = (await (await auth.getClient()).getAccessToken()).token;
+  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/accounts:sendOobCode`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      requestType: 'EMAIL_SIGNIN',
+      email,
+      continueUrl,
+      canHandleCodeInApp: true,
+      returnOobLink: true
+    }),
+    signal: AbortSignal.timeout(8000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.oobLink) {
+    throw Object.assign(new Error('Unable to generate sign-in link.'), { statusCode: 502 });
+  }
+  return data.oobLink;
+}
+
+module.exports = { isConfigured, getProjectId, verifyIdToken, generateEmailSignInLink };
