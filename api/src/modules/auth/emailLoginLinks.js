@@ -55,7 +55,10 @@ class EmailLoginLinks {
       this.links.set(hash, { email: normalized, expires });
     }
 
-    const base = (config.clientOrigins?.[0] || config.clientOrigin || 'https://pathfolio.potenfyr.in').replace(/\/$/, '');
+    const candidates = [config.clientOrigin, ...(config.clientOrigins || [])]
+      .map(v => String(v || '').trim().replace(/\/$/, ''))
+      .filter(v => v && !/sg1\.potenfyr\.in/i.test(v));
+    const base = candidates.find(v => /pathfolio\.potenfyr\.in/i.test(v)) || candidates[0] || 'https://pathfolio.potenfyr.in';
     const link = `${base}/signin?magicToken=${encodeURIComponent(token)}`;
     try {
       await email.sendEmailSignInLinkEmail(config, { to: normalized, link });

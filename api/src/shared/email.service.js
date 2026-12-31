@@ -6,7 +6,28 @@
  * service reports `configured: false` so callers can degrade gracefully
  * (strict verification refuses to issue tokens instead of silently skipping).
  */
+const path = require('node:path');
+const fs = require('node:fs');
 let transporter = null;
+const BANNER_PATH = path.resolve(__dirname, '../../../frontend/public/email-banner.png');
+const BANNER_CID = 'pathfolio-email-banner@pathfolio.potenfyr.in';
+
+function bannerAttachment() {
+  if (!fs.existsSync(BANNER_PATH)) return [];
+  return [{
+    filename: 'email-banner.png',
+    path: BANNER_PATH,
+    cid: BANNER_CID,
+    contentDisposition: 'inline'
+  }];
+}
+
+function resolvePublicOrigin(config) {
+  const candidates = [config?.clientOrigin, ...(config?.clientOrigins || [])]
+    .map(v => String(v || '').trim().replace(/\/$/, ''))
+    .filter(v => v && !/sg1\.potenfyr\.in/i.test(v));
+  return candidates.find(v => /pathfolio\.potenfyr\.in/i.test(v)) || candidates[0] || 'https://pathfolio.potenfyr.in';
+}
 
 function getTransporter(config) {
   if (!transporter) {
@@ -102,13 +123,16 @@ class EmailService {
   async sendPasswordResetEmail(config, { to, token }) {
     assertEmailAllowed(to);
     if (!this.isConfigured(config)) throw new Error('Email delivery is not configured.');
-    const url = new URL('/reset-password', config.clientOrigins[0]);
+    const origin = resolvePublicOrigin(config);
+    const url = new URL('/reset-password', origin);
     url.hash = 'token=' + encodeURIComponent(token);
     const link = url.toString();
+    const attachments = bannerAttachment();
     await getTransporter(config).sendMail({
       from: config.smtp.from || config.smtp.user,
       to,
       subject: 'Reset your PathfolioApp password',
+      attachments,
       text: [
         'We received a request to reset your PathfolioApp password.',
         '',
@@ -124,7 +148,7 @@ class EmailService {
         bodyHtml: '<p style="margin:0;">We received a request to reset the password for your PathfolioApp account. Click the button below to choose a new password.</p>',
         ctaLabel: 'Reset password',
         ctaUrl: link,
-        bannerUrl: `${(config.clientOrigin || 'https://pathfolio.potenfyr.in').replace(/\/$/, '')}/email-banner.png`,
+        bannerUrl: attachments.length ? `cid:${BANNER_CID}` : `${origin}/email-banner.png`,
         expiryNote: `This link expires in ${config.passwordResetMinutes} minute(s) and can only be used once.`,
         footerNote: 'If you did not request a password reset, you can safely ignore this email—your password will remain unchanged.'
       })
@@ -140,11 +164,14 @@ class EmailService {
     }
     const from = config.smtp.from || config.smtp.user;
     const minutes = config.emailVerificationTokenTtlMinutes;
-    const url = `${(config.clientOrigin || '').replace(/\/$/, '')}/verify-email?token=${encodeURIComponent(token)}`;
+    const origin = resolvePublicOrigin(config);
+    const url = `${origin}/verify-email?token=${encodeURIComponent(token)}`;
+    const attachments = bannerAttachment();
     await getTransporter(config).sendMail({
       from,
       to,
       subject: 'Verify your PathfolioApp account',
+      attachments,
       text: [
         'Welcome to PathfolioApp.',
         '',
@@ -162,7 +189,7 @@ class EmailService {
         bodyHtml: `<p style="margin:0;">Confirm that this email address belongs to roll number <strong>${escapeHtml(rollNumber)}</strong> to finish creating your student profile.</p>`,
         ctaLabel: 'Verify my email',
         ctaUrl: url,
-        bannerUrl: `${(config.clientOrigin || 'https://pathfolio.potenfyr.in').replace(/\/$/, '')}/email-banner.png`,
+        bannerUrl: attachments.length ? `cid:${BANNER_CID}` : `${origin}/email-banner.png`,
         expiryNote: `This verification link expires in ${minutes} minute(s).`,
         footerNote: 'If you did not start this registration, you can safely ignore this email.'
       })
@@ -177,11 +204,13 @@ class EmailService {
       error.statusCode = 503;
       throw error;
     }
-    const base = (config.clientOrigin || 'https://pathfolio.potenfyr.in').replace(/\/$/, '');
+    const origin = resolvePublicOrigin(config);
+    const attachments = bannerAttachment();
     await getTransporter(config).sendMail({
       from: config.smtp.from || config.smtp.user,
       to,
       subject: 'Sign in to PathfolioApp',
+      attachments,
       text: [
         'Hello,',
         '',
@@ -198,8 +227,8 @@ class EmailService {
         bodyHtml: `<p style="margin:0;">Tap the button below to sign in to your PathfolioApp account (<strong>${escapeHtml(to)}</strong>) without entering a password.</p>`,
         ctaLabel: 'Sign in to PathfolioApp',
         ctaUrl: link,
-        bannerUrl: `${base}/email-banner.png`,
-        expiryNote: 'This sign-in link expires in 6 hours and can only be used once.',
+        bannerUrl: attachments.length ? `cid:${BANNER_CID}` : `${origin}/email-banner.png`,
+        expiryNote: 'This sign-in link expires in 30 minutes and can only be used once.',
         footerNote: 'If you did not request this sign-in link, you can safely ignore this email.'
       })
     });
