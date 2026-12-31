@@ -22,7 +22,7 @@ async function main() {
   const results = { pass: 0, fail: [] };
   const check = (name, condition, extra = '') => {
     if (condition) results.pass += 1;
-    else results.fail.push(`${name}${extra ? ` — ${extra}` : ''}`);
+    else results.fail.push(`${name}${extra ? ` - ${extra}` : ''}`);
   };
 
   // Health
@@ -34,7 +34,7 @@ async function main() {
   check('admin sign-in', signin.status === 200, JSON.stringify(signin.data).slice(0, 140));
 
   // Whatever the account state, recruitment routes must reject unauthenticated
-  // and non-admin access — that is the security contract we care about here.
+  // and non-admin access; that is the security contract we care about here.
   const admin = await call('GET', '/api/admin/me');
   if (admin.status === 200) {
     // Full workflow with a real admin session.
@@ -85,13 +85,13 @@ async function main() {
     check('candidate matching route', matches.status === 200 && matches.data.candidates, JSON.stringify(matches.data).slice(0, 120));
 
     const status = await call('POST', `/api/admin/recruitment/engagements/${engagementId}/status`, { status: 'confirmed' });
-    // Not transitionable from proposed without company acceptance — must 400.
+    // Not transitionable from proposed without company acceptance; must 400.
     check('premature confirm rejected', status.status === 400, JSON.stringify(status.data).slice(0, 140));
   } else {
     check('recruitment routes reject unauthenticated', admin.status === 401 || admin.status === 403, `status=${admin.status}`);
   }
 
-  console.log(`\nHTTP E2E — PASS: ${results.pass}, FAIL: ${results.fail.length}`);
+  console.log(`\nHTTP E2E - PASS: ${results.pass}, FAIL: ${results.fail.length}`);
   results.fail.forEach(name => console.log(`  ✗ ${name}`));
   process.exit(results.fail.length ? 1 : 0);
 }

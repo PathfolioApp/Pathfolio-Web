@@ -27,7 +27,7 @@ This document defines the architecture, conventions, security invariants, verifi
 
 ## 2. Hard Rules & Conventions
 
-1. **No Em Dashes**: Never introduce literal em dashes (`—`, `&mdash;`, `&#8212;`, `&#x2014;`) in UI copy, docs, comments, or source code. Use commas, colons, parentheses, ` - `, or ` · `. In regex character classes that must match Unicode em dashes (for resume/JD parsing), use the escape `\u2014`.
+1. **No Em Dashes**: Never introduce literal em dashes (Unicode U+2014 or HTML entities) in UI copy, docs, comments, or source code. Use commas, colons, parentheses, ` - `, or ` · `. In regex character classes that must match Unicode em dashes (for resume/JD parsing), use the escape `\u2014`.
 2. **Preserve Features & Contracts**: Do not remove features, UI elements, routes, API fields, or database columns unless proven dead and unreferenced across web, API, and mobile.
 3. **Check Dependencies & Dependents First**: Before modifying or removing any export, function, route, CSS class, or package, search across `api/`, `frontend/`, `mobile/`, `shared/`, and `scripts/` to verify all callers.
 4. **Transactional Changes**: Make small, atomic, reversible edits. Verify with tests/lint/build after each logical batch. Revert cleanly if a change breaks behavior.

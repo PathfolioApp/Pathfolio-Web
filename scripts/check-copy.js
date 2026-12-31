@@ -3,11 +3,11 @@
  * Copy guard: keeps AI-slop punctuation out of user-visible frontend code.
  *
  * Flags:
- *   1. Spaced em-dashes  " — "  in frontend/src (house style: use " - " or " · ").
- *   2. Standalone em-dash placeholders  '—'  in JSX source.
+ *   1. Spaced em-dashes  " \u2014 "  in frontend/src (house style: use " - " or " · ").
+ *   2. Standalone em-dash placeholders  '\u2014'  in JSX source.
  *
  * Deliberately NOT flagged: unspaced em-dashes inside regex character classes
- * (e.g. /([a-z])—([0-9])/) - resume date-range parsing depends on those.
+ * (e.g. /([a-z])\u2014([0-9])/) - resume date-range parsing depends on those.
  *
  * Run: pnpm run check:copy   (exit 1 = findings, 0 = clean)
  */
@@ -36,10 +36,10 @@ for (const file of walk(SCAN_DIR)) {
   const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
   lines.forEach((line, index) => {
     const rel = path.relative(ROOT, file);
-    if (line.includes(' — ')) {
+    if (line.includes(' \u2014 ')) {
       findings.push(`${rel}:${index + 1}: spaced em-dash (use " - " or " · "): ${line.trim().slice(0, 100)}`);
     }
-    if (/'—'|"—"/.test(line)) {
+    if (/'\u2014'|"\u2014"/.test(line)) {
       findings.push(`${rel}:${index + 1}: standalone em-dash placeholder (use '-' or '·'): ${line.trim().slice(0, 100)}`);
     }
   });

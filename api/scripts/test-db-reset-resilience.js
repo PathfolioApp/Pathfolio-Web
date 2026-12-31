@@ -33,7 +33,7 @@ const get = async (path, headers = {}) => {
 const assertions = [];
 const check = (name, condition, detail) => {
   assertions.push({ name, pass: Boolean(condition), detail });
-  console.log(`${condition ? '  ok  ' : '  FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+  console.log(`${condition ? '  ok  ' : '  FAIL'} ${name}${detail ? ` - ${detail}` : ''}`);
 };
 
 async function main() {
@@ -107,7 +107,7 @@ async function main() {
     }, { label: 'test-read' });
     check('retry succeeded on a fresh connection', value === 'ok' && calls === 2, `calls=${calls}`);
 
-    // A real SQL error must NOT be retried — that could double-apply a write.
+    // A real SQL error must NOT be retried; that could double-apply a write.
     let sqlCalls = 0;
     try {
       await withRetry(async () => {

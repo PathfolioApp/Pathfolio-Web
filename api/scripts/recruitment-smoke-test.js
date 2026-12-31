@@ -15,7 +15,7 @@ async function main() {
   const results = { pass: [], fail: [] };
   const check = (name, condition, extra = '') => {
     if (condition) results.pass.push(name);
-    else results.fail.push(`${name}${extra ? ` — ${extra}` : ''}`);
+    else results.fail.push(`${name}${extra ? ` - ${extra}` : ''}`);
   };
 
   // Seed: one company + a few students with skills.
@@ -83,7 +83,7 @@ async function main() {
   const resumeRec = await recruitment.recommendResumes(engagement.id, 'stu_0');
   check('resume recommendation graceful without resumes', resumeRec.resumes.length === 0 && resumeRec.note);
 
-  // 7. Candidate brief — works with or without AI configured.
+  // 7. Candidate brief (works with or without AI configured).
   const brief = await recruitment.generateCandidateBrief(engagement.id, 'stu_0');
   check('brief generated', brief.available === true && ['ai', 'fallback'].includes(brief.generatedBy), brief.generatedBy);
   check('brief only uses profile data', /Computer Science|2027|8/.test(brief.academicProfile) || brief.academicProfile.includes('Student 0'), brief.academicProfile);
@@ -94,7 +94,7 @@ async function main() {
   check('share policy recorded', share.policyMode === 'university_controlled');
   check('share approvedBy set under university policy', share.approvedBy === 'admin1');
 
-  // 9. Communication summary — grounded in stored messages only.
+  // 9. Communication summary (grounded in stored messages only).
   const timeline = await recruitment.getTimeline(engagement.id);
   check('timeline grew with system events', timeline.length >= 2);
   const summary = await recruitment.summarizeCommunication(engagement.id);

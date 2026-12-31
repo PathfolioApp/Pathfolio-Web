@@ -27,7 +27,7 @@ Set these in the Vercel dashboard (Project → Settings → Environment Variable
 
 **Serverless session note:** sessions are stored in the database, so cookie auth works on
 serverless. Without a database, each cold start gets a fresh in-memory store and users
-would be signed out — use a real database for any non-trivial deployment.
+would be signed out. Use a real database for any non-trivial deployment.
 
 ## Deploy
 

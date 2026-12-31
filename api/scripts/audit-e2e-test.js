@@ -23,14 +23,14 @@ async function main() {
   const results = { pass: 0, fail: [] };
   const check = (name, condition, extra = '') => {
     if (condition) results.pass += 1;
-    else results.fail.push(`${name}${extra ? ` — ${extra}` : ''}`);
+    else results.fail.push(`${name}${extra ? ` - ${extra}` : ''}`);
   };
 
   // --- public profile sharing ---
   const signin = await call('POST', '/api/auth/login', { email: 'e2eadmin@kiit.ac.in', password: 'Recruit#2026' });
   check('admin sign-in', signin.status === 200);
 
-  // The admin is a student row too — public share should work for any account.
+  // The admin is a student row too; public share should work for any account.
   const createShare = await call('POST', '/api/public-profile/me', { includeResume: false, bio: 'Testing public profiles.' });
   check('public link created', createShare.status === 201 && createShare.data.url?.startsWith('/p/'), JSON.stringify(createShare.data).slice(0, 100));
   const publicUrl = createShare.data.url;
@@ -68,7 +68,7 @@ async function main() {
   const recs = await call('POST', '/api/admin/recruitment/recommendations/refresh');
   check('recommendations refresh works', recs.status === 200 && recs.data.recommendations?.length >= 0, JSON.stringify(recs.data).slice(0, 120));
 
-  console.log(`\nAUDIT E2E — PASS: ${results.pass}, FAIL: ${results.fail.length}`);
+  console.log(`\nAUDIT E2E - PASS: ${results.pass}, FAIL: ${results.fail.length}`);
   results.fail.forEach(name => console.log(`  ✗ ${name}`));
   process.exit(results.fail.length ? 1 : 0);
 }
