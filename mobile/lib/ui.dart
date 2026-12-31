@@ -218,19 +218,37 @@ class PathfolioColors extends ThemeExtension<PathfolioColors> {
 PathfolioColors pfColors(BuildContext context) =>
     Theme.of(context).extension<PathfolioColors>() ?? PathfolioColors.light;
 
-/// Persists Light / Dark / System theme mode preference.
+/// Curated editorial accent palettes supported in both Light and Dark modes.
+enum PathfolioAccentTheme {
+  forest('Forest', Color(0xff264e36), Color(0xff6ca682)),
+  monochrome('Monochrome', Color(0xff161616), Color(0xffe4e4e4)),
+  midnight('Midnight', Color(0xff274264), Color(0xff84a9d8)),
+  espresso('Espresso', Color(0xff5c3d2e), Color(0xffcfa182));
+
+  const PathfolioAccentTheme(this.label, this.lightSwatch, this.darkSwatch);
+  final String label;
+  final Color lightSwatch;
+  final Color darkSwatch;
+}
+
+/// Persists Light / Dark / System brightness and editorial color theme.
 class ThemeController extends ChangeNotifier {
   ThemeController({
     FlutterSecureStorage? storage,
     ThemeMode initial = ThemeMode.system,
+    PathfolioAccentTheme initialAccent = PathfolioAccentTheme.forest,
   }) : _storage = storage ?? const FlutterSecureStorage(),
-       _mode = initial;
+       _mode = initial,
+       _accent = initialAccent;
 
   static const storageKey = 'pathfolio.theme_mode';
+  static const accentKey = 'pathfolio.theme_accent';
   final FlutterSecureStorage _storage;
   ThemeMode _mode;
+  PathfolioAccentTheme _accent;
 
   ThemeMode get mode => _mode;
+  PathfolioAccentTheme get accent => _accent;
 
   bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
@@ -245,6 +263,13 @@ class ThemeController extends ChangeNotifier {
       } else if (saved == 'system') {
         _mode = ThemeMode.system;
       }
+      final savedAccent = await _storage.read(key: accentKey);
+      if (savedAccent != null) {
+        _accent = PathfolioAccentTheme.values.firstWhere(
+          (t) => t.name == savedAccent,
+          orElse: () => PathfolioAccentTheme.forest,
+        );
+      }
       notifyListeners();
     } catch (_) {
       // Ignore storage read errors in constrained environments.
@@ -257,6 +282,17 @@ class ThemeController extends ChangeNotifier {
     notifyListeners();
     try {
       await _storage.write(key: storageKey, value: next.name);
+    } catch (_) {
+      // Ignore storage write errors.
+    }
+  }
+
+  Future<void> setAccent(PathfolioAccentTheme next) async {
+    if (_accent == next) return;
+    _accent = next;
+    notifyListeners();
+    try {
+      await _storage.write(key: accentKey, value: next.name);
     } catch (_) {
       // Ignore storage write errors.
     }
@@ -280,17 +316,133 @@ class ThemeScope extends InheritedNotifier<ThemeController> {
       context.dependOnInheritedWidgetOfExactType<ThemeScope>()?.notifier;
 }
 
-ThemeData pathfolioTheme([Brightness brightness = Brightness.light]) {
+PathfolioColors _paletteFor(Brightness brightness, PathfolioAccentTheme accent) {
   final isDark = brightness == Brightness.dark;
-  final palette = isDark ? PathfolioColors.dark : PathfolioColors.light;
+  final base = isDark ? PathfolioColors.dark : PathfolioColors.light;
+  return switch (accent) {
+    PathfolioAccentTheme.forest => base,
+    PathfolioAccentTheme.monochrome => isDark
+        ? base.copyWith(
+            paper: const Color(0xff0b0b0b),
+            surface: const Color(0xff141414),
+            subtle: const Color(0xff1d1d1d),
+            tag: const Color(0xff232323),
+            border: const Color(0xff2b2b2b),
+            borderStrong: const Color(0xff3e3e3e),
+            ink: const Color(0xfff5f5f5),
+            muted: const Color(0xffb5b5b5),
+            faint: const Color(0xff808080),
+            primary: const Color(0xffe4e4e4),
+            primaryContainer: const Color(0xff2a2a2a),
+            onPrimaryContainer: const Color(0xfff5f5f5),
+            sage: const Color(0xffa3a3a3),
+            heroStart: const Color(0xff161616),
+            heroEnd: const Color(0xff2e2e2e),
+          )
+        : base.copyWith(
+            paper: const Color(0xfff8f8f7),
+            surface: const Color(0xffffffff),
+            subtle: const Color(0xfff0f0ee),
+            tag: const Color(0xffebebea),
+            border: const Color(0xffe2e2e0),
+            borderStrong: const Color(0xffcfcfcc),
+            ink: const Color(0xff111111),
+            muted: const Color(0xff4d4d4d),
+            faint: const Color(0xff707070),
+            primary: const Color(0xff161616),
+            primaryContainer: const Color(0xffe5e5e3),
+            onPrimaryContainer: const Color(0xff111111),
+            sage: const Color(0xff525252),
+            heroStart: const Color(0xff141414),
+            heroEnd: const Color(0xff333333),
+          ),
+    PathfolioAccentTheme.midnight => isDark
+        ? base.copyWith(
+            paper: const Color(0xff0d121a),
+            surface: const Color(0xff141c27),
+            subtle: const Color(0xff1b2533),
+            tag: const Color(0xff222e40),
+            border: const Color(0xff273549),
+            borderStrong: const Color(0xff364964),
+            ink: const Color(0xffedf1f7),
+            muted: const Color(0xffa3b2c6),
+            faint: const Color(0xff78889e),
+            primary: const Color(0xff84a9d8),
+            primaryContainer: const Color(0xff1e314a),
+            onPrimaryContainer: const Color(0xffd2e2f7),
+            sage: const Color(0xff92b4de),
+            heroStart: const Color(0xff182a42),
+            heroEnd: const Color(0xff28456b),
+          )
+        : base.copyWith(
+            paper: const Color(0xfff7f9fc),
+            surface: const Color(0xffffffff),
+            subtle: const Color(0xffeef2f8),
+            tag: const Color(0xffe9eef5),
+            border: const Color(0xffdde4ee),
+            borderStrong: const Color(0xffc9d3e1),
+            ink: const Color(0xff152030),
+            muted: const Color(0xff495970),
+            faint: const Color(0xff6b7a8f),
+            primary: const Color(0xff274264),
+            primaryContainer: const Color(0xffdce6f4),
+            onPrimaryContainer: const Color(0xff1a2f4a),
+            sage: const Color(0xff4a6a91),
+            heroStart: const Color(0xff1b314d),
+            heroEnd: const Color(0xff355780),
+          ),
+    PathfolioAccentTheme.espresso => isDark
+        ? base.copyWith(
+            paper: const Color(0xff14100d),
+            surface: const Color(0xff1d1713),
+            subtle: const Color(0xff261f19),
+            tag: const Color(0xff2f261f),
+            border: const Color(0xff382d25),
+            borderStrong: const Color(0xff4c3d32),
+            ink: const Color(0xfff5efe8),
+            muted: const Color(0xffb8a99a),
+            faint: const Color(0xff8a7b6d),
+            primary: const Color(0xffcfa182),
+            primaryContainer: const Color(0xff3a281d),
+            onPrimaryContainer: const Color(0xfff0d9c9),
+            sage: const Color(0xffd4ae92),
+            heroStart: const Color(0xff332118),
+            heroEnd: const Color(0xff5a3c2c),
+          )
+        : base.copyWith(
+            paper: const Color(0xfffcf9f4),
+            surface: const Color(0xffffffff),
+            subtle: const Color(0xfff5eee6),
+            tag: const Color(0xfff0e8de),
+            border: const Color(0xffe6ddd2),
+            borderStrong: const Color(0xffd4c8ba),
+            ink: const Color(0xff261b14),
+            muted: const Color(0xff5c4b40),
+            faint: const Color(0xff7d6c61),
+            primary: const Color(0xff5c3d2e),
+            primaryContainer: const Color(0xffeee0d3),
+            onPrimaryContainer: const Color(0xff3b2419),
+            sage: const Color(0xff845f4b),
+            heroStart: const Color(0xff422a1e),
+            heroEnd: const Color(0xff6f4b38),
+          ),
+  };
+}
+
+ThemeData pathfolioTheme([
+  Brightness brightness = Brightness.light,
+  PathfolioAccentTheme accent = PathfolioAccentTheme.forest,
+]) {
+  final isDark = brightness == Brightness.dark;
+  final palette = _paletteFor(brightness, accent);
   final colorScheme = ColorScheme(
     brightness: brightness,
-    primary: isDark ? const Color(0xff6ca682) : forest,
-    onPrimary: isDark ? const Color(0xff0d1f15) : Colors.white,
+    primary: palette.primary,
+    onPrimary: isDark ? const Color(0xff101211) : Colors.white,
     primaryContainer: palette.primaryContainer,
     onPrimaryContainer: palette.onPrimaryContainer,
     secondary: palette.sage,
-    onSecondary: isDark ? const Color(0xff0e1a13) : Colors.white,
+    onSecondary: isDark ? const Color(0xff101211) : Colors.white,
     secondaryContainer: palette.subtle,
     onSecondaryContainer: palette.ink,
     surface: palette.surface,
@@ -534,7 +686,9 @@ ThemeData pathfolioTheme([Brightness brightness = Brightness.light]) {
   );
 }
 
-ThemeData pathfolioDarkTheme() => pathfolioTheme(Brightness.dark);
+ThemeData pathfolioDarkTheme([
+  PathfolioAccentTheme accent = PathfolioAccentTheme.forest,
+]) => pathfolioTheme(Brightness.dark, accent);
 
 /// Time-aware friendly greeting for the Home screen.
 String greetingForNow([DateTime? now]) {
@@ -1163,6 +1317,75 @@ class FilterPillBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Compact editorial color palette switcher (Forest / Monochrome / Midnight / Espresso).
+class AccentThemePicker extends StatelessWidget {
+  const AccentThemePicker({super.key, required this.controller});
+  final ThemeController controller;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      final c = pfColors(context);
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      return Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final theme in PathfolioAccentTheme.values)
+            InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => controller.setAccent(theme),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                decoration: BoxDecoration(
+                  color: controller.accent == theme
+                      ? c.primaryContainer
+                      : c.subtle,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: controller.accent == theme
+                        ? c.primary.withValues(alpha: 0.45)
+                        : c.border,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: isDark ? theme.darkSwatch : theme.lightSwatch,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: c.ink.withValues(alpha: 0.2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      theme.label,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: controller.accent == theme
+                            ? c.onPrimaryContainer
+                            : c.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 /// Compact segmented theme switcher (System / Light / Dark).

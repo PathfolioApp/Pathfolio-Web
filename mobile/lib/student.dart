@@ -79,7 +79,37 @@ class Dashboard extends StatelessWidget {
         final announcements = records(results.first['items']);
         final metrics = stats.entries.where((e) => e.value is num).take(4).toList();
 
+        final updates = UpdateScope.maybeOf(context);
         return [
+          if (updates != null && updates.updateAvailable)
+            Surface(
+              color: c.primaryContainer,
+              title: updates.isRequired
+                  ? 'Update required (${updates.latestVersion})'
+                  : 'Update available (${updates.latestVersion})',
+              subtitle: updates.isRequired
+                  ? 'Install to keep using all features'
+                  : 'A newer version of Pathfolio is ready',
+              trailing: Icon(
+                Icons.system_update_rounded,
+                size: 20,
+                color: c.onPrimaryContainer,
+              ),
+              children: [
+                Text(
+                  updates.releaseNotes,
+                  style: TextStyle(fontSize: 12.5, color: c.onPrimaryContainer),
+                ),
+                ActionRow([
+                  ActionButton(
+                    'Update now',
+                    () => external(updates.apkUrl),
+                    primary: true,
+                    icon: Icons.download_rounded,
+                  ),
+                ]),
+              ],
+            ),
           if (session.can('opportunity.view'))
             Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -1538,8 +1568,12 @@ class More extends StatelessWidget {
         if (themeCtrl != null)
           Surface(
             title: 'Appearance',
-            subtitle: 'Choose your preferred reading theme',
-            children: [ThemeModePicker(controller: themeCtrl)],
+            subtitle: 'Theme mode and reading palette',
+            children: [
+              ThemeModePicker(controller: themeCtrl),
+              const SizedBox(height: 10),
+              AccentThemePicker(controller: themeCtrl),
+            ],
           ),
         const _AppIconPicker(),
         SectionGroup(
@@ -1935,7 +1969,11 @@ class Settings extends StatelessWidget {
           if (themeCtrl != null)
             Surface(
               title: 'Appearance',
-              children: [ThemeModePicker(controller: themeCtrl)],
+              children: [
+                ThemeModePicker(controller: themeCtrl),
+                const SizedBox(height: 10),
+                AccentThemePicker(controller: themeCtrl),
+              ],
             ),
           if (updates != null)
             ListenableBuilder(
@@ -2611,10 +2649,9 @@ class _AppIconPickerState extends State<_AppIconPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final c = pfColors(context);
     return Surface(
       title: 'App icon',
-      subtitle: 'Switch between classic and festive New Year edition',
+      subtitle: 'Classic or subtle New Year sparkle',
       children: [
         Row(
           children: [
@@ -2622,7 +2659,7 @@ class _AppIconPickerState extends State<_AppIconPicker> {
               child: _IconOptionTile(
                 selected: current == 'classic',
                 title: 'Classic',
-                subtitle: 'Warm forest',
+                subtitle: 'Default mark',
                 preview: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: Image.asset(
@@ -2640,21 +2677,38 @@ class _AppIconPickerState extends State<_AppIconPicker> {
               child: _IconOptionTile(
                 selected: current == 'holiday',
                 title: 'Holiday',
-                subtitle: 'Festive edition',
-                preview: Container(
-                  width: 38,
-                  height: 38,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0xff163a28),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: const Icon(
-                    Icons.park_rounded,
-                    color: Color(0xfff0c259),
-                    size: 22,
-                  ),
+                subtitle: 'Subtle sparkle',
+                preview: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.asset(
+                        'assets/icon.png',
+                        width: 38,
+                        height: 38,
+                        excludeFromSemantics: true,
+                      ),
+                    ),
+                    Positioned(
+                      right: -3,
+                      top: -3,
+                      child: Container(
+                        width: 15,
+                        height: 15,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          color: Color(0xff1f422e),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.auto_awesome,
+                          color: Color(0xffdfbe76),
+                          size: 10,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 onTap: () => choose('holiday'),
               ),

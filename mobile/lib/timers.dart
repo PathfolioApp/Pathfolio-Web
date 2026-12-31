@@ -423,11 +423,11 @@ class TimerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> sendTestNotification() => TimerNotificationBridge.showNow(
-    id: 41999,
-    title: 'Pathfolio timer active',
-    body: 'Timer and deadline notifications are working on this device.',
-  );
+  Future<void> clearLogs() async {
+    logs = [];
+    await _persistLogs();
+    notifyListeners();
+  }
 
   Future<void> _persistReminders() async {
     try {
@@ -742,7 +742,7 @@ class _TimersScreenState extends State<TimersScreen> {
               ],
             ),
             SectionGroup(
-              title: 'Today & notifications',
+              title: 'Progress & alerts',
               children: [
                 SectionRow(
                   icon: Icons.bolt_outlined,
@@ -753,35 +753,26 @@ class _TimersScreenState extends State<TimersScreen> {
                 ),
                 SectionRow(
                   icon: Icons.notifications_active_outlined,
-                  title: 'Timer completion alert',
-                  subtitle: 'Alert even in background',
+                  title: 'Live timer & alerts',
+                  subtitle: 'Status bar timer & done alert',
                   trailing: Switch(
                     value: tc.notificationsEnabled,
                     onChanged: (v) {
                       tc.notificationsEnabled = v;
+                      if (!v) unawaited(TimerNotificationBridge.stopLive());
                       setState(() {});
                     },
                   ),
                 ),
-                SectionRow(
-                  icon: Icons.send_outlined,
-                  title: 'Send test notification',
-                  subtitle: 'Check alert delivery on this device',
-                  onTap: () async {
-                    final ok = await tc.sendTestNotification();
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            ok
-                                ? 'Test timer notification sent.'
-                                : 'Enable notification permission in Android settings.',
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                ),
+                if (tc.logs.isNotEmpty)
+                  SectionRow(
+                    icon: Icons.cleaning_services_outlined,
+                    iconColor: c.muted,
+                    title: 'Clear session history',
+                    subtitle:
+                        'Remove ${tc.logs.length} logged ${tc.logs.length == 1 ? 'session' : 'sessions'}',
+                    onTap: () => tc.clearLogs(),
+                  ),
               ],
             ),
             if (tc.logs.isNotEmpty)

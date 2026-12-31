@@ -304,8 +304,8 @@ class _PathfolioAppState extends State<PathfolioApp>
           builder: (context, _) => MaterialApp(
             title: 'Pathfolio',
             debugShowCheckedModeBanner: false,
-            theme: pathfolioTheme(Brightness.light),
-            darkTheme: pathfolioDarkTheme(),
+            theme: pathfolioTheme(Brightness.light, theme.accent),
+            darkTheme: pathfolioDarkTheme(theme.accent),
             themeMode: theme.mode,
             navigatorKey: navigator,
             scaffoldMessengerKey: messages,

@@ -30,3 +30,24 @@ In the `android-release` environment, set the `PATHFOLIO_ANDROID_API_URL` variab
 Run **Android APK and App Bundle** with the next version code. With publication disabled, the workflow builds and verifies signatures without uploading files. With publication enabled and Firebase client configuration supplied, it publishes `Pathfolio.apk`, `Pathfolio.aab`, and `SHA256SUMS` to the existing `android-latest` release. Android installs `in.potenfyr.pathfolio` separately from the former app. Retain the signing key and increase the version code for future releases of the new package.
 
 The app accepts password reset and verification codes from email. To open email links directly in the app, the site must serve an Android asset association for `in.potenfyr.pathfolio` and the production signing certificate fingerprint. Until then, users can paste the token from the link into the app.
+
+## Appearance, Themes & App Icon
+
+- Default brightness follows the device **System** theme across Sign-In and all screens, with manual **Light / Dark** switching in **More → Appearance** and **Settings**.
+- Four editorial color palettes are available: **Forest** (default), **Monochrome** (black & white), **Midnight** (slate-indigo), and **Espresso** (warm archival sepia).
+- Users can toggle between the **Classic** launcher icon and a subtle **Holiday** icon variant (with a delicate gold sparkle accent) inside **More → App icon**.
+
+## Focus Timers & Live Status Bar Pill
+
+- Built-in Pomodoro and interview prep timer (`5m`, `15m`, `25m`, `45m`, `60m`), custom and job-linked deadline reminders, and local session history with a **Clear session history** action.
+- Uses `AlarmManager` (`pathfolio_timers` channel) for background completion alerts and a quiet ongoing chronometer notification (`pathfolio_timer_live_v2` channel) using Android 16 `Notification.Builder.setRequestPromotedOngoing(true)` so running timers appear near the status bar and camera area.
+
+## In-App Updates & Shorebird OTA Patching
+
+- On launch, `AppUpdateController` silently syncs lightweight remote config/content updates from `/api/mobile/version?platform=android` without requiring a reinstall.
+- Required or newer binary releases surface an **Update required / Update available** banner with a one-tap **Update now** button on **Home**, **Notifications**, and **Settings**.
+- [shorebird.yaml](shorebird.yaml) is preconfigured for instant silent Dart OTA patching via **Shorebird**:
+  1. Install Shorebird CLI: `iwr -useb https://raw.githubusercontent.com/shorebirdtech/install/main/install.ps1 | iex` (Windows PowerShell)
+  2. Authenticate and initialize once in `mobile/`: `shorebird login` then `shorebird init`
+  3. Build the base APK: `shorebird release android`
+  4. Ship Dart UI/logic fixes silently with zero reinstall: `shorebird patch android`

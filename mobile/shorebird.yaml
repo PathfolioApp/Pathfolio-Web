@@ -1,0 +1,9 @@
+# Shorebird Code Push configuration for Pathfolio Android.
+# To enable live silent Dart OTA patching:
+#   1. Install Shorebird CLI: https://shorebird.dev
+#   2. Run `shorebird login` then `shorebird init` inside mobile/ (sets app_id below)
+#   3. Build base release with `shorebird release android`
+#   4. Ship instant Dart UI/logic patches with `shorebird patch android`
+app_id:
+auto_update: true
+flavors: {}

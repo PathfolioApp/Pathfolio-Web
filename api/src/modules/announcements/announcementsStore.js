@@ -11,10 +11,46 @@ const clean = value => typeof value === 'string' ? value.trim() : '';
 function invalid(message, statusCode = 400) { throw Object.assign(new Error(message), { statusCode }); }
 const normalized = items => Array.isArray(items) ? [...new Set(items.map(item => clean(item).toLowerCase()).filter(Boolean))].slice(0, 100) : [];
 const existsAt = (item, now) => !item.archived && Date.parse(item.publishAt) <= now && (!item.expiresAt || Date.parse(item.expiresAt) > now);
+function rollInRanges(rollNumber, ranges) {
+  if (!Array.isArray(ranges) || !ranges.length) return false;
+  const roll = clean(rollNumber).toUpperCase();
+  if (!roll) return false;
+  const numRoll = /^\d+$/.test(roll) ? BigInt(roll) : null;
+  return ranges.some(range => {
+    const from = clean(range?.from).toUpperCase();
+    const to = clean(range?.to).toUpperCase();
+    if (!from && !to) return false;
+    if (numRoll !== null && (!from || /^\d+$/.test(from)) && (!to || /^\d+$/.test(to))) {
+      const min = from ? BigInt(from) : numRoll;
+      const max = to ? BigInt(to) : numRoll;
+      return numRoll >= min && numRoll <= max;
+    }
+    if (from && roll < from) return false;
+    if (to && roll > to) return false;
+    return true;
+  });
+}
+
+function normalizeRollRanges(input) {
+  if (!Array.isArray(input)) return [];
+  return input
+    .map(item => ({ from: clean(item?.from).toUpperCase(), to: clean(item?.to).toUpperCase() }))
+    .filter(item => item.from || item.to)
+    .slice(0, 20);
+}
+
 function audienceMatches(audience, student) {
-  return audience.everyone || audience.roles.includes(student.roleId)
-    || audience.departments.includes(clean(student.academic?.department).toLowerCase())
-    || audience.batches.includes(clean(student.academic?.batchYear).toLowerCase());
+  const dept = clean(student.academic?.department).toLowerCase();
+  const course = clean(student.academic?.degreeProgram).toLowerCase();
+  const batch = clean(student.academic?.batchYear).toLowerCase();
+  const courses = Array.isArray(audience.courses) ? audience.courses : [];
+  const rollRanges = Array.isArray(audience.rollRanges) ? audience.rollRanges : [];
+  return audience.everyone
+    || audience.roles.includes(student.roleId)
+    || audience.departments.includes(dept)
+    || audience.batches.includes(batch)
+    || (courses.length > 0 && (courses.includes(course) || courses.includes(dept)))
+    || rollInRanges(student.academic?.rollNumber, rollRanges);
 }
 function iso(value, field, fallback = null) {
   if (!value) return fallback;
@@ -148,8 +184,17 @@ class Announcements {
     const expiresAt = iso(source.expiresAt, 'expiry time');
     if (expiresAt && expiresAt <= publishAt) invalid('Expiry must be after the publish time.');
     const groups = source.audience || {};
-    const audience = { everyone: groups.everyone === true, roles: normalized(groups.roles), departments: normalized(groups.departments), batches: normalized(groups.batches) };
-    if (!audience.everyone && ![...audience.roles, ...audience.departments, ...audience.batches].length) invalid('Choose at least one audience.');
+    const audience = {
+      everyone: groups.everyone === true,
+      roles: normalized(groups.roles),
+      departments: normalized(groups.departments),
+      batches: normalized(groups.batches),
+      courses: normalized(groups.courses),
+      rollRanges: normalizeRollRanges(groups.rollRanges)
+    };
+    if (!audience.everyone && ![...audience.roles, ...audience.departments, ...audience.batches, ...audience.courses, ...audience.rollRanges].length) {
+      invalid('Choose at least one audience.');
+    }
     if (!audience.everyone && audience.roles.length) {
       const valid = (await access.list()).map(role => role.id);
       if (audience.roles.some(role => !valid.includes(role))) invalid('Choose existing audience roles.');
@@ -400,13 +445,31 @@ class Announcements {
         for (const [column, values] of [
           ['role_id', audience.roles],
           ["LOWER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(academic,'$.department'))))", audience.departments],
-          ["LOWER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(academic,'$.batchYear'))))", audience.batches]
+          ["LOWER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(academic,'$.batchYear'))))", audience.batches],
+          ["LOWER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(academic,'$.degreeProgram'))))", audience.courses || []]
         ]) {
           if (!values.length) continue;
           filters.push(`${column} IN (${values.map(() => '?').join(',')})`);
           params.push(...values);
         }
-        const condition = audience.everyone ? '1=1' : filters.join(' OR ');
+        for (const range of (audience.rollRanges || [])) {
+          const clauses = [];
+          if (range.from && range.to && /^\d+$/.test(range.from) && /^\d+$/.test(range.to)) {
+            clauses.push("CAST(JSON_UNQUOTE(JSON_EXTRACT(academic,'$.rollNumber')) AS UNSIGNED) BETWEEN ? AND ?");
+            params.push(range.from, range.to);
+          } else {
+            if (range.from) {
+              clauses.push("UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(academic,'$.rollNumber')))) >= ?");
+              params.push(range.from.toUpperCase());
+            }
+            if (range.to) {
+              clauses.push("UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(academic,'$.rollNumber')))) <= ?");
+              params.push(range.to.toUpperCase());
+            }
+          }
+          if (clauses.length) filters.push(`(${clauses.join(' AND ')})`);
+        }
+        const condition = audience.everyone ? '1=1' : filters.length ? filters.join(' OR ') : '0=1';
         let after = '';
         for (;;) {
           const [batch] = await connection.execute(

@@ -14,7 +14,7 @@ const localDate = value => {
 };
 const blank = {
   title: '', body: '', type: 'announcement', publishAt: '', expiresAt: '', pinned: false, archived: false,
-  audience: { everyone: true, departments: [], batches: [], roles: [] }, links: []
+  audience: { everyone: true, departments: [], batches: [], courses: [], roles: [], rollRanges: [] }, links: []
 };
 const statusOf = item => item.archived ? 'Archived' : new Date(item.publishAt) > new Date() ? 'Scheduled' :
   item.expiresAt && new Date(item.expiresAt) <= new Date() ? 'Expired' : 'Published';
@@ -39,7 +39,10 @@ export function AnnouncementsWorkspace() {
     setActionError('');
     setForm({
       ...item, publishAt: localDate(item.publishAt), expiresAt: localDate(item.expiresAt),
-      departmentText: item.audience.departments.join(', '), batchText: item.audience.batches.join(', ')
+      departmentText: (item.audience.departments || []).join(', '),
+      batchText: (item.audience.batches || []).join(', '),
+      courseText: (item.audience.courses || []).join(', '),
+      rollRanges: Array.isArray(item.audience.rollRanges) ? item.audience.rollRanges : []
     });
   }
   async function save(id, values) {
@@ -67,7 +70,13 @@ export function AnnouncementsWorkspace() {
         <tbody>{data.items.map(item => <tr key={item.id}>
           <th scope="row">{item.title}{item.pinned && <small>Pinned</small>}{item.edited && <small><EditedBadge createdAt={item.createdAt} updatedAt={item.updatedAt} minimumEditMs={0} /></small>}</th>
           <td>{item.type === 'news' ? 'News' : 'Announcement'}</td>
-          <td>{item.audience.everyone ? 'Everyone' : [...item.audience.roles.map(id => data.roles.find(role => role.id === id)?.name || id), ...item.audience.departments, ...item.audience.batches].join(', ')}</td>
+          <td>{item.audience.everyone ? 'Pan-college (Everyone)' : [
+            ...(item.audience.roles || []).map(id => data.roles.find(role => role.id === id)?.name || id),
+            ...(item.audience.courses || []),
+            ...(item.audience.departments || []),
+            ...(item.audience.batches || []),
+            ...(item.audience.rollRanges || []).map(r => `${r.from || '*'}-${r.to || '*'}`)
+          ].join(', ')}</td>
           <td><Badge>{statusOf(item)}</Badge></td><td>{new Date(item.publishAt).toLocaleString()}</td>
           <td><RowMenu label={`Actions for ${item.title}`} items={[
             { label: 'Edit', onSelect: () => open(item) },
@@ -83,20 +92,46 @@ export function AnnouncementsWorkspace() {
         save(form.id, {
           ...form, publishAt: form.publishAt ? new Date(form.publishAt).toISOString() : '',
           expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : '',
-          audience: { ...form.audience, departments: split(form.departmentText), batches: split(form.batchText) }
+          audience: {
+            ...form.audience,
+            departments: split(form.departmentText),
+            batches: split(form.batchText),
+            courses: split(form.courseText),
+            rollRanges: (form.rollRanges || []).filter(r => (r.from || '').trim() || (r.to || '').trim())
+          }
         });
       }}>
         <label>Title<input className="pf-admin-filter" required maxLength={150} value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} /></label>
         <label>Type<select className="pf-admin-filter" value={form.type} onChange={event => setForm({ ...form, type: event.target.value })}><option value="announcement">Announcement</option><option value="news">News</option></select></label>
         <label>Message<textarea className="pf-admin-filter" required rows={6} maxLength={15000} value={form.body} onChange={event => setForm({ ...form, body: event.target.value })} /></label>
         <fieldset><legend>Audience</legend>
-          <label><input type="checkbox" checked={form.audience.everyone} onChange={event => setForm({ ...form, audience: { ...form.audience, everyone: event.target.checked } })} /> Everyone</label>
+          <label><input type="checkbox" checked={form.audience.everyone} onChange={event => setForm({ ...form, audience: { ...form.audience, everyone: event.target.checked } })} /> Pan-college (Everyone)</label>
           {!form.audience.everyone && <>
             {data?.roles.map(role => <label key={role.id}><input type="checkbox" checked={form.audience.roles.includes(role.id)} onChange={event => setForm({
               ...form, audience: { ...form.audience, roles: event.target.checked ? [...form.audience.roles, role.id] : form.audience.roles.filter(id => id !== role.id) }
             })} /> {role.name}</label>)}
+            <label>Courses / Programs (e.g. B.Tech, M.Tech, MBA), comma-separated<input className="pf-admin-filter" value={form.courseText || ''} onChange={event => setForm({ ...form, courseText: event.target.value })} /></label>
             <label>Departments, separated by commas<input className="pf-admin-filter" value={form.departmentText} onChange={event => setForm({ ...form, departmentText: event.target.value })} /></label>
             <label>Batches, separated by commas<input className="pf-admin-filter" value={form.batchText} onChange={event => setForm({ ...form, batchText: event.target.value })} /></label>
+            <div style={{ display: 'grid', gap: '8px', marginTop: '6px' }}>
+              <strong style={{ fontSize: '0.88rem' }}>Roll number ranges</strong>
+              {(form.rollRanges || []).map((range, idx) => <div className="pf-access-filters" key={idx}>
+                <label>From roll<input className="pf-admin-filter" placeholder="22051000" value={range.from || ''} onChange={event => setForm({
+                  ...form, rollRanges: form.rollRanges.map((r, i) => i === idx ? { ...r, from: event.target.value } : r)
+                })} /></label>
+                <label>To roll<input className="pf-admin-filter" placeholder="22051999" value={range.to || ''} onChange={event => setForm({
+                  ...form, rollRanges: form.rollRanges.map((r, i) => i === idx ? { ...r, to: event.target.value } : r)
+                })} /></label>
+                <Button variant="secondary" type="button" onClick={() => setForm({
+                  ...form, rollRanges: form.rollRanges.filter((_, i) => i !== idx)
+                })}>Remove</Button>
+              </div>)}
+              <div>
+                <Button variant="secondary" type="button" disabled={(form.rollRanges || []).length >= 20} onClick={() => setForm({
+                  ...form, rollRanges: [...(form.rollRanges || []), { from: '', to: '' }]
+                })}>Add roll range</Button>
+              </div>
+            </div>
           </>}
         </fieldset>
         <label>Publish time (leave blank to publish now)<input className="pf-admin-filter" type="datetime-local" value={form.publishAt} onChange={event => setForm({ ...form, publishAt: event.target.value })} /></label>
