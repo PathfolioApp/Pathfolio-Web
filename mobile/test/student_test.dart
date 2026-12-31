@@ -33,6 +33,9 @@ void main() {
         switch (request.url.path) {
           case '/api/mobile/version':
             payload = {'minimumBuild': 1};
+          case '/api/onboarding/check-email':
+            expect(jsonDecode(request.body), {'email': 'student@example.test'});
+            payload = {'available': false};
           case '/api/auth/login':
             expect(jsonDecode(request.body), {
               'email': 'student@example.test',
@@ -78,19 +81,21 @@ void main() {
     await tester.pumpWidget(PathfolioApp(session: Session(api)));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byType(TextFormField).at(0),
+      find.byType(TextField).first,
       'student@example.test',
     );
-    await tester.enterText(find.byType(TextFormField).at(1), 'valid-password');
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'valid-password');
     await tester.ensureVisible(find.text('Sign in'));
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome, Alex'), findsOneWidget);
+    expect(find.textContaining('Alex'), findsOneWidget);
 
-    await tester.tap(find.text('Placements').last);
+    await tester.tap(find.byTooltip('Placements'));
     await tester.pumpAndSettle();
     expect(find.text('Software Intern'), findsOneWidget);
-    await tester.tap(find.text('Resumes'));
+    await tester.tap(find.byTooltip('Resumes'));
     await tester.pumpAndSettle();
     expect(find.text('Alex.pdf'), findsOneWidget);
     expect(paths, contains('/api/auth/login'));

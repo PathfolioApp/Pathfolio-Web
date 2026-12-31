@@ -11,6 +11,7 @@ import 'resumes.dart';
 import 'student.dart';
 import 'timers.dart';
 import 'ui.dart';
+import 'updates.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,10 +24,12 @@ class PathfolioApp extends StatefulWidget {
     required this.session,
     this.themeController,
     this.timerController,
+    this.updateController,
   });
   final Session session;
   final ThemeController? themeController;
   final TimerController? timerController;
+  final AppUpdateController? updateController;
   @override
   State<PathfolioApp> createState() => _PathfolioAppState();
 }
@@ -41,7 +44,10 @@ class _PathfolioAppState extends State<PathfolioApp>
       widget.themeController ?? ThemeController();
   late final TimerController timers =
       widget.timerController ?? TimerController();
+  late final AppUpdateController updates =
+      widget.updateController ?? AppUpdateController(widget.session.api);
   bool wasSignedIn = false;
+  bool initialRestoreDone = false;
   bool openInbox = false;
   String? handledLink;
 
@@ -57,9 +63,29 @@ class _PathfolioAppState extends State<PathfolioApp>
           action: SnackBarAction(
             label: 'Open timer',
             onPressed: () => navigator.currentState?.push(
-              MaterialPageRoute<void>(
-                builder: (_) => TimersScreen(controller: timers),
-              ),
+              fadeRoute<void>(TimersScreen(controller: timers)),
+            ),
+          ),
+        ),
+      );
+    };
+    updates.onUpdateDetected = (version, requiredUpdate) {
+      unawaited(
+        TimerNotificationBridge.showNow(
+          id: 43001,
+          title: requiredUpdate
+              ? 'Update required: Pathfolio $version'
+              : 'Update available: Pathfolio $version',
+          body: 'Open Settings to update Pathfolio in one tap.',
+        ),
+      );
+      messages.currentState?.showSnackBar(
+        SnackBar(
+          content: Text('Pathfolio $version is available.'),
+          action: SnackBarAction(
+            label: 'Update',
+            onPressed: () => unawaited(
+              external(updates.apkUrl).catchError((Object _) {}),
             ),
           ),
         ),
@@ -67,7 +93,12 @@ class _PathfolioAppState extends State<PathfolioApp>
     };
     unawaited(theme.restore());
     unawaited(timers.restore());
-    unawaited(widget.session.restore());
+    unawaited(updates.checkOnLaunch());
+    unawaited(
+      widget.session.restore().whenComplete(() {
+        initialRestoreDone = true;
+      }),
+    );
     final appLinks = AppLinks();
     links = appLinks.uriLinkStream.listen(receiveLink, onError: (Object _) {});
     unawaited(
@@ -121,6 +152,7 @@ class _PathfolioAppState extends State<PathfolioApp>
     unawaited(links.cancel());
     if (widget.themeController == null) theme.dispose();
     if (widget.timerController == null) timers.dispose();
+    if (widget.updateController == null) updates.dispose();
     super.dispose();
   }
 
@@ -129,7 +161,23 @@ class _PathfolioAppState extends State<PathfolioApp>
     if (wasSignedIn && !signedIn) {
       navigator.currentState?.popUntil((route) => route.isFirst);
     }
-    if (signedIn && !wasSignedIn) syncPush();
+    if (signedIn && !wasSignedIn) {
+      syncPush();
+      // Notify on fresh sign-in (not silent session restore on boot).
+      if (initialRestoreDone) {
+        final firstName = str(
+          record(widget.session.account['personal'])['fullName'],
+          'there',
+        ).trim().split(' ').first;
+        unawaited(
+          TimerNotificationBridge.showNow(
+            id: 43002,
+            title: 'Welcome back, $firstName!',
+            body: 'You are signed in to Pathfolio.',
+          ),
+        );
+      }
+    }
     wasSignedIn = signedIn;
     showInbox();
   }
@@ -148,9 +196,7 @@ class _PathfolioAppState extends State<PathfolioApp>
     openInbox = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && session.can('notification.view')) {
-        navigator.currentState?.push(
-          MaterialPageRoute<void>(builder: (_) => Inbox(session)),
-        );
+        navigator.currentState?.push(fadeRoute<void>(Inbox(session)));
       }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
@@ -158,19 +204,21 @@ class _PathfolioAppState extends State<PathfolioApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        widget.session.account.isNotEmpty) {
-      syncPush();
-      unawaited(
-        widget.session.api
-            .get('/api/auth/me')
-            .then((data) {
-              if (data['student'] == null) {
-                unawaited(widget.session.clear());
-              }
-            })
-            .catchError((Object _) {}),
-      );
+    if (state == AppLifecycleState.resumed) {
+      unawaited(updates.checkNow(silent: true));
+      if (widget.session.account.isNotEmpty) {
+        syncPush();
+        unawaited(
+          widget.session.api
+              .get('/api/auth/me')
+              .then((data) {
+                if (data['student'] == null) {
+                  unawaited(widget.session.clear());
+                }
+              })
+              .catchError((Object _) {}),
+        );
+      }
     }
   }
 
@@ -190,8 +238,8 @@ class _PathfolioAppState extends State<PathfolioApp>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           navigator.currentState?.push(
-            MaterialPageRoute<void>(
-              builder: (_) => EmailLinkSignInScreen(
+            fadeRoute<void>(
+              EmailLinkSignInScreen(
                 widget.session,
                 link.toString(),
                 magicToken: magicToken,
@@ -211,9 +259,8 @@ class _PathfolioAppState extends State<PathfolioApp>
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (!mounted) return;
                 navigator.currentState?.push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        EmailLinkSignInScreen(widget.session, link.toString()),
+                  fadeRoute<void>(
+                    EmailLinkSignInScreen(widget.session, link.toString()),
                   ),
                 );
               });
@@ -239,9 +286,7 @@ class _PathfolioAppState extends State<PathfolioApp>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       navigator.currentState?.push(
-        MaterialPageRoute<void>(
-          builder: (_) => AccountScreen(widget.session, type, token: token),
-        ),
+        fadeRoute<void>(AccountScreen(widget.session, type, token: token)),
       );
     });
     WidgetsBinding.instance.ensureVisualUpdate();
@@ -252,19 +297,22 @@ class _PathfolioAppState extends State<PathfolioApp>
     controller: theme,
     child: TimerScope(
       controller: timers,
-      child: ListenableBuilder(
-        listenable: theme,
-        builder: (context, _) => MaterialApp(
-          title: 'Pathfolio',
-          debugShowCheckedModeBanner: false,
-          theme: pathfolioTheme(Brightness.light),
-          darkTheme: pathfolioDarkTheme(),
-          themeMode: theme.mode,
-          navigatorKey: navigator,
-          scaffoldMessengerKey: messages,
-          home: ListenableBuilder(
-            listenable: widget.session,
-            builder: (context, _) => SessionHome(widget.session),
+      child: UpdateScope(
+        controller: updates,
+        child: ListenableBuilder(
+          listenable: theme,
+          builder: (context, _) => MaterialApp(
+            title: 'Pathfolio',
+            debugShowCheckedModeBanner: false,
+            theme: pathfolioTheme(Brightness.light),
+            darkTheme: pathfolioDarkTheme(),
+            themeMode: theme.mode,
+            navigatorKey: navigator,
+            scaffoldMessengerKey: messages,
+            home: ListenableBuilder(
+              listenable: widget.session,
+              builder: (context, _) => SessionHome(widget.session),
+            ),
           ),
         ),
       ),
@@ -272,68 +320,80 @@ class _PathfolioAppState extends State<PathfolioApp>
   );
 }
 
-class SessionHome extends StatefulWidget {
+class SessionHome extends StatelessWidget {
   const SessionHome(this.session, {super.key});
   final Session session;
+
   @override
-  State<SessionHome> createState() => _SessionHomeState();
+  Widget build(BuildContext context) {
+    final updates = UpdateScope.maybeOf(context);
+    if (updates != null && updates.isRequired) {
+      return Screen(
+        title: 'Update Pathfolio',
+        subtitle: 'Version ${updates.latestVersion} is required',
+        children: [
+          Surface(
+            title: 'What changed',
+            children: [
+              Text(
+                updates.releaseNotes,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              ActionRow([
+                ActionButton(
+                  'Update now',
+                  () => external(updates.apkUrl),
+                  primary: true,
+                  icon: Icons.system_update_rounded,
+                ),
+              ]),
+            ],
+          ),
+        ],
+      );
+    }
+    if (session.loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (session.error != null) {
+      return Screen(
+        title: 'Pathfolio',
+        children: [
+          Problem(session.error!, retry: session.restore),
+          ActionButton('Return to sign in', () async {
+            await session.clear();
+            await session.restore();
+          }),
+        ],
+      );
+    }
+    if (session.account.isEmpty) return SignIn(session);
+    if (session.requiresPassword) {
+      return AccountScreen(session, 'change', requiredFlow: true);
+    }
+    if (session.requiresOnboarding) {
+      return AccountScreen(session, 'complete', requiredFlow: true);
+    }
+    return StudentShell(session, key: ValueKey(session.account['id']));
+  }
 }
 
-class _SessionHomeState extends State<SessionHome> {
-  late Future<Json> version = widget.session.api.get(
-    '/api/mobile/version?platform=android',
-  );
-  static const buildNumber = int.fromEnvironment(
-    'PATHFOLIO_BUILD',
-    defaultValue: 1,
-  );
-
+class _KeepAlivePage extends StatefulWidget {
+  const _KeepAlivePage({required this.child});
+  final Widget child;
   @override
-  Widget build(BuildContext context) => FutureBuilder(
-    future: version,
-    builder: (context, result) {
-      final minimum = result.data?['minimumBuild'];
-      if (minimum is num && minimum > buildNumber) {
-        return Screen(
-          title: 'Update Pathfolio',
-          children: [
-            const Text('Install the latest version to keep using Pathfolio.'),
-            ActionRow([
-              ActionButton(
-                'Download update',
-                () => external(downloadUrl),
-                primary: true,
-              ),
-            ]),
-          ],
-        );
-      }
-      final session = widget.session;
-      if (session.loading) {
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
-      }
-      if (session.error != null) {
-        return Screen(
-          title: 'Pathfolio',
-          children: [
-            Problem(session.error!, retry: session.restore),
-            ActionButton('Return to sign in', () async {
-              await session.clear();
-              await session.restore();
-            }),
-          ],
-        );
-      }
-      if (session.account.isEmpty) return SignIn(session);
-      if (session.requiresPassword) {
-        return AccountScreen(session, 'change', requiredFlow: true);
-      }
-      if (session.requiresOnboarding) {
-        return AccountScreen(session, 'complete', requiredFlow: true);
-      }
-      return StudentShell(session, key: ValueKey(session.account['id']));
-    },
-  );
+  State<_KeepAlivePage> createState() => _KeepAlivePageState();
+}
+
+class _KeepAlivePageState extends State<_KeepAlivePage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
 }
 
 class StudentShell extends StatefulWidget {
@@ -346,14 +406,26 @@ class StudentShell extends StatefulWidget {
 
 class _StudentShellState extends State<StudentShell> {
   late int selected = widget.initialIndex;
-  late final visited = <int>{widget.initialIndex};
+  late final PageController pageController = PageController(
+    initialPage: widget.initialIndex,
+  );
+
+  @override
+  void dispose() {
+    pageController.dispose();
+    super.dispose();
+  }
 
   void select(int index) {
     if (selected == index) return;
-    setState(() {
-      selected = index;
-      visited.add(index);
-    });
+    setState(() => selected = index);
+    if (pageController.hasClients) {
+      pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   static const _dockItems = [
@@ -388,9 +460,8 @@ class _StudentShellState extends State<StudentShell> {
   Widget build(BuildContext context) {
     final session = widget.session;
     final c = pfColors(context);
-    final themeCtrl = ThemeScope.maybeOf(context);
     final timerCtrl = TimerScope.maybeOf(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final updates = UpdateScope.maybeOf(context);
     final pages = [
       Dashboard(session, onNavigate: select),
       Placements(session),
@@ -481,21 +552,29 @@ class _StudentShellState extends State<StudentShell> {
                 );
               },
             ),
-          if (themeCtrl != null)
-            IconButton(
-              tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                size: 20,
-              ),
-              onPressed: () => themeCtrl.toggleBrightness(context),
-            ),
           if (session.can('notification.view'))
             IconButton(
               tooltip: 'Notifications',
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.notifications_none_rounded, size: 21),
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(Icons.notifications_none_rounded, size: 21),
+                  if (updates != null && updates.updateAvailable)
+                    Positioned(
+                      right: -1,
+                      top: -1,
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: c.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
               onPressed: () => openPage(context, Inbox(session)),
             ),
           const SizedBox(width: 6),
@@ -504,16 +583,14 @@ class _StudentShellState extends State<StudentShell> {
       body: SafeArea(
         top: false,
         bottom: false,
-        child: IndexedStack(
-          index: selected,
+        child: PageView(
+          controller: pageController,
+          physics: const BouncingScrollPhysics(),
+          onPageChanged: (index) {
+            if (selected != index) setState(() => selected = index);
+          },
           children: [
-            for (var i = 0; i < pages.length; i++)
-              AnimatedOpacity(
-                opacity: selected == i ? 1 : 0,
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOut,
-                child: visited.contains(i) ? pages[i] : const SizedBox.shrink(),
-              ),
+            for (final page in pages) _KeepAlivePage(child: page),
           ],
         ),
       ),

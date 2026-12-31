@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -9,9 +10,12 @@ import 'api.dart';
 import 'push.dart';
 import 'timers.dart';
 import 'ui.dart';
+import 'updates.dart';
 
 const opportunities = '/api/opportunities';
 const _bookmarksKey = 'pathfolio.saved_jobs.v1';
+const _iconChannel = MethodChannel('pathfolio/icon');
+const allowedAnnouncementReactions = ['👍', '🎉', '❤️', '🔥', '👏'];
 
 BadgeTone statusTone(String status) {
   final s = status.toLowerCase();
@@ -54,12 +58,10 @@ class Dashboard extends StatelessWidget {
     final completion =
         (checks.where((v) => v).length / checks.length * 100).round();
 
+    final greet = greetingForNow();
     return RemoteScreen(
-      title: 'Welcome, $firstName',
-      subtitle: str(
-        academic['department'],
-        'Your student career workspace',
-      ),
+      title: '$greet, $firstName!',
+      subtitle: 'Ready for your next milestone?',
       nested: false,
       load: () async => Future.wait([
         session.can('announcement.view')
@@ -304,43 +306,6 @@ class Dashboard extends StatelessWidget {
               },
             ),
 
-          if (session.can('announcement.view'))
-            SectionGroup(
-              title: 'Campus announcements',
-              children: [
-                if (announcements.isEmpty)
-                  SectionRow(
-                    icon: Icons.campaign_outlined,
-                    iconColor: c.muted,
-                    title: 'All caught up',
-                    subtitle: 'No new campus announcements right now',
-                    onTap: () =>
-                        openPage(context, Inbox(session, announcements: true)),
-                  )
-                else ...[
-                  for (final item in announcements.take(3))
-                    SectionRow(
-                      icon: Icons.campaign_outlined,
-                      title: str(item['title'], 'Announcement'),
-                      subtitle: str(
-                        item['publishAt'] ?? item['createdAt'],
-                      ).split('T').first,
-                      onTap: () => openPage(
-                        context,
-                        Inbox(session, announcements: true),
-                      ),
-                    ),
-                  SectionRow(
-                    icon: Icons.arrow_forward_rounded,
-                    iconColor: c.muted,
-                    title: 'View all announcements',
-                    onTap: () =>
-                        openPage(context, Inbox(session, announcements: true)),
-                  ),
-                ],
-              ],
-            ),
-
           if (session.can('profile.view'))
             Surface(
               title: 'Profile readiness',
@@ -375,6 +340,134 @@ class Dashboard extends StatelessWidget {
                 ),
               ],
             ),
+
+          if (session.can('announcement.view')) ...[
+            if (announcements.isEmpty)
+              SectionGroup(
+                title: 'Latest announcement',
+                children: [
+                  SectionRow(
+                    icon: Icons.campaign_outlined,
+                    iconColor: c.muted,
+                    title: 'All caught up',
+                    subtitle: 'Tap to view all announcements',
+                    onTap: () =>
+                        openPage(context, Inbox(session, announcements: true)),
+                  ),
+                ],
+              )
+            else ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'LATEST ANNOUNCEMENT',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        letterSpacing: 0.7,
+                        color: c.faint,
+                      ),
+                    ),
+                    Text(
+                      'Tap to view all',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: c.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Builder(
+                builder: (context) {
+                  final latest = announcements.first;
+                  final bodyText = str(latest['body'] ?? latest['message']);
+                  final commentCount =
+                      (latest['commentCount'] as num?)?.toInt() ?? 0;
+                  final reactions = record(latest['reactionCounts']);
+                  final totalReactions = reactions.values
+                      .whereType<num>()
+                      .fold<int>(0, (sum, v) => sum + v.toInt());
+                  return Material(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => openPage(
+                        context,
+                        Inbox(session, announcements: true),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: c.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                StatusBadge(
+                                  latest['type'] == 'news'
+                                      ? 'News'
+                                      : 'Announcement',
+                                  tone: BadgeTone.primary,
+                                  icon: Icons.campaign_outlined,
+                                ),
+                                const Spacer(),
+                                Text(
+                                  str(
+                                    latest['publishAt'] ?? latest['createdAt'],
+                                  ).split('T').first,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              str(latest['title'], 'Announcement'),
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            if (bodyText.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                bodyText,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ],
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                if (totalReactions > 0) ...[
+                                  StatusBadge('$totalReactions reactions'),
+                                  const SizedBox(width: 6),
+                                ],
+                                StatusBadge(
+                                  '$commentCount ${commentCount == 1 ? 'comment' : 'comments'}',
+                                  icon: Icons.chat_bubble_outline_rounded,
+                                ),
+                                const Spacer(),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 19,
+                                  color: c.faint,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
+          ],
         ];
       },
     );
@@ -484,7 +577,33 @@ class _InboxState extends State<Inbox> {
           await refresh();
         }
 
+        final updates = UpdateScope.maybeOf(context);
         return [
+          if (!widget.announcements &&
+              updates != null &&
+              updates.updateAvailable)
+            Surface(
+              color: c.primaryContainer,
+              title: 'Pathfolio ${updates.latestVersion} available',
+              subtitle: updates.isRequired
+                  ? 'Required update'
+                  : 'New improvements ready',
+              trailing: const Icon(Icons.system_update_rounded, size: 20),
+              children: [
+                Text(
+                  updates.releaseNotes,
+                  style: TextStyle(fontSize: 12.5, color: c.onPrimaryContainer),
+                ),
+                ActionRow([
+                  ActionButton(
+                    'Update now',
+                    () => external(updates.apkUrl),
+                    primary: true,
+                    icon: Icons.download_rounded,
+                  ),
+                ]),
+              ],
+            ),
           if (!widget.announcements && rawItems.isNotEmpty) ...[
             FilterPillBar(
               options: {
@@ -534,36 +653,44 @@ class _InboxState extends State<Inbox> {
                   : 'No notifications to show right now.',
             ),
           for (final item in items)
-            Surface(
-              title: str(item['title'], 'Update'),
-              subtitle: str(
-                item['publishAt'] ?? item['createdAt'],
-              ).split('T').first,
-              trailing: isUnread(item)
-                  ? Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: c.primary,
-                        shape: BoxShape.circle,
+            if (widget.announcements)
+              _AnnouncementCard(
+                session: widget.session,
+                item: item,
+                isUnread: isUnread(item),
+                onChanged: refresh,
+              )
+            else
+              Surface(
+                title: str(item['title'], 'Update'),
+                subtitle: str(
+                  item['publishAt'] ?? item['createdAt'],
+                ).split('T').first,
+                trailing: isUnread(item)
+                    ? Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: c.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      )
+                    : null,
+                children: [
+                  Text(
+                    str(item['message'] ?? item['body'] ?? item['content']),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  if (canMark && isUnread(item))
+                    ActionRow([
+                      ActionButton(
+                        'Mark as read',
+                        () => mutate('$path/${id(item['id'])}/read', 'PATCH'),
+                        icon: Icons.check_rounded,
                       ),
-                    )
-                  : null,
-              children: [
-                Text(
-                  str(item['message'] ?? item['body'] ?? item['content']),
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                if (canMark && isUnread(item))
-                  ActionRow([
-                    ActionButton(
-                      'Mark as read',
-                      () => mutate('$path/${id(item['id'])}/read', 'PATCH'),
-                      icon: Icons.check_rounded,
-                    ),
-                  ]),
-              ],
-            ),
+                    ]),
+                ],
+              ),
         ];
       },
     );
@@ -663,11 +790,9 @@ class _PlacementsState extends State<Placements> {
         }).toList();
 
         final tabs = {
-          'jobs': 'Opportunities',
-          if (widget.session.can('application.view'))
-            'applications': 'Applications',
-          'bookmarked': 'Saved (${bookmarks.length})',
-          'saved': 'Searches',
+          'jobs': 'All jobs',
+          if (widget.session.can('application.view')) 'applications': 'Applied',
+          'bookmarked': 'Saved',
         };
 
         return [
@@ -1321,6 +1446,7 @@ class More extends StatelessWidget {
             subtitle: 'Choose your preferred reading theme',
             children: [ThemeModePicker(controller: themeCtrl)],
           ),
+        const _AppIconPicker(),
         SectionGroup(
           title: 'Tools & prep',
           children: [
@@ -1697,6 +1823,7 @@ class Settings extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeCtrl = ThemeScope.maybeOf(context);
     final timerCtrl = TimerScope.maybeOf(context);
+    final updates = UpdateScope.maybeOf(context);
     return RemoteScreen(
       title: 'Settings and security',
       subtitle: 'Privacy, sessions & appearance',
@@ -1714,6 +1841,41 @@ class Settings extends StatelessWidget {
             Surface(
               title: 'Appearance',
               children: [ThemeModePicker(controller: themeCtrl)],
+            ),
+          if (updates != null)
+            ListenableBuilder(
+              listenable: updates,
+              builder: (context, _) => SectionGroup(
+                title: 'App updates',
+                children: [
+                  SectionRow(
+                    icon: updates.updateAvailable
+                        ? Icons.system_update_rounded
+                        : Icons.verified_outlined,
+                    title: updates.updateAvailable
+                        ? 'Update available (${updates.latestVersion})'
+                        : 'Pathfolio v${updates.currentVersion}',
+                    subtitle: updates.updateAvailable
+                        ? updates.releaseNotes
+                        : 'Up to date · minor config updates apply automatically',
+                    badge: updates.updateAvailable ? 'New' : 'Latest',
+                    onTap: updates.updateAvailable
+                        ? () => external(updates.apkUrl)
+                        : () => updates.checkNow(),
+                  ),
+                  if (updates.updateAvailable)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      child: FilledButton.icon(
+                        icon: const Icon(Icons.download_rounded, size: 18),
+                        label: Text(
+                          'Update to ${updates.latestVersion}',
+                        ),
+                        onPressed: () => external(updates.apkUrl),
+                      ),
+                    ),
+                ],
+              ),
             ),
           if (timerCtrl != null)
             SectionGroup(
@@ -1880,6 +2042,592 @@ class Settings extends StatelessWidget {
           ),
         ];
       },
+    );
+  }
+}
+
+class _AnnouncementCard extends StatefulWidget {
+  const _AnnouncementCard({
+    required this.session,
+    required this.item,
+    required this.isUnread,
+    required this.onChanged,
+  });
+
+  final Session session;
+  final Json item;
+  final bool isUnread;
+  final Future<void> Function() onChanged;
+
+  @override
+  State<_AnnouncementCard> createState() => _AnnouncementCardState();
+}
+
+class _AnnouncementCardState extends State<_AnnouncementCard> {
+  late Json counts = {...record(widget.item['reactionCounts'])};
+  late List<String> mine = (widget.item['myReactions'] is List)
+      ? (widget.item['myReactions'] as List).map((e) => e.toString()).toList()
+      : <String>[];
+  late int commentCount = (widget.item['commentCount'] as num?)?.toInt() ?? 0;
+
+  Future<void> toggleReaction(String emoji) async {
+    try {
+      final res = record(
+        await widget.session.api.request(
+          '/api/announcements/${id(widget.item['id'])}/reactions',
+          method: 'POST',
+          body: {'emoji': emoji},
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        counts = record(res['reactionCounts']);
+        mine = (res['myReactions'] is List)
+            ? (res['myReactions'] as List).map((e) => e.toString()).toList()
+            : <String>[];
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+      }
+    }
+  }
+
+  Future<void> openComments() async {
+    final addedDelta = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _CommentsSheet(
+        session: widget.session,
+        announcementId: str(widget.item['id']),
+        title: str(widget.item['title'], 'Announcement'),
+      ),
+    );
+    if (addedDelta != null && addedDelta != 0 && mounted) {
+      setState(() {
+        commentCount = (commentCount + addedDelta).clamp(0, 99999);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    final emojis = (widget.item['allowedReactions'] is List &&
+            (widget.item['allowedReactions'] as List).isNotEmpty)
+        ? (widget.item['allowedReactions'] as List)
+            .map((e) => e.toString())
+            .toList()
+        : allowedAnnouncementReactions;
+    return Surface(
+      title: str(widget.item['title'], 'Announcement'),
+      subtitle: str(
+        widget.item['publishAt'] ?? widget.item['createdAt'],
+      ).split('T').first,
+      trailing: widget.isUnread
+          ? Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: c.primary,
+                shape: BoxShape.circle,
+              ),
+            )
+          : null,
+      children: [
+        Text(
+          str(widget.item['body'] ?? widget.item['message']),
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final emoji in emojis)
+              Builder(
+                builder: (context) {
+                  final active = mine.contains(emoji);
+                  final count = (counts[emoji] as num?)?.toInt() ?? 0;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () => toggleReaction(emoji),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: active ? c.primaryContainer : c.subtle,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: active
+                              ? c.primary.withValues(alpha: 0.45)
+                              : c.border,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(emoji, style: const TextStyle(fontSize: 13.5)),
+                          if (count > 0) ...[
+                            const SizedBox(width: 4),
+                            Text(
+                              '$count',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: active ? c.onPrimaryContainer : c.muted,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            TextButton.icon(
+              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 16),
+              label: Text(
+                commentCount == 0
+                    ? 'Add comment'
+                    : '$commentCount ${commentCount == 1 ? 'comment' : 'comments'}',
+              ),
+              onPressed: openComments,
+            ),
+            const Spacer(),
+            if (widget.isUnread)
+              TextButton(
+                onPressed: () async {
+                  await widget.session.api.request(
+                    '/api/announcements/${id(widget.item['id'])}/read',
+                    method: 'PATCH',
+                  );
+                  await widget.onChanged();
+                },
+                child: const Text('Mark read'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _CommentsSheet extends StatefulWidget {
+  const _CommentsSheet({
+    required this.session,
+    required this.announcementId,
+    required this.title,
+  });
+
+  final Session session;
+  final String announcementId;
+  final String title;
+
+  @override
+  State<_CommentsSheet> createState() => _CommentsSheetState();
+}
+
+class _CommentsSheetState extends State<_CommentsSheet> {
+  final textCtrl = TextEditingController();
+  List<Json> comments = [];
+  bool loading = true;
+  bool sending = false;
+  int delta = 0;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    textCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await widget.session.api.get(
+        '/api/announcements/${id(widget.announcementId)}/comments',
+      );
+      if (mounted) {
+        setState(() {
+          comments = records(res['comments']);
+          loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = e.toString();
+          loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _send() async {
+    final body = textCtrl.text.trim();
+    if (body.isEmpty || sending) return;
+    setState(() {
+      sending = true;
+      error = null;
+    });
+    try {
+      final res = record(
+        await widget.session.api.request(
+          '/api/announcements/${id(widget.announcementId)}/comments',
+          method: 'POST',
+          body: {'body': body},
+        ),
+      );
+      if (mounted) {
+        setState(() {
+          comments.add(record(res['comment']));
+          textCtrl.clear();
+          delta++;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  Future<void> _delete(String commentId) async {
+    try {
+      await widget.session.api.request(
+        '/api/announcements/${id(widget.announcementId)}/comments/${id(commentId)}',
+        method: 'DELETE',
+      );
+      if (mounted) {
+        setState(() {
+          comments.removeWhere((c) => str(c['id']) == commentId);
+          delta--;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.pop(context, delta);
+      },
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          MediaQuery.of(context).viewInsets.bottom + 16,
+        ),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.56,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Comments',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              Text(
+                widget.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    error!,
+                    style: TextStyle(fontSize: 12.5, color: c.error),
+                  ),
+                ),
+              Expanded(
+                child: loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : comments.isEmpty
+                    ? Center(
+                        child: Text(
+                          'No comments yet. Start the conversation!',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: comments.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final item = comments[index];
+                          return Container(
+                            padding: const EdgeInsets.all(11),
+                            decoration: BoxDecoration(
+                              color: c.subtle,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: c.border),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      str(item['authorName'], 'Student'),
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.labelLarge,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      str(item['createdAt']).split('T').first,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodySmall,
+                                    ),
+                                    const Spacer(),
+                                    if (item['canDelete'] == true)
+                                      InkWell(
+                                        onTap: () => _delete(str(item['id'])),
+                                        child: Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 16,
+                                          color: c.muted,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  str(item['body']),
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: textCtrl,
+                      maxLength: 500,
+                      decoration: const InputDecoration(
+                        counterText: '',
+                        hintText: 'Write a comment...',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    tooltip: 'Send comment',
+                    icon: sending
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.send_rounded, size: 18),
+                    onPressed: sending ? null : _send,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppIconPicker extends StatefulWidget {
+  const _AppIconPicker();
+
+  @override
+  State<_AppIconPicker> createState() => _AppIconPickerState();
+}
+
+class _AppIconPickerState extends State<_AppIconPicker> {
+  String current = 'classic';
+  bool switching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _iconChannel
+        .invokeMethod<String>('getIcon')
+        .then((v) {
+          if (mounted && (v == 'holiday' || v == 'classic')) {
+            setState(() => current = v!);
+          }
+        })
+        .catchError((Object _) {});
+  }
+
+  Future<void> choose(String icon) async {
+    if (icon == current || switching) return;
+    setState(() => switching = true);
+    try {
+      final ok =
+          await _iconChannel.invokeMethod<bool>('setIcon', {'icon': icon}) ??
+          false;
+      if (mounted) {
+        setState(() => current = icon);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              ok
+                  ? (icon == 'holiday'
+                        ? 'Holiday icon enabled! Your launcher updates shortly.'
+                        : 'Classic icon restored.')
+                  : 'App icon preference saved.',
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) setState(() => current = icon);
+    } finally {
+      if (mounted) setState(() => switching = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    return Surface(
+      title: 'App icon',
+      subtitle: 'Switch between classic and festive New Year edition',
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _IconOptionTile(
+                selected: current == 'classic',
+                title: 'Classic',
+                subtitle: 'Warm forest',
+                preview: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset(
+                    'assets/icon.png',
+                    width: 38,
+                    height: 38,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+                onTap: () => choose('classic'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _IconOptionTile(
+                selected: current == 'holiday',
+                title: 'Holiday',
+                subtitle: 'Festive edition',
+                preview: Container(
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xff163a28),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: const Icon(
+                    Icons.park_rounded,
+                    color: Color(0xfff0c259),
+                    size: 22,
+                  ),
+                ),
+                onTap: () => choose('holiday'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _IconOptionTile extends StatelessWidget {
+  const _IconOptionTile({
+    required this.selected,
+    required this.title,
+    required this.subtitle,
+    required this.preview,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final String title;
+  final String subtitle;
+  final Widget preview;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: selected ? c.primaryContainer : c.subtle,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? c.primary.withValues(alpha: 0.45) : c.border,
+          ),
+        ),
+        child: Row(
+          children: [
+            preview,
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

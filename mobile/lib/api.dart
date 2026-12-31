@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
+
+import 'platform_io_stub.dart'
+    if (dart.library.io) 'platform_io_native.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -89,10 +89,13 @@ class PathfolioApi {
       throw const ApiException(
         'Could not reach Pathfolio. Check your connection and try again.',
       );
-    } on SocketException {
-      throw const ApiException(
-        'Could not reach Pathfolio. Check your connection and try again.',
-      );
+    } on Exception catch (error) {
+      if (error.runtimeType.toString() == 'SocketException') {
+        throw const ApiException(
+          'Could not reach Pathfolio. Check your connection and try again.',
+        );
+      }
+      rethrow;
     }
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response;
@@ -181,24 +184,10 @@ class PathfolioApi {
         ascii.decode(bytes.take(5).toList(), allowInvalid: true) != '%PDF-') {
       throw const ApiException('Pathfolio did not return a PDF.');
     }
-    final cache = await getTemporaryDirectory();
-    final directory = Directory('${cache.path}/pathfolio-pdfs');
-    await directory.create(recursive: true);
-    await for (final old in directory.list()) {
-      if (old is File &&
-          DateTime.now().difference(await old.lastModified()).inHours >= 1) {
-        await old.delete();
-      }
-    }
     final safe = name
         .replaceAll(RegExp(r'[^\w .-]'), '_')
         .replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
-    final file = await File(
-      '${directory.path}/${DateTime.now().microsecondsSinceEpoch}-${safe.isEmpty ? 'Pathfolio' : safe}.pdf',
-    ).writeAsBytes(bytes);
-    await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path, mimeType: 'application/pdf')]),
-    );
+    await sharePdfBytes(bytes, safe.isEmpty ? 'Pathfolio' : safe);
   }
 }
 

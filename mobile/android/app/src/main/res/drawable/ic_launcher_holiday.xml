@@ -1,0 +1,40 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Deep evergreen holiday backdrop -->
+    <path
+        android:fillColor="#163A28"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Subtle snow speckles -->
+    <path android:fillColor="#E8F0EA" android:pathData="M24,26a2.2,2.2 0 1,0 0.01,0z" />
+    <path android:fillColor="#D4E4DA" android:pathData="M82,30a2.5,2.5 0 1,0 0.01,0z" />
+    <path android:fillColor="#E8F0EA" android:pathData="M31,52a1.6,1.6 0 1,0 0.01,0z" />
+    <path android:fillColor="#D4E4DA" android:pathData="M78,56a1.8,1.8 0 1,0 0.01,0z" />
+    <path android:fillColor="#E8F0EA" android:pathData="M22,74a1.5,1.5 0 1,0 0.01,0z" />
+    <path android:fillColor="#D4E4DA" android:pathData="M86,76a2.0,2.0 0 1,0 0.01,0z" />
+    <!-- Stylized pine tree -->
+    <path
+        android:fillColor="#2D6A49"
+        android:pathData="M54,28 L72,52 L36,52 Z" />
+    <path
+        android:fillColor="#245B3D"
+        android:pathData="M54,40 L77,67 L31,67 Z" />
+    <path
+        android:fillColor="#1F4D34"
+        android:pathData="M54,53 L82,81 L26,81 Z" />
+    <!-- Trunk -->
+    <path
+        android:fillColor="#6B4C35"
+        android:pathData="M49,81h10v9h-10z" />
+    <!-- Gold New Year star -->
+    <path
+        android:fillColor="#F0C259"
+        android:pathData="M54,14 L56.6,21.4 L64.4,21.4 L58.1,26 L60.5,33.4 L54,28.8 L47.5,33.4 L49.9,26 L43.6,21.4 L51.4,21.4 Z" />
+    <!-- Festive ornaments -->
+    <path android:fillColor="#D94B4B" android:pathData="M46,56a3.5,3.5 0 1,0 0.01,0z" />
+    <path android:fillColor="#F0C259" android:pathData="M62,62a3.2,3.2 0 1,0 0.01,0z" />
+    <path android:fillColor="#F5F2EA" android:pathData="M42,74a3.2,3.2 0 1,0 0.01,0z" />
+    <path android:fillColor="#D94B4B" android:pathData="M65,75a3.5,3.5 0 1,0 0.01,0z" />
+</vector>

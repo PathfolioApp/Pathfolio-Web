@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -27,6 +28,7 @@ class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var authChannel: MethodChannel? = null
     private var timerChannel: MethodChannel? = null
+    private var iconChannel: MethodChannel? = null
     private val notificationManager get() = NotificationManagerCompat.from(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -155,6 +157,61 @@ class MainActivity : FlutterActivity() {
                     PathfolioTimerReceiver.showTimerNotification(this, id, title, body)
                     result.success(notificationManager.areNotificationsEnabled())
                 }
+                "startLive" -> {
+                    val title = call.argument<String>("title") ?: "Focus timer"
+                    val subtitle = call.argument<String>("subtitle") ?: "Timer running"
+                    val endsAtMs = call.argument<Long>("endsAtMs")
+                        ?: (System.currentTimeMillis() + 60_000L)
+                    PathfolioTimerReceiver.showLiveTimer(this, title, subtitle, endsAtMs)
+                    result.success(true)
+                }
+                "stopLive" -> {
+                    PathfolioTimerReceiver.cancelLiveTimer(this)
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        iconChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pathfolio/icon")
+        iconChannel?.setMethodCallHandler { call, result ->
+            val holidayComponent = ComponentName(this, "in.potenfyr.pathfolio.MainActivityHoliday")
+            val defaultComponent = ComponentName(this, "in.potenfyr.pathfolio.MainActivity")
+            when (call.method) {
+                "getIcon" -> {
+                    val state = packageManager.getComponentEnabledSetting(holidayComponent)
+                    result.success(if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) "holiday" else "classic")
+                }
+                "setIcon" -> {
+                    val icon = call.argument<String>("icon") ?: "classic"
+                    try {
+                        if (icon == "holiday") {
+                            packageManager.setComponentEnabledSetting(
+                                holidayComponent,
+                                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                                PackageManager.DONT_KILL_APP
+                            )
+                            packageManager.setComponentEnabledSetting(
+                                defaultComponent,
+                                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                PackageManager.DONT_KILL_APP
+                            )
+                        } else {
+                            packageManager.setComponentEnabledSetting(
+                                defaultComponent,
+                                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                                PackageManager.DONT_KILL_APP
+                            )
+                            packageManager.setComponentEnabledSetting(
+                                holidayComponent,
+                                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                PackageManager.DONT_KILL_APP
+                            )
+                        }
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -172,6 +229,8 @@ class MainActivity : FlutterActivity() {
         authChannel = null
         timerChannel?.setMethodCallHandler(null)
         timerChannel = null
+        iconChannel?.setMethodCallHandler(null)
+        iconChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

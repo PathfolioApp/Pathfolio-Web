@@ -16,8 +16,8 @@ const ink = Color(0xff18201c);
 const muted = Color(0xff48544f);
 
 /// Extra spacing at the bottom of primary tab screens so content clears the
-/// floating glass navigation dock.
-const double dockClearance = 104;
+/// compact floating glass icon dock.
+const double dockClearance = 94;
 
 /// Theme-aware semantic color palette for Pathfolio (Light & Dark).
 @immutable
@@ -536,8 +536,28 @@ ThemeData pathfolioTheme([Brightness brightness = Brightness.light]) {
 
 ThemeData pathfolioDarkTheme() => pathfolioTheme(Brightness.dark);
 
+/// Time-aware friendly greeting for the Home screen.
+String greetingForNow([DateTime? now]) {
+  final hour = (now ?? DateTime.now()).hour;
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+/// Smooth fade transition route used consistently across the entire app.
+Route<T> fadeRoute<T>(Widget child) => PageRouteBuilder<T>(
+  pageBuilder: (context, animation, secondaryAnimation) => child,
+  transitionDuration: const Duration(milliseconds: 220),
+  reverseTransitionDuration: const Duration(milliseconds: 180),
+  transitionsBuilder: (context, animation, secondaryAnimation, page) =>
+      FadeTransition(
+        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+        child: page,
+      ),
+);
+
 Future<T?> openPage<T>(BuildContext context, Widget child) =>
-    Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => child));
+    Navigator.of(context).push<T>(fadeRoute<T>(child));
 
 Future<void> external(String value) async {
   final link = Uri.tryParse(value);
@@ -605,7 +625,7 @@ class DockItem {
   final String label;
 }
 
-/// Floating bottom navigation dock with subtle glassmorphism.
+/// Compact icon-only floating bottom navigation dock with subtle glassmorphism.
 class FloatingGlassDock extends StatelessWidget {
   const FloatingGlassDock({
     super.key,
@@ -625,46 +645,72 @@ class FloatingGlassDock extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
-            boxShadow: [
-              BoxShadow(
-                color: c.dockShadow,
-                blurRadius: 24,
-                offset: const Offset(0, 8),
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 300),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: [
+                  BoxShadow(
+                    color: c.dockShadow,
+                    blurRadius: 28,
+                    offset: const Offset(0, 10),
+                  ),
+                  BoxShadow(
+                    color: c.dockShadow.withValues(alpha: isDark ? 0.3 : 0.08),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
-              BoxShadow(
-                color: c.dockShadow.withValues(alpha: isDark ? 0.25 : 0.06),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(26),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: Container(
-                height: 64,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                decoration: BoxDecoration(
-                  color: c.dockBackground,
-                  borderRadius: BorderRadius.circular(26),
-                  border: Border.all(color: c.dockBorder, width: 1),
-                ),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < items.length; i++)
-                      Expanded(
-                        child: _DockButton(
-                          item: items[i],
-                          selected: i == selectedIndex,
-                          onTap: () => onSelected(i),
-                        ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                  child: Container(
+                    height: 54,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: isDark
+                            ? [
+                                const Color(0xb81e2823),
+                                const Color(0xa6131a17),
+                              ]
+                            : [
+                                const Color(0xc7ffffff),
+                                const Color(0xb0f5f2eb),
+                              ],
                       ),
-                  ],
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.14)
+                            : Colors.white.withValues(alpha: 0.82),
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < items.length; i++)
+                          Expanded(
+                            child: _DockButton(
+                              item: items[i],
+                              selected: i == selectedIndex,
+                              onTap: () => onSelected(i),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -695,46 +741,33 @@ class _DockButton extends StatelessWidget {
       selected: selected,
       button: true,
       label: item.label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
-            decoration: BoxDecoration(
-              color: selected
-                  ? c.primaryContainer.withValues(alpha: 0.92)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
+      child: Tooltip(
+        message: item.label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(22),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected
+                    ? c.primaryContainer.withValues(alpha: 0.88)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: AnimatedScale(
+                scale: selected ? 1.08 : 1.0,
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                child: Icon(
                   selected ? item.selectedIcon : item.icon,
-                  size: 20,
+                  size: 22,
                   color: selected ? activeColor : inactiveColor,
                 ),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 10.2,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? activeColor : inactiveColor,
-                      height: 1.1,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -1707,22 +1740,85 @@ Future<void> editPage(
   );
 }
 
+String _formatValue(Object? data) {
+  if (data is bool) return data ? 'Yes' : 'No';
+  final raw = str(data, '');
+  if (raw.isEmpty) return '-';
+  // Format ISO date / timestamp strings cleanly (e.g. 2027-01-12T23:59:00Z -> 12 Jan 2027)
+  if (RegExp(r'^\d{4}-\d{2}-\d{2}(T.*)?$').hasMatch(raw)) {
+    final parsed = DateTime.tryParse(raw);
+    if (parsed != null) {
+      const months = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      ];
+      return '${parsed.day} ${months[parsed.month - 1]} ${parsed.year}';
+    }
+  }
+  // Format snake_case enum tokens cleanly
+  if (RegExp(r'^[a-z0-9]+(_[a-z0-9]+)+$').hasMatch(raw)) {
+    return label(raw);
+  }
+  return raw;
+}
+
 Widget facts(Object? data) => _FactsView(data);
 
 class _FactsView extends StatelessWidget {
   const _FactsView(this.data);
   final Object? data;
 
+  static const _hiddenKeys = {
+    'id',
+    '_id',
+    'studentId',
+    'userId',
+    'jobId',
+    'resumeId',
+    'token',
+    'storageKey',
+    'filePath',
+    'fileId',
+    'key',
+    'raw',
+    'studioLayout',
+    'sectionOrder',
+    'version',
+    '__v',
+    'passwordHash',
+    'consentGiven',
+    'updatedAt',
+    'createdAt',
+  };
+
   @override
   Widget build(BuildContext context) {
     final c = pfColors(context);
     if (data is List) {
+      final list = data as List;
+      if (list.isEmpty) return Text('-', style: TextStyle(color: c.faint));
+      final allStrings = list.every((v) => v is String || v is num);
+      if (allStrings) {
+        return Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final value in list) StatusBadge(_formatValue(value)),
+          ],
+        );
+      }
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final value in data as List)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 5),
+          for (final value in list)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: c.subtle,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: c.border),
+              ),
               child: _FactsView(value),
             ),
         ],
@@ -1732,26 +1828,25 @@ class _FactsView extends StatelessWidget {
       final entries = record(data).entries
           .where(
             (e) =>
-                ![
-                  'id',
-                  'studentId',
-                  'token',
-                  'storageKey',
-                  'filePath',
-                  'fileId',
-                  'key',
-                ].contains(e.key) &&
+                !_hiddenKeys.contains(e.key) &&
                 e.value != null &&
                 e.value != '' &&
-                (e.value is! List || (e.value as List).isNotEmpty),
+                (e.value is! List || (e.value as List).isNotEmpty) &&
+                (e.value is! Map || (e.value as Map).isNotEmpty),
           )
           .toList();
+      if (entries.isEmpty) {
+        return Text(
+          'No additional details.',
+          style: TextStyle(fontSize: 13, color: c.faint),
+        );
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final item in entries)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: 9),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1765,7 +1860,7 @@ class _FactsView extends StatelessWidget {
                       color: c.faint,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   _FactsView(item.value),
                 ],
               ),
@@ -1774,7 +1869,7 @@ class _FactsView extends StatelessWidget {
       );
     }
     return Text(
-      data is bool ? (data == true ? 'Yes' : 'No') : str(data, '-'),
+      _formatValue(data),
       style: TextStyle(fontFamily: 'Inter', fontSize: 13.5, color: c.ink),
     );
   }

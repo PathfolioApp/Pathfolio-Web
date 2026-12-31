@@ -29,6 +29,10 @@ const confirmation = FieldSpec(
   min: 8,
 );
 
+/// Minimal, editorial, email-first Sign-In screen.
+/// Automatically detects whether the email belongs to an existing account
+/// (revealing password + email-link options) or a new student (opening
+/// onboarding with the email prefilled).
 class SignIn extends StatefulWidget {
   const SignIn(this.session, {super.key});
   final Session session;
@@ -38,10 +42,15 @@ class SignIn extends StatefulWidget {
 }
 
 class _SignInState extends State<SignIn> {
+  final emailCtrl = TextEditingController();
+  final passwordCtrl = TextEditingController();
+
   bool firebaseAvailable = false;
   bool busy = false;
-  String? googleError;
-  String? linkStatus;
+  bool emailConfirmed = false;
+  bool hidePassword = true;
+  String? errorMessage;
+  String? statusMessage;
 
   @override
   void initState() {
@@ -56,10 +65,117 @@ class _SignInState extends State<SignIn> {
         .catchError((Object _) {});
   }
 
+  @override
+  void dispose() {
+    emailCtrl.dispose();
+    passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> continueWithEmail() async {
+    final targetEmail = emailCtrl.text.trim().toLowerCase();
+    if (targetEmail.isEmpty ||
+        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(targetEmail)) {
+      setState(() => errorMessage = 'Enter a valid institutional email.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      errorMessage = null;
+      statusMessage = null;
+    });
+    try {
+      final result = record(
+        await widget.session.api.request(
+          '/api/onboarding/check-email',
+          method: 'POST',
+          body: {'email': targetEmail},
+          authenticated: false,
+        ),
+      );
+      if (!mounted) return;
+      if (result['available'] == true) {
+        // Brand-new student: jump straight into onboarding with email prefilled.
+        await openPage(
+          context,
+          OnboardingFlow(
+            widget.session,
+            initialEmail: targetEmail,
+            onVerifyEmail: () =>
+                openPage(context, AccountScreen(widget.session, 'verify')),
+          ),
+        );
+      } else {
+        // Existing account: reveal password step smoothly.
+        setState(() => emailConfirmed = true);
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      // If check-email says account exists or returns 409, show password step.
+      if (e.status == 409) {
+        setState(() => emailConfirmed = true);
+      } else {
+        setState(() => errorMessage = e.message);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => emailConfirmed = true);
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> signInWithPassword() async {
+    final targetEmail = emailCtrl.text.trim().toLowerCase();
+    final pwd = passwordCtrl.text;
+    if (pwd.isEmpty) {
+      setState(() => errorMessage = 'Enter your password.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      errorMessage = null;
+      statusMessage = null;
+    });
+    try {
+      final result = await widget.session.api.request(
+        '/api/auth/login',
+        method: 'POST',
+        body: {'email': targetEmail, 'password': pwd},
+        authenticated: false,
+      );
+      await widget.session.adopt(record(result));
+    } on ApiException catch (error) {
+      if (!firebaseAvailable || error.status != 401) {
+        if (mounted) setState(() => errorMessage = error.message);
+        return;
+      }
+      try {
+        final idToken = await authChannel.invokeMethod<String>(
+          'signInWithEmail',
+          {'email': targetEmail, 'password': pwd},
+        );
+        if (idToken == null || idToken.isEmpty) {
+          if (mounted) setState(() => errorMessage = error.message);
+          return;
+        }
+        await widget.session.adoptFirebaseToken(idToken);
+      } on PlatformException catch (fbError) {
+        if (mounted) {
+          setState(() => errorMessage = fbError.message ?? error.message);
+        }
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> signInWithGoogle() async {
     setState(() {
       busy = true;
-      googleError = null;
+      errorMessage = null;
+      statusMessage = null;
     });
     try {
       final idToken = await authChannel.invokeMethod<String>(
@@ -71,49 +187,22 @@ class _SignInState extends State<SignIn> {
       await widget.session.adoptFirebaseToken(idToken);
     } on PlatformException catch (error) {
       if (mounted) {
-        setState(() => googleError = error.message ?? 'Google sign-in failed.');
+        setState(() => errorMessage = error.message ?? 'Google sign-in failed.');
       }
     } catch (error) {
-      if (mounted) {
-        setState(() => googleError = error.toString());
-      }
+      if (mounted) setState(() => errorMessage = error.toString());
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
-  Future<void> requestEmailSignInLink() async {
-    final emailCtrl = TextEditingController();
-    final targetEmail = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Sign in with email link'),
-        content: TextField(
-          controller: emailCtrl,
-          keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(
-            labelText: 'Institutional email',
-            hintText: '2024cs101@kiit.ac.in',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, emailCtrl.text.trim()),
-            child: const Text('Send link'),
-          ),
-        ],
-      ),
-    );
-    emailCtrl.dispose();
-    if (targetEmail == null || targetEmail.isEmpty) return;
+  Future<void> sendEmailLink() async {
+    final targetEmail = emailCtrl.text.trim().toLowerCase();
+    if (targetEmail.isEmpty) return;
     setState(() {
       busy = true;
-      googleError = null;
-      linkStatus = null;
+      errorMessage = null;
+      statusMessage = null;
     });
     try {
       final result = record(
@@ -126,14 +215,14 @@ class _SignInState extends State<SignIn> {
       );
       if (mounted) {
         setState(
-          () => linkStatus = str(
+          () => statusMessage = str(
             result['message'],
-            'Sign-in link sent to $targetEmail. Open it on this device to sign in.',
+            'Sign-in link sent to $targetEmail.',
           ),
         );
       }
     } on ApiException catch (error) {
-      if (mounted) setState(() => googleError = error.message);
+      if (mounted) setState(() => errorMessage = error.message);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -142,221 +231,371 @@ class _SignInState extends State<SignIn> {
   @override
   Widget build(BuildContext context) {
     final c = pfColors(context);
-    final themeCtrl = ThemeScope.maybeOf(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      body: SafeArea(
-        child: Stack(
-          children: [
-            if (themeCtrl != null)
-              Positioned(
-                top: 8,
-                right: 12,
-                child: IconButton(
-                  tooltip:
-                      isDark ? 'Switch to light mode' : 'Switch to dark mode',
-                  icon: Icon(
-                    isDark
-                        ? Icons.light_mode_outlined
-                        : Icons.dark_mode_outlined,
-                    size: 20,
-                    color: c.muted,
+      body: Stack(
+        children: [
+          // Subtle warm editorial top aura that adapts to light & dark system themes
+          Positioned(
+            top: -120,
+            left: -80,
+            right: -80,
+            height: 360,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment.topCenter,
+                    radius: 0.9,
+                    colors: isDark
+                        ? [
+                            const Color(0x5529543c),
+                            Colors.transparent,
+                          ]
+                        : [
+                            const Color(0xffdce8df),
+                            Colors.transparent,
+                          ],
                   ),
-                  onPressed: () => themeCtrl.toggleBrightness(context),
-                ),
-              ),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  children: [
-                    Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.asset(
-                            'assets/icon.png',
-                            width: 36,
-                            height: 36,
-                            excludeFromSemantics: true,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Pathfolio',
-                          style: TextStyle(
-                            fontFamily: 'Newsreader',
-                            fontSize: 22,
-                            fontWeight: FontWeight.w500,
-                            color: c.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    Text(
-                      'Welcome back',
-                      style: Theme.of(context).textTheme.headlineLarge,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Sign in to your student career workspace.',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 18),
-                    Surface(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        Editor(
-                          fields: const [
-                            email,
-                            FieldSpec(
-                              'password',
-                              'Password',
-                              required: true,
-                              secret: true,
-                            ),
-                          ],
-                          button: 'Sign in',
-                          submit: (values) async {
-                            try {
-                              final result = await widget.session.api.request(
-                                '/api/auth/login',
-                                method: 'POST',
-                                body: values,
-                                authenticated: false,
-                              );
-                              await widget.session.adopt(record(result));
-                            } on ApiException catch (error) {
-                              if (!firebaseAvailable || error.status != 401) {
-                                rethrow;
-                              }
-                              try {
-                                final idToken = await authChannel
-                                    .invokeMethod<String>('signInWithEmail', {
-                                      'email': str(values['email']),
-                                      'password': str(values['password']),
-                                    });
-                                if (idToken == null || idToken.isEmpty) rethrow;
-                                await widget.session.adoptFirebaseToken(
-                                  idToken,
-                                );
-                              } on PlatformException catch (fbError) {
-                                throw ApiException(
-                                  fbError.message ?? error.message,
-                                  error.status,
-                                );
-                              }
-                            }
-                          },
-                        ),
-                        if (linkStatus != null) ...[
-                          const SizedBox(height: 10),
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: c.successBg,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              linkStatus!,
-                              style: TextStyle(fontSize: 12.5, color: c.success),
-                            ),
-                          ),
-                        ],
-                        if (googleError != null) ...[
-                          const SizedBox(height: 10),
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: c.errorBg,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              googleError!,
-                              style: TextStyle(fontSize: 12.5, color: c.error),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(child: Divider(color: c.border)),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              child: Text(
-                                'or continue with',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                            Expanded(child: Divider(color: c.border)),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        if (firebaseAvailable) ...[
-                          OutlinedButton.icon(
-                            onPressed: busy ? null : signInWithGoogle,
-                            icon: const Icon(
-                              Icons.g_mobiledata_rounded,
-                              size: 22,
-                            ),
-                            label: Text(
-                              busy ? 'Signing in...' : 'Continue with Google',
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        OutlinedButton.icon(
-                          onPressed: busy ? null : requestEmailSignInLink,
-                          icon: const Icon(Icons.mail_outline_rounded, size: 17),
-                          label: const Text('Email sign-in link'),
-                        ),
-                        const SizedBox(height: 4),
-                        Center(
-                          child: TextButton(
-                            onPressed: () => openPage(
-                              context,
-                              AccountScreen(widget.session, 'forgot'),
-                            ),
-                            child: const Text('Forgot password?'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    OutlinedButton(
-                      onPressed: () => openPage(
-                        context,
-                        OnboardingFlow(
-                          widget.session,
-                          onVerifyEmail: () => openPage(
-                            context,
-                            AccountScreen(widget.session, 'verify'),
-                          ),
-                        ),
-                      ),
-                      child: const Text('Create student account'),
-                    ),
-                    Center(
-                      child: TextButton(
-                        onPressed: () => openPage(
-                          context,
-                          AccountScreen(widget.session, 'verify'),
-                        ),
-                        child: const Text('Verify institutional email'),
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),
-          ],
+          ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 22,
+                  vertical: 28,
+                ),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 62,
+                          height: 62,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: c.border),
+                            boxShadow: [
+                              BoxShadow(
+                                color: c.dockShadow.withValues(
+                                  alpha: isDark ? 0.35 : 0.08,
+                                ),
+                                blurRadius: 18,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.asset(
+                              'assets/icon.png',
+                              excludeFromSemantics: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Pathfolio',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineLarge
+                            ?.copyWith(fontSize: 32, letterSpacing: -0.4),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Your calm space for placements, resumes, and prep.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 26),
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: c.surface.withValues(
+                            alpha: isDark ? 0.92 : 0.96,
+                          ),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: c.border),
+                          boxShadow: [
+                            BoxShadow(
+                              color: c.dockShadow.withValues(
+                                alpha: isDark ? 0.32 : 0.06,
+                              ),
+                              blurRadius: 24,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 240),
+                          switchInCurve: Curves.easeOutCubic,
+                          child: !emailConfirmed
+                              ? Column(
+                                  key: const ValueKey('email-step'),
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      'Continue with email',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleMedium,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      "We'll sign you in or set up your new student account.",
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodySmall,
+                                    ),
+                                    const SizedBox(height: 14),
+                                    TextField(
+                                      controller: emailCtrl,
+                                      enabled: !busy,
+                                      keyboardType: TextInputType.emailAddress,
+                                      textInputAction: TextInputAction.done,
+                                      onSubmitted: (_) => continueWithEmail(),
+                                      autofillHints: const [
+                                        AutofillHints.email,
+                                      ],
+                                      decoration: const InputDecoration(
+                                        labelText: 'Institutional email',
+                                        hintText: 'rollnumber@kiit.ac.in',
+                                        prefixIcon: Icon(
+                                          Icons.alternate_email_rounded,
+                                          size: 18,
+                                        ),
+                                      ),
+                                    ),
+                                    if (errorMessage != null) ...[
+                                      const SizedBox(height: 10),
+                                      _AuthAlert(errorMessage!, isError: true),
+                                    ],
+                                    const SizedBox(height: 14),
+                                    FilledButton(
+                                      onPressed:
+                                          busy ? null : continueWithEmail,
+                                      child: busy
+                                          ? const SizedBox.square(
+                                              dimension: 17,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Text('Continue'),
+                                    ),
+                                    if (firebaseAvailable) ...[
+                                      const SizedBox(height: 14),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Divider(color: c.border),
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                            ),
+                                            child: Text(
+                                              'or',
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.bodySmall,
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: Divider(color: c.border),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 14),
+                                      OutlinedButton.icon(
+                                        onPressed:
+                                            busy ? null : signInWithGoogle,
+                                        icon: const Icon(
+                                          Icons.g_mobiledata_rounded,
+                                          size: 24,
+                                        ),
+                                        label: const Text(
+                                          'Continue with Google',
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                )
+                              : Column(
+                                  key: const ValueKey('password-step'),
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Welcome back',
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.titleMedium,
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                emailCtrl.text
+                                                    .trim()
+                                                    .toLowerCase(),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.bodySmall,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: busy
+                                              ? null
+                                              : () => setState(() {
+                                                  emailConfirmed = false;
+                                                  passwordCtrl.clear();
+                                                  errorMessage = null;
+                                                  statusMessage = null;
+                                                }),
+                                          child: const Text('Change'),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    TextField(
+                                      controller: passwordCtrl,
+                                      enabled: !busy,
+                                      obscureText: hidePassword,
+                                      autofillHints: const [
+                                        AutofillHints.password,
+                                      ],
+                                      onSubmitted: (_) => signInWithPassword(),
+                                      decoration: InputDecoration(
+                                        labelText: 'Password',
+                                        prefixIcon: const Icon(
+                                          Icons.lock_outline_rounded,
+                                          size: 18,
+                                        ),
+                                        suffixIcon: IconButton(
+                                          tooltip: hidePassword
+                                              ? 'Show password'
+                                              : 'Hide password',
+                                          icon: Icon(
+                                            hidePassword
+                                                ? Icons.visibility_outlined
+                                                : Icons.visibility_off_outlined,
+                                            size: 18,
+                                          ),
+                                          onPressed: () => setState(
+                                            () => hidePassword = !hidePassword,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    if (statusMessage != null) ...[
+                                      const SizedBox(height: 10),
+                                      _AuthAlert(
+                                        statusMessage!,
+                                        isError: false,
+                                      ),
+                                    ],
+                                    if (errorMessage != null) ...[
+                                      const SizedBox(height: 10),
+                                      _AuthAlert(errorMessage!, isError: true),
+                                    ],
+                                    const SizedBox(height: 14),
+                                    FilledButton(
+                                      onPressed:
+                                          busy ? null : signInWithPassword,
+                                      child: busy
+                                          ? const SizedBox.square(
+                                              dimension: 17,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Text('Sign in'),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      spacing: 8,
+                                      children: [
+                                        TextButton(
+                                          onPressed: busy
+                                              ? null
+                                              : sendEmailLink,
+                                          child: const Text('Email link'),
+                                        ),
+                                        TextButton(
+                                          onPressed: () => openPage(
+                                            context,
+                                            AccountScreen(
+                                              widget.session,
+                                              'forgot',
+                                            ),
+                                          ),
+                                          child: const Text('Forgot password?'),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        'By continuing, you agree to Pathfolio’s institutional privacy policy.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AuthAlert extends StatelessWidget {
+  const _AuthAlert(this.message, {required this.isError});
+  final String message;
+  final bool isError;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: isError ? c.errorBg : c.successBg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 12.5,
+          color: isError ? c.error : c.success,
         ),
       ),
     );
@@ -451,7 +690,7 @@ class _EmailLinkSignInScreenState extends State<EmailLinkSignInScreen> {
             const Center(child: CircularProgressIndicator())
           else ...[
             if (error != null) ...[
-              Text(error!, style: const TextStyle(color: Color(0xFFB3261E))),
+              _AuthAlert(error!, isError: true),
               const SizedBox(height: 12),
             ],
             const Text('Enter your email address to complete sign-in.'),
@@ -508,74 +747,6 @@ class _AccountScreenState extends State<AccountScreen> {
             (values['newPassword'] ?? values['password'])) {
       throw const ApiException('Passwords do not match.');
     }
-    if (mode == 'register') {
-      draft.addAll(values);
-      if (step == 0) {
-        await session.api.request(
-          '/api/onboarding/check-email',
-          method: 'POST',
-          body: values,
-          authenticated: false,
-        );
-      }
-      if (step < 3) {
-        if (mounted) setState(() => step++);
-        return;
-      }
-      final result = record(
-        await session.api.request(
-          '/api/onboarding/register',
-          method: 'POST',
-          authenticated: false,
-          body: {
-            'personal': {
-              for (final key in ['email', 'fullName', 'dateOfBirth', 'phone'])
-                key: draft[key],
-            },
-            'academic': {
-              'rollNumber': str(draft['email']).split('@').first,
-              'department': draft['department'],
-              'batchYear': draft['batchYear'],
-            },
-            'credentials': {
-              'password': draft['password'],
-              'confirmPassword': draft['confirmPassword'],
-            },
-            'interests': {
-              'hobbies': split(draft['hobbies'])
-                  .map((name) => {'name': name, 'proficiency': 'beginner'})
-                  .toList(),
-              'passions': split(draft['passions'])
-                  .map((name) => {'name': name, 'proficiency': 'exploring'})
-                  .toList(),
-            },
-            'achievements': [
-              if (str(draft['achievement']).isNotEmpty)
-                {'title': draft['achievement']},
-            ],
-            'familyContext': {
-              'details': draft['consent'] == true ? draft['family'] : '',
-              'consentGiven': draft['consent'] == true,
-            },
-          },
-        ),
-      );
-      draft.clear();
-      if (result['pendingVerification'] == true) {
-        if (mounted) {
-          setState(
-            () => message = str(
-              result['message'],
-              'Check your institutional email to verify your account.',
-            ),
-          );
-        }
-      } else {
-        await session.adopt(result);
-        if (mounted) Navigator.pop(context);
-      }
-      return;
-    }
     final endpoint = switch (mode) {
       'forgot' => '/api/auth/forgot-password',
       'reset' => '/api/auth/reset-password',
@@ -606,45 +777,10 @@ class _AccountScreenState extends State<AccountScreen> {
   Widget build(BuildContext context) {
     const code = FieldSpec(
       'token',
-      'Email verification or reset code',
+      'Verification or reset code',
       required: true,
     );
     final (title, button, fields) = switch (widget.mode) {
-      'register' => switch (step) {
-        0 => ('Institutional email', 'Continue', const [email]),
-        1 => (
-          'Your student details',
-          'Continue',
-          const [
-            FieldSpec('fullName', 'Full name', required: true, min: 2),
-            FieldSpec(
-              'dateOfBirth',
-              'Date of birth (YYYY-MM-DD)',
-              required: true,
-              type: TextInputType.datetime,
-            ),
-            FieldSpec('department', 'Department', required: true),
-            FieldSpec('batchYear', 'Batch year', required: true),
-            FieldSpec('phone', 'Phone number', type: TextInputType.phone),
-          ],
-        ),
-        2 => ('Create a password', 'Continue', const [password, confirmation]),
-        _ => (
-          'Interests and background',
-          'Create account',
-          const [
-            FieldSpec('hobbies', 'Hobbies, separated by commas'),
-            FieldSpec('passions', 'Passions, separated by commas'),
-            FieldSpec('achievement', 'Achievement'),
-            FieldSpec('family', 'Family context', lines: 3),
-            FieldSpec(
-              'consent',
-              'I consent to saving my family context',
-              toggle: true,
-            ),
-          ],
-        ),
-      },
       'forgot' => ('Reset your password', 'Send reset email', const [email]),
       'reset' => (
         'Choose a new password',
@@ -680,7 +816,6 @@ class _AccountScreenState extends State<AccountScreen> {
     };
     return Screen(
       title: title,
-      subtitle: widget.mode == 'register' ? 'Step ${step + 1} of 4' : null,
       children: [
         Surface(
           children: [
@@ -696,35 +831,25 @@ class _AccountScreenState extends State<AccountScreen> {
                 submit: submit,
               )
             else ...[
-              Text(message!),
-              if (widget.mode == 'forgot' || widget.mode == 'register')
+              Text(message!, textAlign: TextAlign.center),
+              if (widget.mode == 'forgot')
                 ActionRow([
                   OutlinedButton(
                     onPressed: () => openPage(
                       context,
-                      AccountScreen(
-                        widget.session,
-                        widget.mode == 'forgot' ? 'reset' : 'verify',
-                      ),
+                      AccountScreen(widget.session, 'reset'),
                     ),
-                    child: Text(
-                      widget.mode == 'forgot'
-                          ? 'Enter reset code'
-                          : 'Enter verification code',
-                    ),
+                    child: const Text('Enter reset code'),
                   ),
                 ]),
-              TextButton(
-                onPressed: () =>
-                    Navigator.of(context).popUntil((route) => route.isFirst),
-                child: const Text('Back to sign in'),
+              Center(
+                child: TextButton(
+                  onPressed: () =>
+                      Navigator.of(context).popUntil((route) => route.isFirst),
+                  child: const Text('Back to sign in'),
+                ),
               ),
             ],
-            if (widget.mode == 'register' && step > 0 && message == null)
-              TextButton(
-                onPressed: () => setState(() => step--),
-                child: const Text('Previous step'),
-              ),
             if (widget.requiredFlow)
               ActionButton('Sign out', widget.session.signOut),
           ],

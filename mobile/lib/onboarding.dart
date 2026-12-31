@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'api.dart';
@@ -95,9 +97,15 @@ class _AchievementItem {
 }
 
 class OnboardingFlow extends StatefulWidget {
-  const OnboardingFlow(this.session, {super.key, required this.onVerifyEmail});
+  const OnboardingFlow(
+    this.session, {
+    super.key,
+    required this.onVerifyEmail,
+    this.initialEmail,
+  });
   final Session session;
   final VoidCallback onVerifyEmail;
+  final String? initialEmail;
 
   @override
   State<OnboardingFlow> createState() => _OnboardingFlowState();
@@ -108,6 +116,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   bool busy = false;
   String? error;
   String? completedMessage;
+  String? resendMessage;
+  Timer? _resendTimer;
+  int _resendSeconds = 0;
+  bool _showInlineCode = true;
 
   final emailCtrl = TextEditingController();
   final nameCtrl = TextEditingController();
@@ -118,6 +130,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   final customHobbyCtrl = TextEditingController();
   final customPassionCtrl = TextEditingController();
   final familyCtrl = TextEditingController();
+  final verifyCodeCtrl = TextEditingController();
 
   String department = departments.first;
   String batchYear = batchYears.first;
@@ -130,6 +143,16 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   final List<_AchievementItem> achievements = [];
 
   @override
+  void initState() {
+    super.initState();
+    final prefilled = widget.initialEmail?.trim().toLowerCase() ?? '';
+    if (prefilled.isNotEmpty) {
+      emailCtrl.text = prefilled;
+      step = extractedRoll != null ? 1 : 0;
+    }
+  }
+
+  @override
   void dispose() {
     emailCtrl.dispose();
     nameCtrl.dispose();
@@ -140,7 +163,91 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     customHobbyCtrl.dispose();
     customPassionCtrl.dispose();
     familyCtrl.dispose();
+    verifyCodeCtrl.dispose();
+    _resendTimer?.cancel();
     super.dispose();
+  }
+
+  void _startResendCooldown() {
+    _resendTimer?.cancel();
+    setState(() => _resendSeconds = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendSeconds <= 1) {
+        timer.cancel();
+        setState(() => _resendSeconds = 0);
+      } else {
+        setState(() => _resendSeconds--);
+      }
+    });
+  }
+
+  Future<void> _resendVerification() async {
+    if (_resendSeconds > 0 || busy) return;
+    final targetEmail = emailCtrl.text.trim().toLowerCase();
+    if (targetEmail.isEmpty) return;
+    setState(() {
+      busy = true;
+      error = null;
+      resendMessage = null;
+    });
+    try {
+      await widget.session.api.request(
+        '/api/auth/email-link',
+        method: 'POST',
+        body: {'email': targetEmail},
+        authenticated: false,
+      );
+      if (mounted) {
+        setState(() => resendMessage = 'A fresh verification email was sent.');
+        _startResendCooldown();
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _verifyInlineCode() async {
+    final code = verifyCodeCtrl.text.trim();
+    if (code.isEmpty) {
+      setState(() => error = 'Enter the verification code from your email.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+      resendMessage = null;
+    });
+    try {
+      final result = record(
+        await widget.session.api.request(
+          '/api/onboarding/verify-email',
+          method: 'POST',
+          body: {'token': code},
+          authenticated: false,
+        ),
+      );
+      if (result['token'] != null) {
+        await widget.session.adopt(result);
+        if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      } else if (mounted) {
+        setState(
+          () => resendMessage = str(
+            result['message'],
+            'Email verified! You can now sign in.',
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   String? get extractedRoll {
@@ -374,11 +481,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       if (result['pendingVerification'] == true) {
         if (mounted) {
           setState(
-            () => completedMessage = str(
-              result['message'],
-              'Check your institutional email to verify your account.',
-            ),
+            () => completedMessage =
+                'We sent a verification link and code to ${emailCtrl.text.trim().toLowerCase()}. Open the link or enter the code below.',
           );
+          _startResendCooldown();
         }
       } else {
         await widget.session.adopt(result);
@@ -502,27 +608,115 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       'Interests & curiosities',
       'Milestones & review',
     ];
+    final c = pfColors(context);
     return Screen(
-      title: titles[step],
-      subtitle: 'Step ${step + 1} of 6',
+      title: completedMessage != null ? 'Verify your email' : titles[step],
+      subtitle: completedMessage != null
+          ? 'One quick step before you start'
+          : 'Step ${step + 1} of 6',
       children: [
-        LinearProgressIndicator(value: (step + 1) / 6),
-        const SizedBox(height: 16),
+        if (completedMessage == null) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(value: (step + 1) / 6, minHeight: 5),
+          ),
+          const SizedBox(height: 16),
+        ],
         Surface(
+          padding: const EdgeInsets.all(18),
           children: [
             if (completedMessage != null) ...[
-              Text(completedMessage!),
-              const SizedBox(height: 12),
-              ActionRow([
-                OutlinedButton(
-                  onPressed: widget.onVerifyEmail,
-                  child: const Text('Enter verification code'),
+              Center(
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: c.primaryContainer,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Icon(
+                    Icons.mark_email_read_outlined,
+                    size: 28,
+                    color: c.onPrimaryContainer,
+                  ),
                 ),
-              ]),
-              TextButton(
-                onPressed: () =>
-                    Navigator.of(context).popUntil((route) => route.isFirst),
-                child: const Text('Back to sign in'),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Check your inbox',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                completedMessage!,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: c.errorBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    error!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, color: c.error),
+                  ),
+                ),
+              ],
+              if (resendMessage != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: c.successBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    resendMessage!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, color: c.success),
+                  ),
+                ),
+              ],
+              if (_showInlineCode) ...[
+                const SizedBox(height: 16),
+                TextField(
+                  controller: verifyCodeCtrl,
+                  textAlign: TextAlign.center,
+                  decoration: const InputDecoration(
+                    labelText: 'Verification code',
+                    hintText: 'Paste code from email',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: busy ? null : _verifyInlineCode,
+                  child: Text(busy ? 'Verifying...' : 'Verify email'),
+                ),
+              ],
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.refresh_rounded, size: 17),
+                onPressed:
+                    (_resendSeconds > 0 || busy) ? null : _resendVerification,
+                label: Text(
+                  _resendSeconds > 0
+                      ? 'Resend email in ${_resendSeconds}s'
+                      : 'Resend verification email',
+                ),
+              ),
+              const SizedBox(height: 4),
+              Center(
+                child: TextButton(
+                  onPressed: () =>
+                      Navigator.of(context).popUntil((route) => route.isFirst),
+                  child: const Text('Back to sign in'),
+                ),
               ),
             ] else ...[
               if (error != null) ...[
@@ -555,8 +749,27 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 ),
                 if (extractedRoll != null) ...[
                   const SizedBox(height: 10),
-                  Chip(label: Text('Roll number: $extractedRoll')),
+                  Center(
+                    child: StatusBadge(
+                      'Roll number verified: $extractedRoll',
+                      tone: BadgeTone.success,
+                      icon: Icons.verified_outlined,
+                    ),
+                  ),
                 ],
+                const SizedBox(height: 10),
+                Center(
+                  child: TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _showInlineCode = true;
+                        completedMessage =
+                            'Enter the verification code sent to your institutional email.';
+                      });
+                    },
+                    child: const Text('Already have a verification code?'),
+                  ),
+                ),
               ] else if (step == 1) ...[
                 Chip(
                   label: Text('Roll number (locked): ${extractedRoll ?? ''}'),

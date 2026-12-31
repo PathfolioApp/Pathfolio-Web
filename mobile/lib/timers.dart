@@ -61,6 +61,34 @@ class TimerNotificationBridge {
       return false;
     }
   }
+
+  static Future<void> startLive({
+    required String title,
+    required String subtitle,
+    required DateTime endsAt,
+  }) async {
+    try {
+      await channel.invokeMethod<void>('startLive', {
+        'title': title,
+        'subtitle': subtitle,
+        'endsAtMs': endsAt.millisecondsSinceEpoch,
+      });
+    } on PlatformException {
+      // Safely ignore on unsupported devices.
+    } on MissingPluginException {
+      // Ignore in widget tests and web.
+    }
+  }
+
+  static Future<void> stopLive() async {
+    try {
+      await channel.invokeMethod<void>('stopLive');
+    } on PlatformException {
+      // Safely ignore on unsupported devices.
+    } on MissingPluginException {
+      // Ignore in widget tests and web.
+    }
+  }
 }
 
 class DeadlineReminder {
@@ -266,6 +294,13 @@ class TimerController extends ChangeNotifier {
             triggerAt: _endsAt!,
           ),
         );
+        unawaited(
+          TimerNotificationBridge.startLive(
+            title: mode,
+            subtitle: 'Timer running · tap to return',
+            endsAt: _endsAt!,
+          ),
+        );
       }
     }
     notifyListeners();
@@ -285,6 +320,13 @@ class TimerController extends ChangeNotifier {
           triggerAt: _endsAt!,
         ),
       );
+      unawaited(
+        TimerNotificationBridge.startLive(
+          title: mode,
+          subtitle: 'Timer running · tap to return',
+          endsAt: _endsAt!,
+        ),
+      );
     }
     _ensureTicker();
     notifyListeners();
@@ -298,6 +340,7 @@ class TimerController extends ChangeNotifier {
     _ticker?.cancel();
     _ticker = null;
     unawaited(TimerNotificationBridge.cancel(_focusNotifyId));
+    unawaited(TimerNotificationBridge.stopLive());
     notifyListeners();
   }
 
@@ -324,6 +367,7 @@ class TimerController extends ChangeNotifier {
         );
         if (logs.length > 30) logs = logs.sublist(0, 30);
         unawaited(_persistLogs());
+        unawaited(TimerNotificationBridge.stopLive());
         unawaited(HapticFeedback.mediumImpact());
         onFocusCompleted?.call();
       }

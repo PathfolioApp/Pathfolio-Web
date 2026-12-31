@@ -5,6 +5,7 @@ const audit = require('../../shared/auditLog.service');
 const bus = require('../../shared/notificationBus');
 const log = require('../../shared/logger');
 
+const ALLOWED_REACTIONS = ['👍', '🎉', '❤️', '🔥', '👏'];
 const parse = value => typeof value === 'string' ? JSON.parse(value) : value;
 const clean = value => typeof value === 'string' ? value.trim() : '';
 function invalid(message, statusCode = 400) { throw Object.assign(new Error(message), { statusCode }); }
@@ -23,8 +24,11 @@ function iso(value, field, fallback = null) {
 }
 
 class Announcements {
+  ALLOWED_REACTIONS = ALLOWED_REACTIONS;
   records = new Map();
   reads = new Map();
+  reactions = new Map(); // announcementId -> Map(studentId -> Set(emoji))
+  comments = new Map();  // announcementId -> Array(comment)
   delivered = new Set();
   get pool() { return students.pool; }
 
@@ -40,6 +44,20 @@ class Announcements {
       PRIMARY KEY (student_id,announcement_id), FOREIGN KEY (announcement_id) REFERENCES announcements(id) ON DELETE CASCADE,
       FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
     )`);
+    await this.pool.query(`CREATE TABLE IF NOT EXISTS announcement_reactions (
+      announcement_id CHAR(36) NOT NULL, student_id CHAR(36) NOT NULL, emoji VARCHAR(16) NOT NULL,
+      created_at DATETIME NOT NULL,
+      PRIMARY KEY (announcement_id, student_id, emoji),
+      FOREIGN KEY (announcement_id) REFERENCES announcements(id) ON DELETE CASCADE,
+      FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    )`);
+    await this.pool.query(`CREATE TABLE IF NOT EXISTS announcement_comments (
+      id CHAR(36) PRIMARY KEY, announcement_id CHAR(36) NOT NULL, student_id CHAR(36) NOT NULL,
+      author_name VARCHAR(120) NOT NULL, body TEXT NOT NULL, created_at DATETIME(3) NOT NULL,
+      INDEX idx_announcement_comments_ann (announcement_id, created_at),
+      FOREIGN KEY (announcement_id) REFERENCES announcements(id) ON DELETE CASCADE,
+      FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    )`);
   }
 
   async get(id) {
@@ -48,6 +66,73 @@ class Announcements {
       return parse(rows[0]?.data);
     }
     return this.records.get(id);
+  }
+
+  async _ensureVisible(student, id) {
+    const item = await this.get(id);
+    if (!item || !existsAt(item, Date.now()) || !audienceMatches(item.audience, student)) {
+      invalid('Announcement not found.', 404);
+    }
+    return item;
+  }
+
+  async _reactionSummary(announcementIds, studentId) {
+    const countsByAnn = new Map();
+    const mineByAnn = new Map();
+    if (!announcementIds.length) return { countsByAnn, mineByAnn };
+    if (this.pool) {
+      const placeholders = announcementIds.map(() => '?').join(',');
+      const [rows] = await this.pool.execute(
+        `SELECT announcement_id, emoji, COUNT(*) AS cnt,
+         SUM(CASE WHEN student_id=? THEN 1 ELSE 0 END) AS mine
+         FROM announcement_reactions
+         WHERE announcement_id IN (${placeholders})
+         GROUP BY announcement_id, emoji`,
+        [studentId, ...announcementIds]
+      );
+      for (const row of rows) {
+        if (!countsByAnn.has(row.announcement_id)) countsByAnn.set(row.announcement_id, {});
+        if (!mineByAnn.has(row.announcement_id)) mineByAnn.set(row.announcement_id, []);
+        countsByAnn.get(row.announcement_id)[row.emoji] = Number(row.cnt);
+        if (Number(row.mine) > 0) mineByAnn.get(row.announcement_id).push(row.emoji);
+      }
+      return { countsByAnn, mineByAnn };
+    }
+    for (const annId of announcementIds) {
+      const map = this.reactions.get(annId);
+      const counts = {};
+      const mine = [];
+      if (map) {
+        for (const [sid, set] of map.entries()) {
+          for (const emoji of set) {
+            counts[emoji] = (counts[emoji] || 0) + 1;
+            if (sid === studentId) mine.push(emoji);
+          }
+        }
+      }
+      countsByAnn.set(annId, counts);
+      mineByAnn.set(annId, mine);
+    }
+    return { countsByAnn, mineByAnn };
+  }
+
+  async _commentCounts(announcementIds) {
+    const map = new Map();
+    if (!announcementIds.length) return map;
+    if (this.pool) {
+      const placeholders = announcementIds.map(() => '?').join(',');
+      const [rows] = await this.pool.execute(
+        `SELECT announcement_id, COUNT(*) AS cnt FROM announcement_comments
+         WHERE announcement_id IN (${placeholders}) GROUP BY announcement_id`,
+        announcementIds
+      );
+      for (const row of rows) map.set(row.announcement_id, Number(row.cnt));
+      return map;
+    }
+    for (const annId of announcementIds) {
+      map.set(annId, (this.comments.get(annId) || []).length);
+    }
+    return map;
   }
 
   async save(actor, id, input) {
@@ -115,19 +200,151 @@ class Announcements {
       const seen = this.reads.get(student.id);
       entries = [...this.records.values()].filter(item => existsAt(item, now)).map(item => ({ ...item, read: Boolean(seen?.has(item.id)) }));
     }
-    const items = entries.filter(item => audienceMatches(item.audience, student))
-      .map(({ audience, archived, ...item }) => item).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.publishAt.localeCompare(a.publishAt));
-    return { items, unreadCount: items.filter(item => !item.read).length };
+    const visible = entries.filter(item => audienceMatches(item.audience, student))
+      .map(({ audience, archived, ...item }) => item)
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.publishAt.localeCompare(a.publishAt));
+    const ids = visible.map(item => item.id);
+    const [{ countsByAnn, mineByAnn }, commentCounts] = await Promise.all([
+      this._reactionSummary(ids, student.id),
+      this._commentCounts(ids)
+    ]);
+    const items = visible.map(item => ({
+      ...item,
+      reactionCounts: countsByAnn.get(item.id) || {},
+      myReactions: mineByAnn.get(item.id) || [],
+      commentCount: commentCounts.get(item.id) || 0,
+      allowedReactions: ALLOWED_REACTIONS
+    }));
+    return { items, unreadCount: items.filter(item => !item.read).length, allowedReactions: ALLOWED_REACTIONS };
   }
 
   async markRead(student, id) {
-    const item = await this.get(id);
-    if (!item || !existsAt(item, Date.now()) || !audienceMatches(item.audience, student)) invalid('Announcement not found.', 404);
+    await this._ensureVisible(student, id);
     if (this.pool) await this.pool.execute('INSERT IGNORE INTO announcement_reads (announcement_id,student_id,read_at) VALUES (?,?,NOW())', [id, student.id]);
     else {
       if (!this.reads.has(student.id)) this.reads.set(student.id, new Set());
       this.reads.get(student.id).add(id);
     }
+  }
+
+  async toggleReaction(student, id, emoji) {
+    await this._ensureVisible(student, id);
+    const chosen = clean(emoji);
+    if (!ALLOWED_REACTIONS.includes(chosen)) invalid('Choose one of the allowed reactions.');
+    if (this.pool) {
+      const [existing] = await this.pool.execute(
+        'SELECT 1 FROM announcement_reactions WHERE announcement_id=? AND student_id=? AND emoji=?',
+        [id, student.id, chosen]
+      );
+      if (existing.length) {
+        await this.pool.execute(
+          'DELETE FROM announcement_reactions WHERE announcement_id=? AND student_id=? AND emoji=?',
+          [id, student.id, chosen]
+        );
+      } else {
+        await this.pool.execute(
+          'INSERT INTO announcement_reactions (announcement_id,student_id,emoji,created_at) VALUES (?,?,?,NOW())',
+          [id, student.id, chosen]
+        );
+      }
+    } else {
+      if (!this.reactions.has(id)) this.reactions.set(id, new Map());
+      const byStudent = this.reactions.get(id);
+      if (!byStudent.has(student.id)) byStudent.set(student.id, new Set());
+      const set = byStudent.get(student.id);
+      if (set.has(chosen)) set.delete(chosen);
+      else set.add(chosen);
+    }
+    const { countsByAnn, mineByAnn } = await this._reactionSummary([id], student.id);
+    return {
+      reactionCounts: countsByAnn.get(id) || {},
+      myReactions: mineByAnn.get(id) || []
+    };
+  }
+
+  async listComments(student, id) {
+    await this._ensureVisible(student, id);
+    if (this.pool) {
+      const [rows] = await this.pool.execute(
+        `SELECT id, announcement_id AS announcementId, student_id AS studentId,
+         author_name AS authorName, body, created_at AS createdAt
+         FROM announcement_comments
+         WHERE announcement_id=?
+         ORDER BY created_at ASC LIMIT 200`,
+        [id]
+      );
+      return rows.map(row => ({
+        id: row.id,
+        announcementId: row.announcementId,
+        authorName: row.authorName,
+        body: row.body,
+        createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
+        canDelete: row.studentId === student.id || student.isAdmin === true
+      }));
+    }
+    return (this.comments.get(id) || []).map(c => ({
+      id: c.id,
+      announcementId: c.announcementId,
+      authorName: c.authorName,
+      body: c.body,
+      createdAt: c.createdAt,
+      canDelete: c.studentId === student.id || student.isAdmin === true
+    }));
+  }
+
+  async addComment(student, id, bodyInput) {
+    await this._ensureVisible(student, id);
+    const body = clean(bodyInput);
+    if (!body || body.length > 500) invalid('Comment must be between 1 and 500 characters.');
+    const authorName = clean(student.personal?.fullName) || 'Student';
+    const comment = {
+      id: crypto.randomUUID(),
+      announcementId: id,
+      studentId: student.id,
+      authorName: authorName.slice(0, 120),
+      body,
+      createdAt: new Date().toISOString()
+    };
+    if (this.pool) {
+      await this.pool.execute(
+        'INSERT INTO announcement_comments (id,announcement_id,student_id,author_name,body,created_at) VALUES (?,?,?,?,?,?)',
+        [comment.id, comment.announcementId, comment.studentId, comment.authorName, comment.body, new Date(comment.createdAt)]
+      );
+    } else {
+      if (!this.comments.has(id)) this.comments.set(id, []);
+      this.comments.get(id).push(comment);
+    }
+    return {
+      id: comment.id,
+      announcementId: comment.announcementId,
+      authorName: comment.authorName,
+      body: comment.body,
+      createdAt: comment.createdAt,
+      canDelete: true
+    };
+  }
+
+  async deleteComment(student, announcementId, commentId) {
+    await this._ensureVisible(student, announcementId);
+    if (this.pool) {
+      const [rows] = await this.pool.execute(
+        'SELECT student_id FROM announcement_comments WHERE id=? AND announcement_id=?',
+        [commentId, announcementId]
+      );
+      if (!rows.length) invalid('Comment not found.', 404);
+      if (rows[0].student_id !== student.id && student.isAdmin !== true) {
+        invalid('You can only delete your own comments.', 403);
+      }
+      await this.pool.execute('DELETE FROM announcement_comments WHERE id=? AND announcement_id=?', [commentId, announcementId]);
+      return;
+    }
+    const list = this.comments.get(announcementId) || [];
+    const index = list.findIndex(c => c.id === commentId);
+    if (index === -1) invalid('Comment not found.', 404);
+    if (list[index].studentId !== student.id && student.isAdmin !== true) {
+      invalid('You can only delete your own comments.', 403);
+    }
+    list.splice(index, 1);
   }
 
   async publishDue() {
@@ -148,26 +365,36 @@ class Announcements {
   }
 
   async deliver(id) {
-    const notification = { title: 'Campus update', message: 'A new update is available in Announcements.', type: 'announcement' };
+    const buildNotification = record => ({
+      title: record?.title ? clean(record.title).slice(0, 120) : 'Campus update',
+      message: record?.body ? clean(record.body).slice(0, 160) : 'A new update is available in Announcements.',
+      type: 'announcement'
+    });
     if (!this.pool) {
       const record = this.records.get(id);
       if (!record || !existsAt(record, Date.now()) || this.delivered.has(id)) return;
       this.delivered.add(id);
+      const notification = buildNotification(record);
       const recipients = [...students.students.values()].filter(student => !student.blocked && audienceMatches(record.audience, student));
       for (let index = 0; index < recipients.length; index += 250) {
-        await Promise.all(recipients.slice(index, index + 250).map(student => students.createNotification(student.id, notification)));
+        const batch = recipients.slice(index, index + 250);
+        await Promise.all(batch.map(student => students.createNotification(student.id, notification)));
+        for (const student of batch) bus.emit(student.id, notification);
       }
       return;
     }
 
     const connection = await this.pool.getConnection();
     const recipients = [];
+    let notification = buildNotification(null);
     try {
       await connection.beginTransaction();
       const [[row]] = await connection.execute(`SELECT data FROM announcements WHERE id=? AND notified_at IS NULL AND archived=FALSE
         AND publish_at<=NOW(3) AND (expires_at IS NULL OR expires_at>NOW(3)) FOR UPDATE`, [id]);
       if (row) {
-        const { audience } = parse(row.data);
+        const data = parse(row.data);
+        const { audience } = data;
+        notification = buildNotification(data);
         const filters = [];
         const params = [];
         for (const [column, values] of [

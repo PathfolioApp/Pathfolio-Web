@@ -53,8 +53,12 @@ PathfolioApi _mockApi() => PathfolioApi(
             {
               'id': 'a1',
               'title': 'Infosys Pre-Placement Talk',
-              'body': 'Auditorium Hall 2 at 10:30 AM. Carry your ID card.',
+              'body': 'Auditorium Hall 2 at 10:30 AM. Carry your ID card and printed resume.',
+              'type': 'announcement',
               'publishAt': '2026-12-30T09:00:00Z',
+              'reactionCounts': {'👍': 14, '🔥': 6},
+              'myReactions': ['👍'],
+              'commentCount': 3,
             },
             {
               'id': 'a2',
@@ -209,7 +213,11 @@ PathfolioApi _mockApi() => PathfolioApi(
       default:
         payload = {};
     }
-    return http.Response(jsonEncode(payload), 200);
+    return http.Response.bytes(
+      utf8.encode(jsonEncode(payload)),
+      200,
+      headers: const {'content-type': 'application/json; charset=utf-8'},
+    );
   }),
 );
 
@@ -436,6 +444,7 @@ void main() {
     }
 
     await captureSignedOut('mobile-signin.png', ThemeMode.light);
+    await captureSignedOut('mobile-signin-dark.png', ThemeMode.dark);
     await captureTab('mobile-dashboard.png', 0, ThemeMode.light);
     await captureTab('mobile-placements.png', 1, ThemeMode.light);
     await captureTab('mobile-resumes.png', 2, ThemeMode.light);

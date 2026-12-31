@@ -1,11 +1,31 @@
 ﻿.pf-announcements { max-width: 860px; margin: 0 auto; display: grid; gap: 1rem; }
 .pf-announcement-filters, .pf-announcement-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .pf-announcement-filters [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 1px; }
-.pf-announcement { padding: 1rem 1.2rem; border: 1px solid var(--border-subtle, #dce1da); border-radius: .7rem; background: var(--surface, #fff); scroll-margin-top: 5rem; }
+.pf-announcement { padding: 1rem 1.2rem; border: 1px solid var(--border-subtle, #dce1da); border-radius: .7rem; background: var(--surface, #fff); scroll-margin-top: 5rem; display: grid; gap: .6rem; }
 .pf-announcement:target { outline: 2px solid var(--text-secondary); }
 .pf-announcement-meta { color: var(--text-secondary); font-size: .85rem; }
 .pf-announcement-meta span { display: inline-flex; align-items: center; gap: .2rem; }
-.pf-announcement-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pf-announcement-body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.pf-announcement-reactions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .25rem; }
+.pf-react-pill { display: inline-flex; align-items: center; gap: .3rem; border: 1px solid var(--border-subtle, #dce1da); background: var(--bg-subtle, #f3efe7); color: var(--text-primary, #18201c); border-radius: 999px; padding: .28rem .65rem; font-size: .88rem; cursor: pointer; transition: all 140ms ease; }
+.pf-react-pill:hover { border-color: var(--color-primary, #264e36); }
+.pf-react-pill.active { background: var(--color-primary-light, #ebf3ed); border-color: var(--color-primary, #264e36); font-weight: 600; }
+.pf-react-pill small { font-size: .78rem; color: var(--text-secondary, #48544f); }
+.pf-announcement-comments { border-top: 1px solid var(--border-subtle, #e8e3d8); padding-top: .55rem; }
+.pf-comment-toggle { display: inline-flex; align-items: center; gap: .4rem; background: transparent; border: none; color: var(--text-secondary, #48544f); font-size: .85rem; font-weight: 600; cursor: pointer; padding: .2rem 0; }
+.pf-comment-toggle:hover { color: var(--color-primary, #264e36); }
+.pf-comments-panel { margin-top: .6rem; display: grid; gap: .6rem; }
+.pf-comment-list { display: grid; gap: .45rem; }
+.pf-comment-item { padding: .55rem .75rem; border-radius: .5rem; background: var(--bg-subtle, #f3efe7); font-size: .88rem; }
+.pf-comment-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .15rem; }
+.pf-comment-head small { color: var(--text-muted, #5f6b65); font-size: .76rem; }
+.pf-comment-del { margin-left: auto; background: transparent; border: none; color: var(--text-muted, #5f6b65); cursor: pointer; padding: .15rem; }
+.pf-comment-del:hover { color: #a83232; }
+.pf-comment-item p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pf-comment-form { display: flex; gap: .5rem; }
+.pf-comment-form input { flex: 1; padding: .48rem .75rem; border: 1px solid var(--border-medium, #d8d2c4); border-radius: .5rem; font: inherit; font-size: .88rem; }
+.pf-comment-muted { margin: 0; font-size: .84rem; color: var(--text-muted, #5f6b65); }
+.pf-comment-error { margin: 0; font-size: .84rem; color: #a83232; }
 .pf-announcement-preview { margin-bottom: 1rem; }
 .pf-announcement-preview > a { display: grid; gap: .2rem; padding: .55rem 0; text-decoration: none; }
 .pf-announcement-preview > a:hover strong { text-decoration: underline; }
