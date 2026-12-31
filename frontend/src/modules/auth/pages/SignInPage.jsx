@@ -88,7 +88,7 @@ export function SignInPage() {
     setError('');
     try {
       webLog.auth.info('Starting Google Sign-In popup.');
-      const idToken = await signInWithGoogle();
+      const idToken = await signInWithGoogle(portal === 'student' ? { hostedDomain: 'kiit.ac.in' } : {});
       const student = await loginWithFirebase(idToken);
       webLog.auth.info('Google Sign-In succeeded.');
       navigate(homeFor(student));

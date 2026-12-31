@@ -7,6 +7,7 @@ const { wrapRouter } = require('./shared/asyncHandler');
 const log = require('./shared/logger');
 const apiKeyAuth = require('./shared/apiKeyAuth');
 const { originAllowed, checkCookieOrigin } = require('./shared/requestOrigins');
+const firebaseAuthProxy = require('./modules/auth/firebaseAuthProxy');
 
 // Domain modules, each owns its routes, controllers, services, and data access.
 const onboardingRoutes = require('./modules/onboarding/onboarding.routes');
@@ -124,6 +125,7 @@ app.use('/api/recruiter/recruitment', recruiterRecruitmentRoutes);
 app.use('/api/recruiter/recruitment', recruiterHistoryRoutes);
 app.use('/api/opportunities', opportunityRoutes);
 app.use('/api/announcements', announcementRoutes);
+app.use('/__/auth', firebaseAuthProxy);
 
 // 404 Handler for undefined API routes
 app.use((req, res) => {

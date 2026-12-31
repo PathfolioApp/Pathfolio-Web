@@ -74,6 +74,7 @@ class MainActivity : FlutterActivity() {
                             val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                                 .requestIdToken(getString(clientIdRes))
                                 .requestEmail()
+                                .setHostedDomain("kiit.ac.in")
                                 .build()
                             GoogleSignIn.getClient(this, gso).signOut()
                         }
@@ -166,6 +167,7 @@ class MainActivity : FlutterActivity() {
         val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestIdToken(getString(clientIdRes))
             .requestEmail()
+            .setHostedDomain("kiit.ac.in")
             .build()
         pendingGoogleSignIn = result
         @Suppress("DEPRECATION")

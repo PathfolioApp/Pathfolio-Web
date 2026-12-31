@@ -32,10 +32,12 @@ function getFirebaseAuth() {
   return getAuth(app);
 }
 
-export async function signInWithGoogle() {
+export async function signInWithGoogle({ hostedDomain } = {}) {
   const auth = getFirebaseAuth();
   const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
+  const params = { prompt: 'select_account' };
+  if (hostedDomain) params.hd = hostedDomain;
+  provider.setCustomParameters(params);
   const credential = await signInWithPopup(auth, provider);
   return credential.user.getIdToken(true);
 }
