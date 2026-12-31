@@ -12,7 +12,7 @@ function factsFor(student) {
   return {
     name: text(student.personal?.fullName) || 'This student',
     department: text(student.academic?.department), batchYear: text(student.academic?.batchYear, 30),
-    cgpa: student.academic?.cgpa !== '' && student.academic?.cgpa != null && Number.isFinite(Number(student.academic.cgpa)) && Number(student.academic.cgpa) >= 0 && Number(student.academic.cgpa) <= 10 ? Number(student.academic.cgpa) : null,
+    cgpa: student.academic?.cgpa != null && String(student.academic.cgpa).trim() !== '' && Number.isFinite(Number(student.academic.cgpa)) && Number(student.academic.cgpa) >= 0 && Number(student.academic.cgpa) <= 10 ? Number(student.academic.cgpa) : null,
     passions: labels(student.interests?.passions), hobbies: labels(student.interests?.hobbies),
     counts: { projects: allProjects.length, achievements: allAchievements.length, internships: allInternships.length },
     projects: allProjects.sort(byDate).slice(0, 10).map(p => ({ name: text(p.projectName), type: text(p.projectType, 60), technologies: labels(p.technologies, 8), description: text(p.description, 200), ongoing: Boolean(p.currentlyWorking), start: text(p.startDate, 10), end: text(p.endDate, 10) })),

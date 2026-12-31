@@ -68,14 +68,22 @@ const checkEligibility = (student, job, upgradeCheck = null) => {
     }
   }
 
-  // Department Restriction
-  if (criteria.allowedDepartments?.length && (!(student.academic?.department || '').trim() || !criteria.allowedDepartments.some(dept => (student.academic?.department || '').toLowerCase().includes(dept.toLowerCase()) || dept.toLowerCase().includes((student.academic?.department || '').toLowerCase())))) {
-    issues.push(`department restriction (${criteria.allowedDepartments.join(', ')})`);
+  // Department Restriction (exact token match so "EE" never matches "CSE" or "Mechanical Engineering")
+  if (criteria.allowedDepartments?.length) {
+    const studentDept = (student.academic?.department || '').trim().toLowerCase();
+    const matches = studentDept && criteria.allowedDepartments.some(dept => {
+      const target = String(dept || '').trim().toLowerCase();
+      return target && (studentDept === target || studentDept.split(/[\s,/&-]+/).includes(target));
+    });
+    if (!matches) issues.push(`department restriction (${criteria.allowedDepartments.join(', ')})`);
   }
 
-  // Batch Restriction
-  if (criteria.allowedBatches?.length && !criteria.allowedBatches.some(batch => String(student.academic?.batchYear || '').includes(batch))) {
-    issues.push(`batch restriction (${criteria.allowedBatches.join(', ')})`);
+  // Batch Restriction (exact year/token match so "202" never matches "2026")
+  if (criteria.allowedBatches?.length) {
+    const studentBatch = String(student.academic?.batchYear || '').trim().toLowerCase();
+    if (!criteria.allowedBatches.some(batch => String(batch || '').trim().toLowerCase() === studentBatch)) {
+      issues.push(`batch restriction (${criteria.allowedBatches.join(', ')})`);
+    }
   }
 
   // Placement Upgrade Policy Check
@@ -86,11 +94,34 @@ const checkEligibility = (student, job, upgradeCheck = null) => {
   return issues;
 };
 
-const JOB_STATUSES = ['draft', 'pending_approval', 'approved', 'rejected', 'published', 'closed'];
-
 async function notifyAdminsOfSubmission(job) {
   const students = await studentStore.listStudents();
   await Promise.all(students.filter(student => student.isAdmin).map(admin => studentStore.createNotification(admin.id, { title: 'Job awaiting approval', message: `${job.companyName || 'A recruiter'} submitted "${job.title}" for review.`, type: 'job' })));
+}
+
+function normalizeEligibility(raw) {
+  const toNum = val => (val === undefined || val === null || val === '' || !Number.isFinite(Number(val))) ? null : Number(val);
+  return {
+    minCgpa: toNum(raw?.minCgpa),
+    minTenthPercentage: toNum(raw?.minTenthPercentage),
+    minTwelfthPercentage: toNum(raw?.minTwelfthPercentage),
+    allowedDepartments: Array.isArray(raw?.allowedDepartments) ? raw.allowedDepartments.map(clean).filter(Boolean).slice(0, 15) : [],
+    allowedBatches: Array.isArray(raw?.allowedBatches) ? raw.allowedBatches.map(clean).filter(Boolean).slice(0, 10) : [],
+    maxActiveBacklogs: toNum(raw?.maxActiveBacklogs),
+    maxHistoricalBacklogs: toNum(raw?.maxHistoricalBacklogs),
+    maxGapYears: toNum(raw?.maxGapYears)
+  };
+}
+
+function safeOptionalHttpUrl(raw) {
+  const value = clean(raw);
+  if (!value) return '';
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.toString() : '';
+  } catch {
+    return '';
+  }
 }
 
 class AdminContentService {
@@ -118,7 +149,33 @@ class AdminContentService {
     if (existing) return existing;
     return store.saveCompany({ name, slug, website: '', description: '', logoUrl: '', logoPublicId: '', status: 'active', createdBy: adminId });
   }
-  async createJob(input, adminId, { enforceAudience = false, actorIsRecruiter = false } = {}) { missing(input.companyId || input.companyName, 'Company'); missing(input.title, 'Job title'); missing(input.description, 'Job description'); const company = await this.resolveCompany(input, adminId); return store.saveJobPost({ companyId: company.id, title: clean(input.title), description: clean(input.description), location: clean(input.location), employmentType: clean(input.employmentType), applicationUrl: clean(input.applicationUrl), workMode: clean(input.workMode), salaryMin: input.salaryMin === undefined ? null : Number(input.salaryMin) || null, salaryMax: input.salaryMax === undefined ? null : Number(input.salaryMax) || null, salaryCurrency: clean(input.salaryCurrency) || 'INR', requiredSkills: Array.isArray(input.requiredSkills) ? [...new Set(input.requiredSkills.map(clean).filter(Boolean))].slice(0, 25) : [], eligibility: { minCgpa: input.eligibility?.minCgpa === undefined || input.eligibility?.minCgpa === null || input.eligibility?.minCgpa === '' ? null : Number(input.eligibility.minCgpa), minTenthPercentage: input.eligibility?.minTenthPercentage === undefined || input.eligibility?.minTenthPercentage === null || input.eligibility?.minTenthPercentage === '' ? null : Number(input.eligibility.minTenthPercentage), minTwelfthPercentage: input.eligibility?.minTwelfthPercentage === undefined || input.eligibility?.minTwelfthPercentage === null || input.eligibility?.minTwelfthPercentage === '' ? null : Number(input.eligibility.minTwelfthPercentage), allowedDepartments: Array.isArray(input.eligibility?.allowedDepartments) ? input.eligibility.allowedDepartments.map(clean).filter(Boolean).slice(0, 15) : [], allowedBatches: Array.isArray(input.eligibility?.allowedBatches) ? input.eligibility.allowedBatches.map(clean).filter(Boolean).slice(0, 10) : [], maxActiveBacklogs: input.eligibility?.maxActiveBacklogs === undefined || input.eligibility?.maxActiveBacklogs === '' ? null : Number(input.eligibility.maxActiveBacklogs) }, applicationDeadline: clean(input.applicationDeadline) || null, attachments: normalizeAttachments(input.attachments), applicationForm: normalizeForm(input.applicationForm), audience: enforceAudience ? { type: 'all' } : (input.audience || { type: 'all' }), status: 'draft', createdBy: adminId }); }
+  async createJob(input, adminId, { enforceAudience = false } = {}) {
+    missing(input.companyId || input.companyName, 'Company');
+    missing(input.title, 'Job title');
+    missing(input.description, 'Job description');
+    const company = await this.resolveCompany(input, adminId);
+    const toSal = v => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v))) ? null : Number(v);
+    return store.saveJobPost({
+      companyId: company.id,
+      title: clean(input.title),
+      description: clean(input.description),
+      location: clean(input.location),
+      employmentType: clean(input.employmentType),
+      applicationUrl: safeOptionalHttpUrl(input.applicationUrl),
+      workMode: clean(input.workMode),
+      salaryMin: toSal(input.salaryMin),
+      salaryMax: toSal(input.salaryMax),
+      salaryCurrency: clean(input.salaryCurrency) || 'INR',
+      requiredSkills: Array.isArray(input.requiredSkills) ? [...new Set(input.requiredSkills.map(clean).filter(Boolean))].slice(0, 25) : [],
+      eligibility: normalizeEligibility(input.eligibility),
+      applicationDeadline: clean(input.applicationDeadline) || null,
+      attachments: normalizeAttachments(input.attachments),
+      applicationForm: normalizeForm(input.applicationForm),
+      audience: enforceAudience ? { type: 'all' } : (input.audience || { type: 'all' }),
+      status: 'draft',
+      createdBy: adminId
+    });
+  }
   /**
    * Edit a job post. Allowed for every status (draft, pending_approval,
    * approved, published, closed, rejected): the placement team may need to fix
@@ -142,20 +199,13 @@ class AdminContentService {
       description,
       location: input.location === undefined ? existing.location : clean(input.location),
       employmentType: input.employmentType === undefined ? existing.employmentType : clean(input.employmentType),
-      applicationUrl: input.applicationUrl === undefined ? existing.applicationUrl : clean(input.applicationUrl),
+      applicationUrl: input.applicationUrl === undefined ? existing.applicationUrl : safeOptionalHttpUrl(input.applicationUrl),
       workMode: input.workMode === undefined ? existing.workMode : clean(input.workMode),
-      salaryMin: input.salaryMin === undefined ? existing.salaryMin : Number(input.salaryMin) || null,
-      salaryMax: input.salaryMax === undefined ? existing.salaryMax : Number(input.salaryMax) || null,
+      salaryMin: input.salaryMin === undefined ? existing.salaryMin : (input.salaryMin === null || input.salaryMin === '' || !Number.isFinite(Number(input.salaryMin)) ? null : Number(input.salaryMin)),
+      salaryMax: input.salaryMax === undefined ? existing.salaryMax : (input.salaryMax === null || input.salaryMax === '' || !Number.isFinite(Number(input.salaryMax)) ? null : Number(input.salaryMax)),
       salaryCurrency: input.salaryCurrency === undefined ? existing.salaryCurrency : clean(input.salaryCurrency) || 'INR',
       requiredSkills: input.requiredSkills === undefined ? existing.requiredSkills : [...new Set(input.requiredSkills.map(clean).filter(Boolean))].slice(0, 25),
-      eligibility: input.eligibility === undefined ? existing.eligibility : {
-        minCgpa: input.eligibility?.minCgpa === undefined || input.eligibility?.minCgpa === null || input.eligibility?.minCgpa === '' ? null : Number(input.eligibility.minCgpa),
-        minTenthPercentage: input.eligibility?.minTenthPercentage === undefined || input.eligibility?.minTenthPercentage === null || input.eligibility?.minTenthPercentage === '' ? null : Number(input.eligibility.minTenthPercentage),
-        minTwelfthPercentage: input.eligibility?.minTwelfthPercentage === undefined || input.eligibility?.minTwelfthPercentage === null || input.eligibility?.minTwelfthPercentage === '' ? null : Number(input.eligibility.minTwelfthPercentage),
-        allowedDepartments: Array.isArray(input.eligibility?.allowedDepartments) ? input.eligibility.allowedDepartments.map(clean).filter(Boolean).slice(0, 15) : [],
-        allowedBatches: Array.isArray(input.eligibility?.allowedBatches) ? input.eligibility.allowedBatches.map(clean).filter(Boolean).slice(0, 10) : [],
-        maxActiveBacklogs: input.eligibility?.maxActiveBacklogs === undefined || input.eligibility?.maxActiveBacklogs === '' ? null : Number(input.eligibility.maxActiveBacklogs)
-      },
+      eligibility: input.eligibility === undefined ? existing.eligibility : normalizeEligibility(input.eligibility),
       applicationDeadline: input.applicationDeadline === undefined ? existing.applicationDeadline : clean(input.applicationDeadline) || null,
       attachments: input.attachments === undefined ? existing.attachments : normalizeAttachments(input.attachments),
       applicationForm: input.applicationForm === undefined ? existing.applicationForm : normalizeForm(input.applicationForm),
@@ -184,8 +234,27 @@ class AdminContentService {
     });
     return saved;
   }
-  async publishJob(id, adminId) { const existing = await store.getJobPost(id); if (!existing) throw notFound('Job post'); if (!['published', 'approved', 'draft'].includes(existing.status)) throw new Error('Only draft or approved jobs can be published by an administrator.'); missing(existing.title, 'Job title'); missing(existing.description, 'Job description'); const company = await store.getCompany(existing.companyId); if (!company || company.status === 'archived') throw notFound('Company'); const published = await store.saveJobPost({ ...existing, status: 'published', publishedAt: new Date().toISOString() });
-    if (existing.status !== 'published') { await auditLog.record({ actorId: adminId, action: 'job.publish', entityType: 'job_post', entityId: published.id, entityLabel: published.title, detail: `Published to students (${published.companyName || existing.companyName || 'company'}).` }); } const students = (await studentStore.listStudents()).filter(student => !student.isAdmin && !student.isRecruiter && !['admin', 'recruiter'].includes(student.rolePortal)); await Promise.all(students.map(student => studentStore.createNotification(student.id, { title: `New opportunity: ${published.title}`, message: `${published.companyName} has published a new opportunity.`, type: 'opportunity' }))); return published; }
+  async publishJob(id, adminId) {
+    const existing = await store.getJobPost(id);
+    if (!existing) throw notFound('Job post');
+    if (!['published', 'approved', 'draft'].includes(existing.status)) throw new Error('Only draft or approved jobs can be published by an administrator.');
+    missing(existing.title, 'Job title');
+    missing(existing.description, 'Job description');
+    const company = await store.getCompany(existing.companyId);
+    if (!company || company.status === 'archived') throw notFound('Company');
+    const published = await store.saveJobPost({ ...existing, status: 'published', publishedAt: new Date().toISOString() });
+    if (existing.status !== 'published') {
+      await auditLog.record({ actorId: adminId, action: 'job.publish', entityType: 'job_post', entityId: published.id, entityLabel: published.title, detail: `Published to students (${published.companyName || existing.companyName || 'company'}).` });
+      const students = (await studentStore.listStudents()).filter(student => !student.isAdmin && !student.isRecruiter && !['admin', 'recruiter'].includes(student.rolePortal));
+      await Promise.all(students.map(student => studentStore.createNotification(student.id, { title: `New opportunity: ${published.title}`, message: `${published.companyName} has published a new opportunity.`, type: 'opportunity' })));
+    }
+    return published;
+  }
+  async archiveJobPost(id) {
+    const archived = await store.archiveJobPost(id);
+    if (!archived) throw notFound('Job post');
+    return archived;
+  }
   async unpublishJob(id) { const existing = await store.getJobPost(id); if (!existing) throw notFound('Job post'); return store.saveJobPost({ ...existing, status: 'closed', publishedAt: existing.publishedAt }); }
   async reopenJob(id) { const existing = await store.getJobPost(id); if (!existing) throw notFound('Job post'); if (existing.status !== 'closed') throw new Error('Only closed jobs can be reopened.'); return store.saveJobPost({ ...existing, status: 'approved', publishedAt: null }); }
   async closeJob(id) { const existing = await store.getJobPost(id); if (!existing) throw notFound('Job post'); return store.saveJobPost({ ...existing, status: 'closed' }); }
@@ -225,8 +294,10 @@ class AdminContentService {
         context: { before: existing.status, after: updated.status, studentId: updated.studentId, jobPostId: updated.jobPostId, internalNoteChanged: changedNote }
       });
     }
-    await studentStore.createNotification(updated.studentId, { title: `Application update: ${updated.status}`,
-      message: 'Your application status has been updated for a Pathfolio opportunity.', type: 'application' });
+    if (changedStatus) {
+      await studentStore.createNotification(updated.studentId, { title: `Application update: ${updated.status}`,
+        message: 'Your application status has been updated for a Pathfolio opportunity.', type: 'application' });
+    }
     return updated;
   }
   async updateApplicationsBulk(ids, input, actor) {

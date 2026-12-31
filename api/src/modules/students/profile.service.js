@@ -66,7 +66,8 @@ const validatePdfBuffer = (buffer) => {
 const sanitizeDocFilename = (filename, defaultName = 'document.pdf') => {
   const value = String(filename || '').trim();
   if (!value) return defaultName;
-  const base = value.replace(/[/\\]/g, '').replace(/[\u0000<>:"|?*]/g, '').trim();
+  const base = value.replace(/[/\\]/g, '').replace(/[\u0000-\u001F\u007F<>:"|?*]/g, '').trim();
+  if (!base) return defaultName;
   return base.toLowerCase().endsWith('.pdf') ? base : `${base}.pdf`;
 };
 const normalizeAcademicValue = (field, value) => {
@@ -143,13 +144,12 @@ const sortProjects = (projects) => {
   });
 };
 class ProfileService {
-  async current(id) { return auth.getStudentForSession((await store.createSession(id))); }
   async get(id) { return this.safe(await readStudent(id)); }
   safe(student) { return auth.publicStudent ? auth.publicStudent(student) : student; }
   async update(id, section, values) {
     const student = await readStudent(id); if (!student) throw new Error('Student not found.');
     if (section === 'personal') {
-      if (values.fullName !== undefined && values.fullName.trim().length < 2) throw new Error('Full name must be at least 2 characters.');
+      if (values.fullName !== undefined && (typeof values.fullName !== 'string' || values.fullName.trim().length < 2)) throw new Error('Full name must be at least 2 characters.');
       if (values.dateOfBirth !== undefined && values.dateOfBirth !== '') {
         const onboarding = require('../onboarding/onboarding.service');
         const { dob } = onboarding.validateDateOfBirth(values.dateOfBirth);
@@ -212,12 +212,32 @@ class ProfileService {
       student.social = { linkedin, links };
     }
     else if (section === 'familyContext') { const details = String(values.details || '').trim(); if (details && !values.consentGiven) throw new Error('Explicit consent is required before saving sensitive context.'); student.familyContext = details ? { details, consentGiven: true } : { details: '', consentGiven: false }; }
-    else if (section === 'profileSettings') student.profileSettings = { ...this.defaultSettings(), ...(student.profileSettings || {}), ...values, fieldVisibility: { ...(student.profileSettings?.fieldVisibility || {}), ...(values.fieldVisibility || {}) } };
+    else if (section === 'profileSettings') {
+      // Allowlist writable settings so callers cannot overwrite publicShare, savedSearches, or consentChoices.
+      const prev = student.profileSettings || {};
+      const next = { ...this.defaultSettings(), ...prev };
+      if (values && typeof values === 'object' && !Array.isArray(values)) {
+        if (typeof values.visibility === 'string' && ['private', 'public', 'campus', 'recruiters'].includes(values.visibility)) {
+          next.visibility = values.visibility;
+        }
+        if (values.fieldVisibility && typeof values.fieldVisibility === 'object' && !Array.isArray(values.fieldVisibility)) {
+          const allowedFv = { ...(prev.fieldVisibility || {}) };
+          for (const key of ['personal', 'academic', 'interests', 'achievements', 'familyContext', 'internships', 'projects', 'social']) {
+            if (typeof values.fieldVisibility[key] === 'string' && ['student', 'shareable', 'public', 'private'].includes(values.fieldVisibility[key])) {
+              allowedFv[key] = values.fieldVisibility[key];
+            }
+          }
+          next.fieldVisibility = allowedFv;
+        }
+      }
+      student.profileSettings = next;
+    }
     await saveStudent(student, [section]); return this.safe(student);
   }
   defaultSettings() { return { visibility: 'private', fieldVisibility: { personal: 'student', academic: 'student', interests: 'shareable', achievements: 'shareable', familyContext: 'student' } }; }
   async achievement(id, achievement, achievementId) {
     const student = await readStudent(id);
+    if (!student) throw Object.assign(new Error('Student not found.'), { statusCode: 404 });
     const tidy = {
       title: String(achievement.title || '').trim(),
       category: String(achievement.category || 'General').trim(),
@@ -238,6 +258,7 @@ class ProfileService {
   }
   async deleteAchievement(id, achievementId) {
     const student = await readStudent(id);
+    if (!student) throw Object.assign(new Error('Student not found.'), { statusCode: 404 });
     const exists = student.achievements.some(a => a.id === achievementId);
     if (!exists) {
       const error = new Error('Achievement not found.');
@@ -255,7 +276,6 @@ class ProfileService {
     student.personal = { ...student.personal, avatarUrl: url };
     await saveStudent(student); return this.safe(student);
   }
-  safe(student) { return auth.publicStudent ? auth.publicStudent(student) : student; }
   async deleteAccount(id) {
     const student = await readStudent(id); if (!student) throw new Error('Student not found.');
     if (student.isAdmin) throw new Error('The administrator account cannot be deleted here.');

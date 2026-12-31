@@ -40,18 +40,19 @@ class PersonalKeys {
   }
 
   async create(actor, input) {
-    const name = String(input.name || '').trim();
+    const data = input && typeof input === 'object' ? input : {};
+    const name = String(data.name || '').trim();
     if (!name || name.length > 100) invalid('Enter a key name of up to 100 characters.');
-    if (!Array.isArray(input.scopes) || !input.scopes.length || !input.scopes.every(scope => scopeIds.includes(scope))) invalid('Select at least one supported scope.');
-    if (!input.scopes.every(scope => actor.permissions.includes(scope))) invalid('A key can use only your current permissions.', 403);
-    const expiresAt = new Date(input.expiresAt);
+    if (!Array.isArray(data.scopes) || !data.scopes.length || !data.scopes.every(scope => scopeIds.includes(scope))) invalid('Select at least one supported scope.');
+    if (!data.scopes.every(scope => actor.permissions.includes(scope))) invalid('A key can use only your current permissions.', 403);
+    const expiresAt = new Date(data.expiresAt);
     const now = new Date();
     if (!Number.isFinite(+expiresAt) || +expiresAt <= +now || +expiresAt > +now + 365 * 86400000) {
       invalid('Choose an expiry within the next 365 days.');
     }
     const token = `pfk_${crypto.randomBytes(32).toString('base64url')}`;
     const record = {
-      id: crypto.randomUUID(), ownerId: actor.id, name, scopes: [...new Set(input.scopes)],
+      id: crypto.randomUUID(), ownerId: actor.id, name, scopes: [...new Set(data.scopes)],
       expiresAt, createdAt: now, lastUsedAt: null, revokedAt: null
     };
     const digest = hash(token);
@@ -96,11 +97,17 @@ class PersonalKeys {
         SET rate_count=IF(rate_window=?,rate_count+1,1),rate_window=?,last_used_at=NOW()
         WHERE id=? AND revoked_at IS NULL AND expires_at>NOW() AND (rate_window<>? OR rate_count<?)`,
       [window, window, key.id, window, limit.requests]);
-      if (!result.affectedRows) return { allowed: false, remaining: 0, reset };
+      if (!result.affectedRows) {
+        const [[state]] = await this.pool.execute('SELECT revoked_at AS revokedAt, expires_at<=NOW() AS expired FROM personal_api_keys WHERE id=?', [key.id]);
+        if (!state || state.revokedAt) return { allowed: false, revoked: true, remaining: 0, reset };
+        if (state.expired) return { allowed: false, expired: true, remaining: 0, reset };
+        return { allowed: false, remaining: 0, reset };
+      }
       const [[row]] = await this.pool.execute('SELECT rate_count AS count FROM personal_api_keys WHERE id=?', [key.id]);
       count = row?.count || limit.requests;
     } else {
-      if (key.revokedAt || +key.expiresAt <= now) return { allowed: false, remaining: 0, reset };
+      if (key.revokedAt) return { allowed: false, revoked: true, remaining: 0, reset };
+      if (+key.expiresAt <= now) return { allowed: false, expired: true, remaining: 0, reset };
       if (key.rateWindow !== window) { key.rateWindow = window; key.rateCount = 0; }
       if (key.rateCount >= limit.requests) return { allowed: false, remaining: 0, reset };
       count = ++key.rateCount;

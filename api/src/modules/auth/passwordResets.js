@@ -32,7 +32,7 @@ class PasswordResets {
     else this.resets.set(user.id, { hash, expires });
     try { await email.sendPasswordResetEmail(config, { to: user.personal.email, token }); }
     catch (error) {
-      log.api.warn('Password reset mail delivery failed.', error.code || 'mail_error');
+      log.mail.error('Password reset mail delivery failed.', error.code || 'mail_error');
       if (this.pool) await this.pool.execute('DELETE FROM password_reset_tokens WHERE student_id=? AND token_hash=?', [user.id, hash]);
       else if (this.resets.get(user.id)?.hash === hash) this.resets.delete(user.id);
     }

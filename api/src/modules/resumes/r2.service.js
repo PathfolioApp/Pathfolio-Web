@@ -6,6 +6,7 @@ const {
 } = require('@aws-sdk/client-s3');
 const { Readable } = require('stream');
 const config = require('../../config');
+const log = require('../../shared/logger');
 
 // In-memory fallback for local development or testing when Cloudflare R2 credentials are not set
 const memoryStore = new Map();
@@ -98,7 +99,9 @@ async function deleteFile(key) {
           Key: key,
         })
       );
-    } catch (_) {}
+    } catch (error) {
+      log.storage.warn(`Failed to delete R2 object: ${log.describeError(error)}`);
+    }
   } else {
     memoryStore.delete(key);
   }

@@ -59,7 +59,7 @@ function publicProjection(student) {
     })),
     social: {
       linkedin: student.social?.linkedin || '',
-      github: [student.social?.links].flat().filter(Boolean).find(link => /github\.com/i.test(link)) || '',
+      github: [student.social?.links].flat().map(link => typeof link === 'string' ? link : link?.url).filter(Boolean).find(link => /github\.com/i.test(link)) || '',
       portfolio: student.social?.portfolio || ''
     },
     generatedAt: new Date().toISOString()
@@ -74,7 +74,7 @@ router.get('/me', auth, requirePermission('profile.share'), async (req, res) => 
   if (!share?.tokenHash || share.revoked) {
     return res.json({ success: true, share: null });
   }
-  res.json({
+  res.set('Cache-Control', 'private, no-store').json({
     success: true,
     share: {
       enabled: true,
@@ -156,7 +156,11 @@ router.delete('/me', auth, requirePermission('profile.share'), async (req, res) 
 // ------------------------------------------------------------------ public side (no auth)
 
 router.get('/p/:token', publicShareLimiter, async (req, res) => {
-  const tokenHash = hashToken(req.params.token);
+  const rawToken = String(req.params.token || '');
+  if (!/^[0-9a-f]{32}$/i.test(rawToken)) {
+    return res.status(404).json({ success: false, message: 'This profile link is invalid or has been revoked.' });
+  }
+  const tokenHash = hashToken(rawToken);
   const students = await studentStore.listStudents();
   const student = students.find(item => item.profileSettings?.publicShare?.tokenHash === tokenHash && !item.profileSettings.publicShare.revoked);
   if (!student) return res.status(404).json({ success: false, message: 'This profile link is invalid or has been revoked.' });
@@ -164,12 +168,16 @@ router.get('/p/:token', publicShareLimiter, async (req, res) => {
     return res.status(404).json({ success: false, message: 'This profile is not available.' });
   }
   const share = student.profileSettings.publicShare;
-  // Track the view (best-effort; never blocks rendering).
+  // Track the view (best-effort; re-read first so a concurrent revoke/settings edit is never overwritten).
   try {
-    share.viewCount = Number(share.viewCount || 0) + 1;
-    share.lastViewedAt = new Date().toISOString();
-    student.profileSettings.publicShare = share;
-    await studentStore.saveStudentFields(student, ['profileSettings']);
+    const fresh = await studentStore.getStudentById(student.id);
+    const freshShare = fresh?.profileSettings?.publicShare;
+    if (freshShare && freshShare.tokenHash === tokenHash && !freshShare.revoked) {
+      freshShare.viewCount = Number(freshShare.viewCount || 0) + 1;
+      freshShare.lastViewedAt = new Date().toISOString();
+      fresh.profileSettings.publicShare = freshShare;
+      await studentStore.saveStudentFields(fresh, ['profileSettings']);
+    }
   } catch { /* view counting is non-critical */ }
   const payload = { success: true, profile: publicProjection(student) };
   if (share.includeResume) {
@@ -177,7 +185,7 @@ router.get('/p/:token', publicShareLimiter, async (req, res) => {
     const featured = resumes.find(item => item.isDefault) || resumes[0] || null;
     if (featured) payload.resume = { filename: featured.filename, category: featured.category, updatedAt: featured.updatedAt };
   }
-  res.json(payload);
+  res.set('Cache-Control', 'private, no-store').json(payload);
 });
 
 module.exports = router;

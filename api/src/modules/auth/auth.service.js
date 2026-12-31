@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const config = require('../../config');
 const passwordResets = require('./passwordResets');
 const firebaseService = require('./firebase.service');
 const access = require('../access/accessStore');
@@ -143,6 +144,10 @@ const enrichProjects = (projects) => {
 const publicStudent = (student) => {
   if (!student) return null;
   const { passwordHash, lastSeenIp, ...safe } = student;
+  if (safe.profileSettings?.publicShare) {
+    const { tokenHash: _tokenHash, ...publicShare } = safe.profileSettings.publicShare;
+    safe.profileSettings = { ...safe.profileSettings, publicShare };
+  }
   if (safe.academic) {
     safe.academic = enrichAcademicDocuments(safe.academic);
   }
@@ -172,6 +177,7 @@ class AuthService {
   }
   async login(email, password, userAgent) {
     if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) throw new Error('Email and password are required.');
+    if (password.length > 1024) throw new Error('Invalid institutional email or password.');
     const student = await studentStore.getStudentByEmail(email);
     const expectedHash = student?.passwordHash;
     if (!student || !await this.verifyPassword(password, expectedHash)) throw new Error('Invalid institutional email or password.');
@@ -180,14 +186,14 @@ class AuthService {
     if (!token) throw new Error('Your credentials changed. Please sign in again.');
     return { student: await access.resolve(publicStudent(student)), token };
   }
-  async register(student) { return { student: await access.resolve(publicStudent(student)), token: await studentStore.createSession(student.id) }; }
+  async register(student, userAgent = '') { return { student: await access.resolve(publicStudent(student)), token: await studentStore.createSession(student.id, userAgent) }; }
   async loginWithFirebase(idToken, userAgent) {
     const identity = await firebaseService.verifyIdToken(idToken);
     return this.loginVerifiedEmail(identity, userAgent);
   }
   async loginVerifiedEmail(identity, userAgent) {
     const email = String(identity?.email || '').trim().toLowerCase();
-    if (!email || email === 'admin@kiit.ac.in') {
+    if (!email || email === 'admin@kiit.ac.in' || (config.bootstrapAdminEmail && email === config.bootstrapAdminEmail)) {
       throw Object.assign(new Error('This email address is reserved and cannot be used.'), { statusCode: 403 });
     }
     let student = await studentStore.getStudentByEmail(email);
@@ -240,6 +246,7 @@ class AuthService {
     });
     await studentStore.createNotification(student.id, { title: 'Account created', message: 'Your PathfolioApp account is ready.', type: 'account' });
     const token = await studentStore.createSession(student.id, userAgent);
+    if (!token) throw Object.assign(new Error('Unable to create session. Please try again.'), { statusCode: 500 });
     return { student: await access.resolve(publicStudent(student)), token };
   }
   validateNewPassword(password) {

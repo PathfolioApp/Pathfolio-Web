@@ -55,7 +55,7 @@ class AccessStore {
       try {
         return await perform();
       } finally {
-        await connection.query("SELECT RELEASE_LOCK(CONCAT(LEFT(DATABASE(), 40), ':access-mutations'))");
+        await connection.query("SELECT RELEASE_LOCK(CONCAT(LEFT(DATABASE(), 40), ':access-mutations'))").catch(() => {});
       }
     } finally {
       connection.release();
@@ -87,7 +87,7 @@ class AccessStore {
     const effective = role?.id === 'admin' ? all : [...new Set([
       ...(role?.permissions || []), ...overrides.grant
     ])].filter(id => !overrides.deny.includes(id));
-    const { lastSeenIp: _lastSeenIp, rolePortal: _rolePortal, ...student } = user;
+    const { lastSeenIp: _lastSeenIp, rolePortal: _rolePortal, passwordHash: _passwordHash, ...student } = user;
     return {
       ...student,
       isAdmin: role?.id === 'admin',
@@ -98,21 +98,22 @@ class AccessStore {
   }
 
   async writeRole(actor, id, input) {
+    const data = input && typeof input === 'object' ? input : {};
     const old = id && await this.role(id);
     if (id && !old) fail('Role not found.', 404);
     if (id === 'admin') fail('Admin always has full access.');
-    const name = old?.system ? old.name : String(input.name || '').trim();
-    const portal = old?.portal || input.portal;
+    const name = old?.system ? old.name : String(data.name || '').trim();
+    const portal = old?.portal || data.portal;
     if (!name || name.length > 80 || !Object.hasOwn(defaults, portal)) fail('Provide a role name and valid portal.');
     const slug = old?.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (!slug || (await this.list()).some(role => role.slug === slug && role.id !== id)) fail('A role with this name already exists.');
-    const permissions = permissionList(input.permissions);
+    const permissions = permissionList(data.permissions);
     mayGrant(actor, permissions);
     if (old) mayGrant(actor, old.permissions);
     const role = {
       id: id || crypto.randomUUID(), name, slug, portal, permissions, system: Boolean(old?.system),
-      description: String(input.description || '').trim().slice(0, 500),
-      color: /^#[\da-f]{6}$/i.test(input.color) ? input.color : '#386750',
+      description: String(data.description || '').trim().slice(0, 500),
+      color: /^#[\da-f]{6}$/i.test(data.color) ? data.color : '#386750',
       createdAt: old?.createdAt ?? (old?.system ? null : new Date().toISOString())
     };
     if (this.pool) await this.pool.execute('INSERT INTO access_roles (id,data) VALUES (?,?) ON DUPLICATE KEY UPDATE data=VALUES(data)', [role.id, JSON.stringify(role)]);
@@ -159,7 +160,7 @@ class AccessStore {
 
   async protectAdministrator(user, actingAdmin) {
     if (systemRoleId(user) !== 'admin') return;
-    if (!actingAdmin) fail('Only an administrator can change another administrator?s access.', 403);
+    if (!actingAdmin) fail("Only an administrator can change another administrator's access.", 403);
     if (config.bootstrapAdminEmail && user.personal?.email?.toLowerCase() === config.bootstrapAdminEmail) {
       fail('The bootstrap administrator is protected.', 403);
     }
@@ -171,8 +172,9 @@ class AccessStore {
   }
 
   async setOverrides(actor, user, input) {
-    if (actor.id === user.id || user.isAdmin) fail('This account’s permissions are protected.', 403);
-    const overrides = { grant: permissionList(input.grant), deny: permissionList(input.deny) };
+    if (actor.id === user.id || user.isAdmin) fail("This account's permissions are protected.", 403);
+    const data = input && typeof input === 'object' ? input : {};
+    const overrides = { grant: permissionList(data.grant), deny: permissionList(data.deny) };
     mayGrant(actor, [...overrides.grant, ...overrides.deny, ...(await this.resolve(user)).permissions]);
     const previous = await this.getOverrides(user.id);
     mayGrant(actor, previous.grant);

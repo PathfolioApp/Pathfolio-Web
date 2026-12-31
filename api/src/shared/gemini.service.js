@@ -1,5 +1,6 @@
 const config = require('../config');
-const log = require('./logger').api;
+const logger = require('./logger');
+const log = logger.api;
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -64,7 +65,7 @@ async function parseResume(parts, mode, options = {}) {
       })]);
       if (result) return result;
     } catch (error) {
-      log.warn(`[Resume Parse] Gemini attempt (${model}) unavailable: ${log.describeError(error)}; trying next fallback.`);
+      log.warn(`[Resume Parse] Gemini attempt (${model}) unavailable: ${logger.describeError(error)}; trying next fallback.`);
     } finally { clearTimeout(timer); }
   }
   return null;

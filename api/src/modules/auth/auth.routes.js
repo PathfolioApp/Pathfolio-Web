@@ -9,6 +9,7 @@ const config = require('../../config');
 const rateLimit = require('../../shared/rateLimit');
 const { requirePermission } = require('../../shared/permissions');
 const { sessionToken, deliverSession } = require('../../shared/sessionToken');
+const log = require('../../shared/logger');
 const clientIp = require('../../shared/clientIp');
 const router = express.Router();
 const { touchLastSeen } = authenticate;
@@ -34,17 +35,20 @@ router.get('/providers', (req, res) => {
   res.json({ success: true, firebase: { enabled: firebaseService.isConfigured() } });
 });
 
-router.post('/firebase', loginLimiter, async (req, res) => {
+router.post('/firebase', loginLimiter, async (req, res, next) => {
   try {
     const { student, token } = await auth.loginWithFirebase(req.body?.idToken, req.get('user-agent') || '');
     await touchLastSeen(student, clientIp(req));
     res.json({ ...sessionResponse(student), ...deliverSession(req, res, token, cookieOptions) });
   } catch (error) {
-    res.status(error.statusCode || 401).json({ success: false, message: error.message });
+    if (error?.statusCode && error.statusCode < 500) {
+      return res.status(error.statusCode).json({ success: false, message: error.message });
+    }
+    return next(error);
   }
 });
 
-router.post('/email-link', forgotLimiter, async (req, res) => {
+router.post('/email-link', forgotLimiter, async (req, res, next) => {
   const address = emailKey(req);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
     return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
@@ -53,27 +57,35 @@ router.post('/email-link', forgotLimiter, async (req, res) => {
     const sentTo = await emailLoginLinks.request(address);
     return res.json({ success: true, message: `Sign-in link sent to ${sentTo}.` });
   } catch (error) {
-    return res.status(error.statusCode || 400).json({ success: false, message: error.message });
+    if (error?.statusCode && error.statusCode < 500) {
+      return res.status(error.statusCode).json({ success: false, message: error.message });
+    }
+    log.auth.error('Email link request failed:', log.describeError(error));
+    return next(error);
   }
 });
 
-router.post('/email-link/verify', loginLimiter, async (req, res) => {
+router.post('/email-link/verify', loginLimiter, async (req, res, next) => {
   try {
     const address = await emailLoginLinks.consume(req.body?.token);
     const { student, token } = await auth.loginVerifiedEmail({ email: address }, req.get('user-agent') || '');
     await touchLastSeen(student, clientIp(req));
     return res.json({ ...sessionResponse(student), ...deliverSession(req, res, token, cookieOptions) });
   } catch (error) {
-    return res.status(error.statusCode || 401).json({ success: false, message: error.message });
+    if (error?.statusCode && error.statusCode < 500) {
+      return res.status(error.statusCode).json({ success: false, message: error.message });
+    }
+    return next(error);
   }
 });
 
-router.post('/login', loginLimiter, async (req, res) => {
+router.post('/login', loginLimiter, async (req, res, next) => {
   try {
     const { student, token } = await auth.login(req.body?.email, req.body?.password, req.get('user-agent') || '');
     await touchLastSeen(student, clientIp(req));
     res.json({ ...sessionResponse(student), ...deliverSession(req, res, token, cookieOptions) });
   } catch (error) {
+    if (error?.code || error?.errno) return next(error);
     res.status(401).json({ success: false, message: error.message });
   }
 });

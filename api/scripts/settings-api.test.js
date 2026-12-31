@@ -22,6 +22,7 @@ test('sharing settings restore bio and resume preference without exposing link t
     },
     './studentStore': { getStudentById: async id => students.get(id), saveStudentFields: async student => students.set(student.id, student) },
     '../resumes/resumeStore': {}, '../../shared/auditLog.service': { record: async () => {} },
+    '../../shared/rateLimit': () => (req, res, next) => next(),
   };
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../src/modules/students/publicShare.routes.js'), 'utf8'), {

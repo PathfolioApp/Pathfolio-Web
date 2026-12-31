@@ -1,4 +1,5 @@
 const config = require('../../config');
+const log = require('../../shared/logger');
 let activeRequests = 0;
 let cooldownUntil = 0;
 const MAX_CONCURRENT = 4;
@@ -16,7 +17,7 @@ async function getEmbedding(text, taskType = 'RETRIEVAL_DOCUMENT', { deadlineAt 
     return null;
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=${config.geminiApiKey}`;
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent';
   
   const payload = {
     model: 'models/gemini-embedding-001',
@@ -34,7 +35,7 @@ async function getEmbedding(text, taskType = 'RETRIEVAL_DOCUMENT', { deadlineAt 
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.geminiApiKey },
       body: JSON.stringify(payload),
       signal: controller.signal
     });
@@ -42,7 +43,7 @@ async function getEmbedding(text, taskType = 'RETRIEVAL_DOCUMENT', { deadlineAt 
     if (!response.ok) {
       if ([401,403,429].includes(response.status)) cooldownUntil = Date.now() + 60000;
       else if (response.status >= 500) cooldownUntil = Date.now() + 5000;
-      console.warn('[EmbeddingService] Provider unavailable; using deterministic scoring.', {status:response.status});
+      log.api.warn('[EmbeddingService] Provider unavailable; using deterministic scoring.', { status: response.status });
       return null;
     }
 
@@ -65,8 +66,8 @@ async function getEmbedding(text, taskType = 'RETRIEVAL_DOCUMENT', { deadlineAt 
     return normalized;
 
   } catch (err) {
-    // We log and return null to gracefully fallback to deterministic scoring
-    console.warn('[EmbeddingService] Embedding unavailable; using deterministic scoring.', {reason:err.name});
+    // We log and return null to gracefully fall back to deterministic scoring
+    log.api.warn('[EmbeddingService] Embedding unavailable; using deterministic scoring.', { reason: err.name });
     return null;
   } finally {
     clearTimeout(timeoutId);
@@ -79,10 +80,10 @@ async function getEmbedding(text, taskType = 'RETRIEVAL_DOCUMENT', { deadlineAt 
  * Because the vectors are pre-normalized, this is simply the dot product.
  */
 function cosineSimilarity(vecA, vecB) {
-  if (!Array.isArray(vecA) || !Array.isArray(vecB) || !vecA.length || vecA.length !== vecB.length || ![...vecA,...vecB].every(value=>Number.isFinite(value))) return NaN;
-  
+  if (!Array.isArray(vecA) || !Array.isArray(vecB) || !vecA.length || vecA.length !== vecB.length) return NaN;
   let dotProduct = 0;
   for (let i = 0; i < vecA.length; i++) {
+    if (!Number.isFinite(vecA[i]) || !Number.isFinite(vecB[i])) return NaN;
     dotProduct += vecA[i] * vecB[i];
   }
   return dotProduct;

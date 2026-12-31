@@ -177,10 +177,7 @@ function recruiterMatchesCompany(user, company, engagement = null) {
   if (engagement?.companyContact && userEmail && engagement.companyContact.trim().toLowerCase() === userEmail) return true;
   const domain = emailDomainOf(user);
   const host = websiteHostOf(company.website || '');
-  if (domain && host && (domain === host || domain.endsWith(`.${host}`))) return true;
-  const companySlug = String(company.slug || company.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const domainLabel = domain.split('.')[0]?.replace(/[^a-z0-9]/g, '') || '';
-  return companySlug.length >= 4 && domainLabel === companySlug;
+  return Boolean(domain && host && (domain === host || domain.endsWith(`.${host}`)));
 }
 function initialsOf(name) {
   return String(name || 'S').split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase();

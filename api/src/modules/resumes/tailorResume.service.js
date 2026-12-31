@@ -1,3 +1,4 @@
+const log = require('../../shared/logger').api;
 const config = require('../../config');
 const studentStore = require('../students/studentStore');
 const resumeStore = require('./resumeStore');
@@ -80,7 +81,7 @@ function normalizeDateStr(dateStr) {
   if (!dateStr) return '';
   const str = String(dateStr).trim();
   // Match range like "2026-05-01 – 2026-07-31" or "2026-05-01 to 2026-07-31" or "2026-05-01 - 2026-07-31"
-  const rangeMatch = str.match(/^(\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?)\s*(?:[-–—]|to)\s*(.*)$/i);
+  const rangeMatch = str.match(/^(\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?)\s*(?:[-–\u2014]|to)\s*(.*)$/i);
   if (rangeMatch) {
     const start = formatMonthYear(rangeMatch[1]);
     const isPresent = /present|current/i.test(rangeMatch[2]);
@@ -884,10 +885,10 @@ async function callGeminiTailor(prompt) {
 
   for (const model of candidateModels) {
     const startTime = Date.now();
-    console.log(`[Resume Tailor] 🚀 Trying Gemini model "${model}"...`);
+    log.debug(`[Resume Tailor] Trying Gemini model "${model}"`);
     let timeoutId;
     try {
-      const url = `${GEMINI_API_BASE}/models/${model}:generateContent?key=${apiKey}`;
+      const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:generateContent`;
       const payload = {
         contents: [
           {
@@ -907,7 +908,7 @@ async function callGeminiTailor(prompt) {
 
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify(payload),
         signal: controller.signal
       });
@@ -915,8 +916,8 @@ async function callGeminiTailor(prompt) {
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
 
       if (!response.ok) {
-        const errText = await response.text().catch(() => '');
-        console.warn(`[Resume Tailor] ⚠️ Model "${model}" failed (HTTP ${response.status} in ${elapsed}s): ${errText.slice(0, 200)}`);
+        await response.body?.cancel?.().catch(() => {});
+        log.warn(`[Resume Tailor] Gemini model "${model}" failed (HTTP ${response.status} in ${elapsed}s)`);
         continue;
       }
 
@@ -926,7 +927,7 @@ async function callGeminiTailor(prompt) {
         const cleaned = cleanJsonText(rawText);
         const parsed = JSON.parse(cleaned);
         if (!validTailoringResult(parsed)) throw new Error('Invalid tailored resume structure');
-        console.log(`[Resume Tailor] ✅ Gemini SUCCESS with "${model}" in ${elapsed}s (Match Score: ${parsed.tailoredMeta?.matchScore || 'N/A'}%)`);
+        log.info(`[Resume Tailor] Gemini succeeded with "${model}" in ${elapsed}s`);
         return {
           ...parsed,
           modelUsed: `gemini-${model}`
@@ -1098,31 +1099,25 @@ function deterministicTailorFallback(profile, jobTitle, company, jobDescription)
  * Main service entrypoint: Tailor resume for JD from verified student profile
  */
 async function tailorForJd(studentId, { jobTitle, company, jobDescription }) {
-  if (!studentId) throw new Error('Student ID is required');
+  if (!studentId) throw Object.assign(new Error('Student ID is required'), { statusCode: 400 });
   if (!jobDescription || jobDescription.trim().length < 40) {
-    throw new Error('A detailed Job Description is required (minimum 40 characters)');
+    throw Object.assign(new Error('A detailed Job Description is required (minimum 40 characters)'), { statusCode: 400 });
   }
 
   const student = await studentStore.getStudentById(studentId);
-  if (!student) throw new Error('Student profile not found');
+  if (!student) throw Object.assign(new Error('Student profile not found'), { statusCode: 404 });
 
   // Load existing resumes to supplement context if available
   let existingResumes = [];
   try {
     existingResumes = await resumeStore.list(studentId);
   } catch (err) {
-    console.warn(`[Resume Tailor] Note: Unable to load existing resumes for student: ${err.message}`);
+    log.warn(`[Resume Tailor] Unable to load existing resumes: ${err.message}`);
   }
 
   const profile = extractProfileContext(student, existingResumes);
 
-  console.log(`\n======================================================`);
-  console.log(`[Resume Tailor] 🎯 Started Factual JD Tailoring for: "${profile.fullName}"`);
-  console.log(`[Resume Tailor] 🏢 Target Role: "${jobTitle || 'Custom Role'}" @ "${company || 'Target Company'}"`);
-  console.log(`[Resume Tailor] 📋 JD Length: ${jobDescription.length} characters`);
-  console.log(`[Resume Tailor] 🎓 Education Records: ${profile.education.length} (College: "${profile.education[0]?.institution || 'N/A'}")`);
-  console.log(`[Resume Tailor] 💼 Projects: ${profile.projects.length}, Internships: ${profile.experience.length}, Skills: ${profile.rawSkills.length}`);
-  console.log(`======================================================`);
+  log.info(`[Resume Tailor] Started JD tailoring (jdLength=${jobDescription.length}, education=${profile.education.length}, projects=${profile.projects.length}, experience=${profile.experience.length}, skills=${profile.rawSkills.length})`);
 
   const prompt = buildTailoringPrompt(profile, jobTitle, company, jobDescription);
 

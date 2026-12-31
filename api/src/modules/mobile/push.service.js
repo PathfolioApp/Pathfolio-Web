@@ -55,6 +55,7 @@ function removeVolatileSession(hash) {
 }
 
 async function activeDevices(ids, provider = 'expo') {
+  if (!Array.isArray(ids) || !ids.length) return [];
   if (store.pool) {
     const [rows] = await store.pool.execute(`SELECT d.token, d.session_hash AS hash FROM ${deviceTable(provider)} d
       JOIN sessions s ON s.token_hash=d.session_hash JOIN students u ON u.id=s.student_id
@@ -104,14 +105,20 @@ async function dispatchExpo(ids, fetcher) {
   for (let i = 0; i < ids.length; i += 250) devices.push(...await activeDevices(ids.slice(i, i + 250)));
   for (let i = 0; i < devices.length; i += 100) {
     const batch = devices.slice(i, i + 100);
-    const tickets = await expo('send', batch.map(({ token }) => ({
-      to: token, title: 'Pathfolio', body: 'You have a new notification.', channelId: 'default'
-    })), fetcher);
+    let tickets;
+    try {
+      tickets = await expo('send', batch.map(({ token }) => ({
+        to: token, title: 'Pathfolio', body: 'You have a new notification.', channelId: 'default'
+      })), fetcher);
+    } catch (error) {
+      logger.api.warn(`Expo push batch failed: ${error.message}`);
+      continue;
+    }
     for (const [index, ticket] of (tickets || []).entries()) {
       const device = batch[index];
       if (!device) continue;
       if (ticket.details?.error === 'DeviceNotRegistered') await remove(device.token, device.hash);
-      if (ticket.id) receipts.set(ticket.id, device);
+      if (ticket.id && receipts.size < 10000) receipts.set(ticket.id, device);
     }
   }
 }

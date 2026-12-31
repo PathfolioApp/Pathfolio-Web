@@ -28,7 +28,7 @@ class EmailLoginLinks {
       throw Object.assign(new Error('Email delivery is not configured on the server.'), { statusCode: 503 });
     }
     const normalized = String(address || '').trim().toLowerCase();
-    if (normalized === 'admin@kiit.ac.in') {
+    if (normalized === 'admin@kiit.ac.in' || (config.bootstrapAdminEmail && normalized === config.bootstrapAdminEmail)) {
       throw Object.assign(new Error('This email address is reserved and cannot be used.'), { statusCode: 403 });
     }
     const existing = await students.getStudentByEmail(normalized);
@@ -43,11 +43,21 @@ class EmailLoginLinks {
     const hash = digest(token);
     const expires = new Date(Date.now() + TTL_MINUTES * 60_000);
     if (this.pool) {
-      await this.pool.execute('DELETE FROM email_login_tokens WHERE email=? OR expires_at<=NOW()', [normalized]);
-      await this.pool.execute(
-        'INSERT INTO email_login_tokens (token_hash, email, expires_at, created_at) VALUES (?, ?, ?, NOW())',
-        [hash, normalized, expires]
-      );
+      const connection = await this.pool.getConnection();
+      try {
+        await connection.beginTransaction();
+        await connection.execute('DELETE FROM email_login_tokens WHERE email=? OR expires_at<=NOW()', [normalized]);
+        await connection.execute(
+          'INSERT INTO email_login_tokens (token_hash, email, expires_at, created_at) VALUES (?, ?, ?, NOW())',
+          [hash, normalized, expires]
+        );
+        await connection.commit();
+      } catch (error) {
+        await connection.rollback().catch(() => {});
+        throw error;
+      } finally {
+        connection.release();
+      }
     } else {
       for (const [k, v] of this.links) {
         if (v.email === normalized || +v.expires <= Date.now()) this.links.delete(k);
@@ -55,7 +65,7 @@ class EmailLoginLinks {
       this.links.set(hash, { email: normalized, expires });
     }
 
-    const candidates = [config.clientOrigin, ...(config.clientOrigins || [])]
+    const candidates = (config.clientOrigins || [])
       .map(v => String(v || '').trim().replace(/\/$/, ''))
       .filter(v => v && !/sg1\.potenfyr\.in/i.test(v));
     const base = candidates.find(v => /pathfolio\.potenfyr\.in/i.test(v)) || candidates[0] || 'https://pathfolio.potenfyr.in';
@@ -95,7 +105,7 @@ class EmailLoginLinks {
       await connection.commit();
       return record.email;
     } catch (error) {
-      await connection.rollback();
+      if (error.statusCode !== 400) await connection.rollback().catch(() => {});
       throw error;
     } finally {
       connection.release();

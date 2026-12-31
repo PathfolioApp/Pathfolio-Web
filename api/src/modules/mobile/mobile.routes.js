@@ -1,9 +1,12 @@
 const router = require('express').Router();
 const authenticate = require('../../shared/authenticate');
 const { requirePermission } = require('../../shared/permissions');
+const rateLimit = require('../../shared/rateLimit');
 const students = require('../students/studentStore');
 const push = require('./push.service');
 const fcm = require('./fcm.service');
+
+const deviceLimiter = rateLimit({ windowMs: 60_000, max: 20, name: 'mobile-device', keyBy: req => req.student?.id || '' });
 
 router.get('/version', (req, res) => {
   const platform = req.query.platform === 'ios' ? 'IOS' : 'ANDROID';
@@ -25,7 +28,7 @@ function device(body) {
   return null;
 }
 
-router.post('/devices', async (req, res) => {
+router.post('/devices', deviceLimiter, async (req, res) => {
   const registration = device(req.body);
   if (!registration) {
     return res.status(400).json({ success: false, message: 'A valid mobile device token is required.' });

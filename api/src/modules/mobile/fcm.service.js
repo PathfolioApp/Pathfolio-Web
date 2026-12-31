@@ -11,7 +11,14 @@ function configured() {
 function getAuth() {
   if (!auth) {
     const encoded = process.env.MOBILE_FCM_SERVICE_ACCOUNT_BASE64;
-    const credentials = encoded ? JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')) : undefined;
+    let credentials;
+    if (encoded) {
+      try {
+        credentials = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+      } catch {
+        throw new Error('MOBILE_FCM_SERVICE_ACCOUNT_BASE64 is not valid base64-encoded JSON.');
+      }
+    }
     auth = new GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/firebase.messaging'] });
   }
   return auth;
@@ -45,7 +52,10 @@ async function send(devices, remove, fetcher = fetch, getAccessToken = () => get
       else throw new Error(`Firebase Cloud Messaging HTTP ${response.status}`);
     }));
     const failures = outcomes.filter(result => result.status === 'rejected');
-    if (failures.length) logger.api.warn(`FCM delivery failed for ${failures.length} device(s).`);
+    if (failures.length) {
+      const sample = failures[0]?.reason?.message || 'unknown';
+      logger.api.warn(`FCM delivery failed for ${failures.length} device(s) (first error: ${sample}).`);
+    }
   }
 }
 

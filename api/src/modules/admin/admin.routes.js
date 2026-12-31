@@ -118,7 +118,11 @@ router.delete('/companies/:id', requirePermission('company.manage'), (req, res) 
 router.get('/job-posts', requirePermission('job.view'), (req, res) => send(res, async () => ({ jobPosts: await content.jobs(req.query.status) })));
 router.post('/job-posts', requirePermission('job.create'), (req, res) => send(res, async () => ({ jobPost: await content.createJob(req.body, req.student.id) })));
 router.patch('/job-posts/:id', requirePermission('job.update'), (req, res) => send(res, async () => ({ jobPost: await content.updateJob(req.params.id, req.body, { editorId: req.student.id }) })));
-router.get('/job-posts/:id', requirePermission('job.view'), (req, res) => send(res, async () => ({ jobPost: await content.getJobPost(req.params.id) })));
+router.get('/job-posts/:id', requirePermission('job.view'), (req, res) => send(res, async () => {
+  const jobPost = await content.getJobPost(req.params.id);
+  if (!jobPost) throw notFound('Job post');
+  return { jobPost };
+}));
 // Review a pending job: approve / reject with an optional note.
 router.post('/job-posts/:id/review', requirePermission('job.publish'), (req, res) => send(res, async () => ({ jobPost: await content.reviewJob(req.params.id, req.student.id, { decision: req.body.decision, note: req.body.note }) })));
 // Publish is admin-only; requires prior approval unless the admin created the job.

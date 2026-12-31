@@ -18,13 +18,20 @@ router.use(authenticate, requireRecruiter);
 
 const clean = value => String(value || '').trim();
 
-router.get('/history', requirePermission('recruitment.participate'), async (req, res) => {
+router.get('/history', requirePermission('recruitment.participate'), async (req, res, next) => {
   try {
     const companies = await adminContentStore.listCompanies();
-    const myToken = [req.student.personal?.fullName, req.student.personal?.email].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const email = clean(req.student.personal?.email).toLowerCase();
+    const at = email.indexOf('@');
+    const domain = at >= 0 ? email.slice(at + 1) : '';
     const company = companies.find(item => {
-      const token = clean(item.name).toLowerCase().replace(/[^a-z0-9]/g, '');
-      return token.length >= 4 && myToken.includes(token);
+      if (req.student.companyId && req.student.companyId === item.id) return true;
+      let host = '';
+      try {
+        const raw = clean(item.website);
+        if (raw) host = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.replace(/^www\./, '').toLowerCase();
+      } catch { host = ''; }
+      return Boolean(domain && host && (domain === host || domain.endsWith(`.${host}`)));
     });
 
     if (!company) {
@@ -57,7 +64,6 @@ router.get('/history', requirePermission('recruitment.participate'), async (req,
     const totalHires = [...hiresByYear.values()].reduce((sum, count) => sum + count, 0);
 
     const completedDrives = engagements.filter(item => ['completed', 'confirmed'].includes(item.status));
-    const positiveDrives = engagements.filter(item => item.finalOutcome && !/cancel|withdraw|reject/i.test(item.finalOutcome)).length;
     const hasHistory = totalHires > 0 || completedDrives.length > 0 || engagements.length > 0 || companyJobs.length > 0;
 
     // Sentiment: positive when hiring volume is growing or stable-and-present.
@@ -115,7 +121,10 @@ router.get('/history', requirePermission('recruitment.participate'), async (req,
 
     res.json({ success: true, history });
   } catch (error) {
-    res.status(error.statusCode || 400).json({ success: false, message: error.message });
+    if (error?.statusCode && error.statusCode < 500) {
+      return res.status(error.statusCode).json({ success: false, message: error.message });
+    }
+    return next(error);
   }
 });
 

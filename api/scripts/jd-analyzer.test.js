@@ -8,7 +8,10 @@ const {load,candidate}=require('./jd-analyzer-audit.cjs');
 function embeddingService(fetch, {key='fixture',fastTimers=false}={}) {
   const module={exports:{}};
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../src/modules/admin/embedding.service.js'),'utf8'),{
-    module, require:name=>{assert.equal(name,'../../config');return {geminiApiKey:key};},fetch,AbortController,
+    module, require:name=>{
+      if (name==='../../shared/logger') return { api: { warn(){}, info(){}, error(){}, debug(){} } };
+      assert.equal(name,'../../config');return {geminiApiKey:key};
+    },fetch,AbortController,
     setTimeout:(fn,ms)=>setTimeout(fn,fastTimers?Math.min(ms,5):ms),clearTimeout,console:{warn(){}},
   });
   return module.exports;

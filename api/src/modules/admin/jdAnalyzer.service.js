@@ -201,14 +201,14 @@ function extractMinCgpa(text) {
 }
 
 function extractExperienceYears(text) {
-  const match = text.match(/\b(\d{1,2})\s*(?:(?:-|–|—|to)\s*\d{1,2}\s*)?\+?\s*years?\b/i);
+  const match = text.match(/\b(\d{1,2})\s*(?:(?:-|–|\u2014|to)\s*\d{1,2}\s*)?\+?\s*years?\b/i);
   if (!match) return null;
   const value = Number(match[1]);
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 function experienceLabel(text, minimum) {
-  const range = text.match(/\b(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\s*years?\b/i);
+  const range = text.match(/\b(\d{1,2})\s*(?:-|–|\u2014|to)\s*(\d{1,2})\s*years?\b/i);
   if (range) return `${range[1]}–${range[2]} years`;
   return minimum === null ? (/\bfresher|entry.level\b/i.test(text) ? 'Fresher / entry-level' : 'Not specified') : `${minimum}+ years`;
 }
@@ -241,7 +241,7 @@ function stripMarkdown(text) {
     // Remove blockquotes: > quote
     .replace(/^>\s+/gm, '')
     // Remove list bullets / checkboxes: - [ ] item, * item, - item, + item, 1. item
-    .replace(/^[\s•●◦\-*+–—\d.)]+(\[[ xX]\]\s*)?/, '')
+    .replace(/^[\s•●◦\-*+–\u2014\d.)]+(\[[ xX]\]\s*)?/, '')
     .trim();
 }
 

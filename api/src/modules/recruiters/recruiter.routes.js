@@ -7,7 +7,16 @@ const shares = require('./recruiterShare.service');
 
 router.use(authenticate, requireRecruiter);
 
-const send = async (res, action) => { try { res.json({ success: true, ...(await action()) }); } catch (error) { res.status(error.statusCode || 400).json({ success: false, message: error.message }); } };
+const send = async (res, next, action) => {
+  try {
+    res.json({ success: true, ...(await action()) });
+  } catch (error) {
+    if (error?.statusCode && error.statusCode < 500) {
+      return res.status(error.statusCode).json({ success: false, message: error.message });
+    }
+    return next(error);
+  }
+};
 const notFound = label => { const error = new Error(`${label} not found.`); error.statusCode = 404; return error; };
 
 /** Recruiters may only manage their own job posts. */
@@ -18,8 +27,8 @@ async function ownJob(req) {
   return job;
 }
 
-router.get('/companies', requirePermission('company.view'), (req, res) => send(res, async () => ({ companies: await content.companies() })));
-router.get('/overview', requirePermission('portal.overview'), (req, res) => send(res, async () => {
+router.get('/companies', requirePermission('company.view'), (req, res, next) => send(res, next, async () => ({ companies: await content.companies() })));
+router.get('/overview', requirePermission('portal.overview'), (req, res, next) => send(res, next, async () => {
   const jobs = (await content.jobs()).filter(job => job.createdBy === req.student.id);
   const allApplications = await content.applications();
   const myJobIds = new Set(jobs.map(job => job.id));
@@ -42,39 +51,48 @@ router.get('/overview', requirePermission('portal.overview'), (req, res) => send
     }
   };
 }));
-router.get('/jobs', requirePermission('job.view'), (req, res) => send(res, async () => ({ jobPosts: (await content.jobs(req.query.status)).filter(job => job.createdBy === req.student.id) })));
+router.get('/jobs', requirePermission('job.view'), (req, res, next) => send(res, next, async () => ({ jobPosts: (await content.jobs(req.query.status)).filter(job => job.createdBy === req.student.id) })));
 
-router.post('/jobs', requirePermission('job.create'), (req, res) => send(res, async () => {
+router.post('/jobs', requirePermission('job.create'), (req, res, next) => send(res, next, async () => {
   const job = await content.createJob(req.body, req.student.id, { enforceAudience: true });
   // Recruiters never publish directly; optionally submit straight to admin review.
   if (req.body.submit) return { jobPost: await content.submitJobForApproval(job.id, req.student.id) };
   return { jobPost: job };
 }));
 
-router.patch('/jobs/:id', requirePermission('job.update'), (req, res) => send(res, async () => {
-  await ownJob(req);
+router.patch('/jobs/:id', requirePermission('job.update'), (req, res, next) => send(res, next, async () => {
+  const existing = await ownJob(req);
+  if (['published', 'closed', 'archived'].includes(existing.status)) {
+    throw { statusCode: 403, message: 'Published or closed job posts cannot be edited directly. Contact the placement team.' };
+  }
   const job = await content.updateJob(req.params.id, req.body, { editorId: req.student.id });
   if (req.body.submit && ['draft', 'rejected'].includes(job.status)) return { jobPost: await content.submitJobForApproval(job.id, req.student.id) };
   return { jobPost: job };
 }));
 
-router.delete('/jobs/:id', requirePermission('job.update'), (req, res) => send(res, async () => {
+router.delete('/jobs/:id', requirePermission('job.update'), (req, res, next) => send(res, next, async () => {
   const job = await ownJob(req);
   await content.archiveJobPost(job.id);
   return { jobPost: job };
 }));
 
 // Recruiter asks the admin to review/publish, they cannot publish directly.
-router.post('/jobs/:id/submit', requirePermission('job.update'), (req, res) => send(res, async () => { await ownJob(req); return { jobPost: await content.submitJobForApproval(req.params.id, req.student.id) }; }));
+router.post('/jobs/:id/submit', requirePermission('job.update'), (req, res, next) => send(res, next, async () => { await ownJob(req); return { jobPost: await content.submitJobForApproval(req.params.id, req.student.id) }; }));
 
 // Direct publish/unpublish endpoints were removed: publishing is admin-only.
-router.get('/jobs/:id/applications', requirePermission('application.view'), (req, res) => send(res, async () => { await ownJob(req); return { applications: await content.applications(req.params.id) }; }));
+router.get('/jobs/:id/applications', requirePermission('application.view'), (req, res, next) => send(res, next, async () => {
+  await ownJob(req);
+  const apps = await content.applications(req.params.id);
+  // Strip placement-team internal notes before returning applications to recruiters.
+  const sanitized = apps.map(({ internalNote: _internalNote, ...rest }) => rest);
+  return { applications: sanitized };
+}));
 
 // ---------------------------------------------------------------------------
 // Shared candidates, only students an admin explicitly shared with this
 // recruiter. There is no route to search or list the broader student body.
 // ---------------------------------------------------------------------------
-router.get('/shared-candidates', requirePermission('share.view'), (req, res) => send(res, async () => {
+router.get('/shared-candidates', requirePermission('share.view'), (req, res, next) => send(res, next, async () => {
   const all = await shares.listForRecruiter(req.student.id);
   // Optional filters: name/company/department/skill + minimum CGPA.
   const q = String(req.query.search || '').toLowerCase().trim();
@@ -111,7 +129,7 @@ router.get('/shared-candidates', requirePermission('share.view'), (req, res) => 
   }
   return { shares: filtered, total: all.length };
 }));
-router.get('/shared-candidates/:shareId', requirePermission('share.view'), (req, res) => send(res, async () => ({ share: await shares.getForRecruiter(req.params.shareId, req.student.id) })));
-router.post('/shared-candidates/:shareId/feedback', requirePermission('share.feedback'), (req, res) => send(res, async () => ({ share: await shares.recordFeedback(req.params.shareId, req.student.id, req.body) })));
+router.get('/shared-candidates/:shareId', requirePermission('share.view'), (req, res, next) => send(res, next, async () => ({ share: await shares.getForRecruiter(req.params.shareId, req.student.id) })));
+router.post('/shared-candidates/:shareId/feedback', requirePermission('share.feedback'), (req, res, next) => send(res, next, async () => ({ share: await shares.recordFeedback(req.params.shareId, req.student.id, req.body) })));
 
 module.exports = router;

@@ -40,7 +40,7 @@ function sanitizeFilename(filename) {
   const value = String(filename || '').trim();
   if (!value) throw badRequest('Filename is required');
 
-  if (/[/\\]/.test(value) || value.includes('..') || /[\u0000<>:"|?*]/.test(value)) {
+  if (/[/\\]/.test(value) || value.includes('..') || /[\u0000-\u001F\u007F<>:"|?*]/.test(value)) {
     throw badRequest('Filename contains invalid characters');
   }
 
@@ -54,7 +54,7 @@ function validateFilenameForRename(filename, currentFilename) {
   const value = String(filename || '').trim();
   if (!value) throw badRequest('Filename is required');
 
-  if (/[/\\]/.test(value) || value.includes('..') || /[\u0000<>:"|?*]/.test(value)) {
+  if (/[/\\]/.test(value) || value.includes('..') || /[\u0000-\u001F\u007F<>:"|?*]/.test(value)) {
     throw badRequest('Filename contains invalid characters');
   }
 
@@ -101,7 +101,7 @@ function generateProfessionalResumeFilename(name, role, company) {
   const cleanPart = (str) => {
     return String(str || '')
       .replace(/[/\\]+/g, '_')
-      .replace(/[\u0000<>:"|?*—–]/g, '_')
+      .replace(/[\u0000<>:"|?*\u2014–]/g, '_')
       .replace(/[^a-zA-Z0-9_\- ]/g, '')
       .trim()
       .replace(/\s+/g, '_')

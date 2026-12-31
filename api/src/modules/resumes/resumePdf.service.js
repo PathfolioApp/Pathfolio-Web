@@ -120,7 +120,7 @@ async function getBrowser() {
         ? { hint: 'Host blocks the browser sandbox. Set PUPPETEER_NO_SANDBOX=1 only where the container is the isolation boundary.' }
         : {}),
     });
-    throw failure('PDF export is unavailable. Check the server\u2019s Chromium installation or use Print / Save as PDF.', 503);
+    throw failure("PDF export is unavailable. Check the server's Chromium installation or use Print / Save as PDF.", 503);
   }
 }
 
@@ -157,7 +157,9 @@ async function renderResumePdf(html) {
       await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 1 });
       await page.emulateMediaType('print');
       const policy = '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src &#39;none&#39;; font-src &#39;none&#39;; frame-src &#39;none&#39;; object-src &#39;none&#39;; form-action &#39;none&#39;">';
-      const document = html.replace(/<head(?:\s[^>]*)?>/, match => match + policy);
+      const document = /<head(?:\s[^>]*)?>/i.test(html)
+        ? html.replace(/<head(?:\s[^>]*)?>/i, match => match + policy)
+        : html.replace(/<!doctype html>/i, match => `${match}<head>${policy}</head>`);
       await page.setContent(document, { waitUntil: 'domcontentloaded', timeout: 8_000 });
       const { DENSITY_LIMITS } = await import('../../../../shared/resume/resumeDocument.mjs');
       await page.evaluate(async limits => {
@@ -178,6 +180,11 @@ async function renderResumePdf(html) {
       return pdf;
     } finally {
       if (context) await context.close().catch(() => {});
+      activeExports--;
+      if (!activeExports) {
+        idleTimer = setTimeout(() => { closePdfBrowser().catch(() => {}); }, 30_000);
+        idleTimer.unref?.();
+      }
     }
   };
   try {
@@ -190,11 +197,6 @@ async function renderResumePdf(html) {
     })]);
   } finally {
     clearTimeout(deadline);
-    activeExports--;
-    if (!activeExports) {
-      idleTimer = setTimeout(() => { closePdfBrowser().catch(() => {}); }, 30_000);
-      idleTimer.unref?.();
-    }
   }
 }
 

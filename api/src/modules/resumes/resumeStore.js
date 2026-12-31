@@ -252,6 +252,11 @@ class ResumeStore {
       const c = await this.pool.getConnection();
       try {
         await c.beginTransaction();
+        const [[target]] = await c.execute('SELECT id FROM resumes WHERE id = ? AND student_id = ? FOR UPDATE', [resumeId, studentId]);
+        if (!target) {
+          await c.rollback();
+          return null;
+        }
         await c.execute('UPDATE resumes SET is_default = FALSE WHERE student_id = ?', [studentId]);
         await c.execute('UPDATE resumes SET is_default = TRUE WHERE id = ? AND student_id = ?', [resumeId, studentId]);
         await c.commit();

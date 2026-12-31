@@ -8,7 +8,9 @@ const { good } = require('./resume-parser-audit.cjs');
 function gemini(fetch) {
   const module = { exports: {} }, timers = new Set();
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/shared/gemini.service.js'),'utf8'), {
-    module, Buffer, AbortController, console: { warn() {} }, require: () => ({geminiApiKey:'fixture'}), fetch,
+    module, Buffer, AbortController, console: { warn() {} },
+    require: name => name === './logger' ? { api: { warn() {}, info() {}, error() {}, debug() {} }, describeError: e => e?.message || String(e) } : ({geminiApiKey:'fixture'}),
+    fetch,
     setTimeout(fn,ms) { const timer={fn,ms}; timers.add(timer); return timer; }, clearTimeout(timer) { timers.delete(timer); },
   });
   return {...module.exports, timers};

@@ -34,7 +34,7 @@ function apply(root, changes) {
       else delete parent[last];
     } else {
       const index = parent.findIndex(item => item.id === last.id);
-      if (!after.exists) parent.splice(index, 1);
+      if (!after.exists) { if (index >= 0) parent.splice(index, 1); }
       else if (index < 0) parent.push(structuredClone(after.value));
       else parent[index] = structuredClone(after.value);
     }

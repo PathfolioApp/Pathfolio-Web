@@ -36,7 +36,8 @@ class OnboardingController {
       }
 
       const student = await require('../students/studentStore').getStudentById(result.id);
-      const session = await authService.register(student);
+      if (!student) return res.status(500).json({ success: false, message: 'Unable to load newly created account.' });
+      const session = await authService.register(student, req.get('user-agent') || '');
       return res.status(201).json({
         success: true,
         message: 'Onboarding profile registered successfully.',
@@ -44,10 +45,13 @@ class OnboardingController {
         ...deliverSession(req, res, session.token, sessionCookieOptions)
       });
     } catch (error) {
-      return res.status(error.statusCode || 400).json({
-        success: false,
-        message: error.message || 'Failed to complete registration.'
-      });
+      if (error?.statusCode && error.statusCode < 500) {
+        return res.status(error.statusCode).json({
+          success: false,
+          message: error.message || 'Failed to complete registration.'
+        });
+      }
+      return next(error);
     }
   }
 
@@ -57,13 +61,17 @@ class OnboardingController {
       const result = await onboardingService.verifyEmailToken(req.body.token);
       if (result.success && result.student) {
         const student = await require('../students/studentStore').getStudentById(result.student.id);
-        const session = await authService.register(student);
+        if (!student) return res.status(500).json({ success: false, message: 'Unable to load verified account.' });
+        const session = await authService.register(student, req.get('user-agent') || '');
         const delivery = deliverSession(req, res, session.token, sessionCookieOptions);
         return res.status(200).json({ ...result, ...delivery, ...(delivery.token && { student: session.student }) });
       }
       return res.status(result.success ? 200 : 400).json(result);
     } catch (error) {
-      return res.status(error.statusCode || 400).json({ success: false, message: error.message || 'Email verification failed.' });
+      if (error?.statusCode && error.statusCode < 500) {
+        return res.status(error.statusCode).json({ success: false, message: error.message || 'Email verification failed.' });
+      }
+      return next(error);
     }
   }
 
@@ -72,10 +80,13 @@ class OnboardingController {
       const result = await onboardingService.completeOnboarding(req.student.id);
       return res.status(200).json(result);
     } catch (error) {
-      return res.status(400).json({
-        success: false,
-        message: error.message || 'Failed to complete onboarding.'
-      });
+      if (error?.statusCode && error.statusCode < 500) {
+        return res.status(error.statusCode).json({
+          success: false,
+          message: error.message || 'Failed to complete onboarding.'
+        });
+      }
+      return next(error);
     }
   }
 }

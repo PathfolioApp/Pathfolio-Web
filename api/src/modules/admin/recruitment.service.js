@@ -219,19 +219,30 @@ async function sendProposal(engagementId, adminId) {
   return { engagement, message };
 }
 
+function recruiterMatchesCompanyStrict(recruiter, company, engagement = null) {
+  if (!recruiter || !company) return false;
+  if (recruiter.companyId && recruiter.companyId === company.id) return true;
+  const email = String(recruiter.personal?.email || '').trim().toLowerCase();
+  if (engagement?.companyContact && email && engagement.companyContact.trim().toLowerCase() === email) return true;
+  const at = email.indexOf('@');
+  const domain = at >= 0 ? email.slice(at + 1) : '';
+  let host = '';
+  try {
+    const raw = String(company.website || '').trim();
+    if (raw) host = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.replace(/^www\./, '').toLowerCase();
+  } catch { host = ''; }
+  if (domain && host && (domain === host || domain.endsWith(`.${host}`))) return true;
+  return false;
+}
+
 async function notifyRecruitersForCompany(companyId, notification) {
+  const company = await adminContentStore.getCompany(companyId);
+  if (!company) return;
   const students = await studentStore.listStudents();
   const recruiters = students.filter(student => (student.isRecruiter || student.rolePortal === 'recruiter') && !student.blocked);
-  const company = await adminContentStore.getCompany(companyId);
-  const companyToken = (company?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const matched = recruiters.filter(recruiter => {
-    const haystack = [recruiter.personal?.fullName, recruiter.personal?.email].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]/g, '');
-    return companyToken.length >= 4 && haystack.includes(companyToken);
-  });
-  // Fall back to notifying all recruiters when no name-matched account exists
-  // (single-tenant TnP deployments usually have one company account per firm).
-  const targets = matched.length ? matched : recruiters;
-  await Promise.all(targets.map(recruiter => studentStore.createNotification(recruiter.id, notification)));
+  const matched = recruiters.filter(recruiter => recruiterMatchesCompanyStrict(recruiter, company));
+  if (!matched.length) return;
+  await Promise.all(matched.map(recruiter => studentStore.createNotification(recruiter.id, notification)));
 }
 
 const ALLOWED_TRANSITIONS = {
@@ -736,14 +747,10 @@ async function shareCandidate(input, adminId) {
 }
 
 async function resolveRecruiterForCompany(company) {
+  if (!company) return null;
   const users = await studentStore.listStudents();
   const recruiters = users.filter(user => (user.isRecruiter || user.rolePortal === 'recruiter') && !user.blocked);
-  const token = (company.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (token.length >= 4) {
-    const match = recruiters.find(recruiter => [recruiter.personal?.fullName, recruiter.personal?.email].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]/g, '').includes(token));
-    if (match) return match;
-  }
-  return recruiters[0] || null;
+  return recruiters.find(recruiter => recruiterMatchesCompanyStrict(recruiter, company)) || null;
 }
 
 // --------------------------------------------------------------- resume policy enforcement
@@ -762,8 +769,18 @@ async function resolveResumeForShare(shareId, { chosenResumeId = null, deciderId
     const resume = await resumeStore.findOwnedResume(share.studentId, chosenResumeId);
     if (!resume) throw notFound('Resume');
     const updated = await store.saveShare({ ...share, resumeId: String(chosenResumeId), status: share.status === 'shared' ? 'shared' : share.status });
-    await auditLog.record({ actorId: share.studentId, action: 'recruitment.resume.selected', entityType: 'recruitment_share', entityId: shareId, entityLabel: resume.filename, detail: 'Student selected their resume (student-controlled policy).' });
-    return { share: updated, resumeId: updated.resumeId, decidedBy: 'student' };
+    const actorId = deciderId || share.studentId;
+    await auditLog.record({
+      actorId,
+      action: 'recruitment.resume.selected',
+      entityType: 'recruitment_share',
+      entityId: shareId,
+      entityLabel: resume.filename,
+      detail: deciderId && deciderId !== share.studentId
+        ? 'Placement team updated resume selection (student-controlled policy).'
+        : 'Student selected their resume (student-controlled policy).'
+    });
+    return { share: updated, resumeId: updated.resumeId, decidedBy: deciderId && deciderId !== share.studentId ? 'university' : 'student' };
   }
   // university_controlled / ai_university: decider must be the placement team.
   if (!deciderId) throw { statusCode: 403, message: 'University approval is required under the configured resume policy.' };
@@ -785,16 +802,15 @@ async function getShareForRecruiter(shareId, recruiterId) {
   if (!share) throw notFound('Share');
   const recruiter = await studentStore.getStudentById(recruiterId);
   const company = await adminContentStore.getCompany(share.companyId);
-  // Recruiters see only shares addressed to their company (name-matched) or
-  // shares explicitly addressed to their recruiter account.
-  const token = (company?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const recruiterToken = [recruiter?.personal?.fullName, recruiter?.personal?.email].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (share.recruiterId !== recruiterId && !(token.length >= 4 && recruiterToken.includes(token))) {
+  const engagementForAuth = share.engagementId ? await store.getEngagement(share.engagementId) : null;
+  // Recruiters see only shares explicitly addressed to them or strictly matched to their company.
+  if (share.recruiterId !== recruiterId && !recruiterMatchesCompanyStrict(recruiter, company, engagementForAuth)) {
     throw { statusCode: 403, message: 'This share is not addressed to your company.' };
   }
   if (share.status === 'revoked') throw { statusCode: 403, message: 'Access to this candidate was revoked by the placement team.' };
   const student = await studentStore.getStudentById(share.studentId);
-  const engagement = share.engagementId ? await store.getEngagement(share.engagementId) : null;
+  if (!student) throw notFound('Candidate');
+  const engagement = engagementForAuth;
   const level = share.accessLevel;
   const base = {
     shareId: share.id,
@@ -879,10 +895,12 @@ async function recordShareFeedback(shareId, recruiterId, input) {
   if (!share) throw notFound('Share');
   const recruiter = await studentStore.getStudentById(recruiterId);
   const company = await adminContentStore.getCompany(share.companyId);
-  const token = (company?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const recruiterToken = [recruiter?.personal?.fullName, recruiter?.personal?.email].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (share.recruiterId !== recruiterId && !(token.length >= 4 && recruiterToken.includes(token))) {
+  const engagementForAuth = share.engagementId ? await store.getEngagement(share.engagementId) : null;
+  if (share.recruiterId !== recruiterId && !recruiterMatchesCompanyStrict(recruiter, company, engagementForAuth)) {
     throw { statusCode: 403, message: 'This share is not addressed to your company.' };
+  }
+  if (share.status === 'revoked') {
+    throw { statusCode: 403, message: 'Access to this candidate was revoked by the placement team.' };
   }
   const response = clean(input.response);
   if (!FEEDBACK_TYPES.includes(response)) {

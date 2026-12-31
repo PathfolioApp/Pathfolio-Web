@@ -113,13 +113,13 @@ function descriptionWithoutDuplicateBullets(preamble, bullets) {
 }
 
 function extractDateText(text) {
-  return String(text || '').match(/(?:[A-Z][a-z]{2,9}\.?\s+)?(?:19|20)\d{2}(?:\s*(?:[\/-]|–|—|to)\s*(?:(?:[A-Z][a-z]{2,9}\.?\s+)?(?:19|20)\d{2}|present|current))?|(?:0?[1-9]|1[0-2])[\/-](?:19|20)\d{2}/i)?.[0]?.trim() || '';
+  return String(text || '').match(/(?:[A-Z][a-z]{2,9}\.?\s+)?(?:19|20)\d{2}(?:\s*(?:[\/-]|–|\u2014|to)\s*(?:(?:[A-Z][a-z]{2,9}\.?\s+)?(?:19|20)\d{2}|present|current))?|(?:0?[1-9]|1[0-2])[\/-](?:19|20)\d{2}/i)?.[0]?.trim() || '';
 }
 
 function cleanRecordTitle(title, dates) {
   if (!title) return '';
   if (!dates) return title;
-  const cleaned = title.replace(new RegExp(`\\s*${dates.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')}\\s*$`, 'i'), '').trim();
+  const cleaned = title.replace(new RegExp(`\\s*${dates.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i'), '').trim();
   return (cleaned || title).replace(/[|·\s-]+$/, '').trim();
 }
 
@@ -320,7 +320,7 @@ function normalizeLlmStructured(draft, text, lines, sections, contact, sourceMet
     }
   }
   // Extraction is source copying, not rewriting. Keep negations, quantities and scope intact.
-  const canonical = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
+  const canonical = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[–\u2014]/g, '-').replace(/\s+/g, ' ').trim();
   const supported = (value, scope) => {
     if (typeof value !== 'string' || !value.trim()) return '';
     const needle = canonical(value), hay = canonical(scope);
