@@ -87,8 +87,9 @@ function makeScope(scope) {
 
 const log = makeScope('app');
 log.scoped = makeScope;
+const clientIp = require('./clientIp');
 log.runWithRequest = (req, fn) => {
-  const ip = String(req.ip || req.socket?.remoteAddress || '-').replace(/^::ffff:/, '');
+  const ip = clientIp(req);
   return requestContext.run({ ip }, fn);
 };
 

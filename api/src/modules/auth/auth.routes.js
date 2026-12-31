@@ -8,6 +8,7 @@ const config = require('../../config');
 const rateLimit = require('../../shared/rateLimit');
 const { requirePermission } = require('../../shared/permissions');
 const { sessionToken, deliverSession } = require('../../shared/sessionToken');
+const clientIp = require('../../shared/clientIp');
 const router = express.Router();
 const { touchLastSeen } = authenticate;
 
@@ -35,7 +36,7 @@ router.get('/providers', (req, res) => {
 router.post('/firebase', loginLimiter, async (req, res) => {
   try {
     const { student, token } = await auth.loginWithFirebase(req.body?.idToken, req.get('user-agent') || '');
-    await touchLastSeen(student, req.ip);
+    await touchLastSeen(student, clientIp(req));
     res.json({ ...sessionResponse(student), ...deliverSession(req, res, token, cookieOptions) });
   } catch (error) {
     res.status(error.statusCode || 401).json({ success: false, message: error.message });
@@ -45,7 +46,7 @@ router.post('/firebase', loginLimiter, async (req, res) => {
 router.post('/login', loginLimiter, async (req, res) => {
   try {
     const { student, token } = await auth.login(req.body?.email, req.body?.password, req.get('user-agent') || '');
-    await touchLastSeen(student, req.ip);
+    await touchLastSeen(student, clientIp(req));
     res.json({ ...sessionResponse(student), ...deliverSession(req, res, token, cookieOptions) });
   } catch (error) {
     res.status(401).json({ success: false, message: error.message });
@@ -60,7 +61,7 @@ router.post('/logout', async (req, res) => {
 
 router.get('/me', async (req, res) => {
   const student = await auth.getStudentForSession(sessionToken(req));
-  await touchLastSeen(student, req.ip);
+  await touchLastSeen(student, clientIp(req));
   res.set('Cache-Control', 'no-store').json(sessionResponse(student));
 });
 

@@ -13,6 +13,7 @@
  * matching the API's error envelope, plus standard RateLimit headers.
  */
 const log = require('./logger');
+const clientIp = require('./clientIp');
 
 const buckets = new Map(); // key -> { count, resetAt }
 let lastSweep = Date.now();
@@ -39,7 +40,7 @@ function rateLimit({ windowMs = 60_000, max = 10, keyBy, message = 'Too many req
   return (req, res, next) => {
     const now = Date.now();
     sweep(now, windowMs);
-    const ip = req.ip || (req.socket && req.socket.remoteAddress) || 'unknown';
+    const ip = clientIp(req);
     const extra = keyBy ? String(keyBy(req) || '') : '';
     const key = `${limiterId}|${ip}|${extra}`;
     let bucket = buckets.get(key);

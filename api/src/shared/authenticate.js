@@ -5,6 +5,7 @@ const registry = require('../modules/access/apiKeyRegistry');
 const studentStore = require('../modules/students/studentStore');
 const auth = require('../modules/auth/auth.service');
 const log = require('./logger');
+const clientIp = require('./clientIp');
 const { isTransientDbError } = require('./db');
 
 /**
@@ -56,7 +57,7 @@ module.exports = async (req, res, next) => {
     res.set('RateLimit-Reset', String(rate.reset));
     if (!rate.allowed) return res.set('Retry-After', String(rate.reset)).status(429).json({ success: false, message: 'API key rate limit exceeded.' });
     req.keyPermissions = effective;
-  } else await touchLastSeen(student, req.ip);
+  } else await touchLastSeen(student, clientIp(req));
   req.student = student;
   req.sessionToken = key ? null : token;
   next();
