@@ -69,6 +69,9 @@ export async function sendEmailSignInLink(email) {
   if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
     throw new Error('Enter a valid email address first.');
   }
+  if (normalized === 'admin@kiit.ac.in') {
+    throw new Error('This email address is reserved and cannot be used.');
+  }
   const auth = getFirebaseAuth();
   const actionCodeSettings = {
     url: `${window.location.origin}/signin`,

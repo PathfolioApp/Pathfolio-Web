@@ -181,23 +181,30 @@ try {
 
     $commit = (git rev-parse HEAD).Trim()
     $notes = "Pathfolio Android $newVersion (build $newBuild), source commit $commit.`n`n**Package:** in.potenfyr.pathfolio`n**Checksum:** SHA256SUMS"
-    $versionTag = "android-v$newVersion"
-
+    $versionTag = "alpha-$newVersion"
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     gh release view $versionTag *> $null
-    if ($LASTEXITCODE -eq 0) {
+    $exists = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $prevPref
+    if ($exists) {
         gh release upload $versionTag $outApk $outSums --clobber
-        gh release edit $versionTag --title "Pathfolio Android $newVersion" --notes $notes
+        gh release edit $versionTag --title "Pathfolio Android $newVersion (Alpha)" --notes $notes --prerelease
     } else {
-        gh release create $versionTag $outApk $outSums --target $commit --title "Pathfolio Android $newVersion" --notes $notes
+        gh release create $versionTag $outApk $outSums --target $commit --title "Pathfolio Android $newVersion (Alpha)" --notes $notes --prerelease
     }
     if ($LASTEXITCODE -ne 0) { throw "Failed to publish $versionTag release." }
 
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     gh release view android-latest *> $null
-    if ($LASTEXITCODE -eq 0) {
+    $latestExists = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $prevPref
+    if ($latestExists) {
         gh release upload android-latest $outApk $outSums --clobber
-        gh release edit android-latest --title "Pathfolio Android $newVersion" --notes $notes
+        gh release edit android-latest --title "Pathfolio Android $newVersion (Alpha)" --notes $notes --prerelease
     } else {
-        gh release create android-latest $outApk $outSums --target $commit --title "Pathfolio Android $newVersion" --notes $notes --latest=false
+        gh release create android-latest $outApk $outSums --target $commit --title "Pathfolio Android $newVersion (Alpha)" --notes $notes --prerelease --latest=false
     }
     if ($LASTEXITCODE -ne 0) { throw 'Failed to update android-latest release.' }
 } finally {

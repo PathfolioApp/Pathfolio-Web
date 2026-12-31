@@ -232,6 +232,10 @@ class MainActivity : FlutterActivity() {
             result.error("invalid", "Enter your email address.", null)
             return
         }
+        if (email.equals("admin@kiit.ac.in", ignoreCase = true)) {
+            result.error("invalid", "This email address is reserved and cannot be used.", null)
+            return
+        }
         val settings = ActionCodeSettings.newBuilder()
             .setUrl("https://pathfolio.potenfyr.in/signin")
             .setHandleCodeInApp(true)

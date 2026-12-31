@@ -83,10 +83,20 @@ function renderEmailLayout({ eyebrow, title, greeting, bodyHtml, ctaLabel, ctaUr
 </html>`;
 }
 
+const BLOCKED_EMAILS = new Set(['admin@kiit.ac.in']);
+
+function assertEmailAllowed(to) {
+  const normalized = String(to || '').trim().toLowerCase();
+  if (BLOCKED_EMAILS.has(normalized)) {
+    throw Object.assign(new Error('Sending email to this address is disabled.'), { statusCode: 403 });
+  }
+}
+
 class EmailService {
   isConfigured(config) { return Boolean(config?.smtp?.configured); }
 
   async sendPasswordResetEmail(config, { to, token }) {
+    assertEmailAllowed(to);
     if (!this.isConfigured(config)) throw new Error('Email delivery is not configured.');
     const url = new URL('/reset-password', config.clientOrigins[0]);
     url.hash = 'token=' + encodeURIComponent(token);
@@ -117,6 +127,7 @@ class EmailService {
   }
 
   async sendVerificationEmail(config, { to, rollNumber, token }) {
+    assertEmailAllowed(to);
     if (!this.isConfigured(config)) {
       const error = new Error('Email delivery is not configured on the server.');
       error.statusCode = 503;

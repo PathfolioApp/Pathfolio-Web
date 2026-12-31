@@ -183,6 +183,9 @@ class AuthService {
   async register(student) { return { student: await access.resolve(publicStudent(student)), token: await studentStore.createSession(student.id) }; }
   async loginWithFirebase(idToken, userAgent) {
     const identity = await firebaseService.verifyIdToken(idToken);
+    if (identity.email === 'admin@kiit.ac.in') {
+      throw Object.assign(new Error('This email address is reserved and cannot be used.'), { statusCode: 403 });
+    }
     let student = await studentStore.getStudentByEmail(identity.email);
     if (student) {
       if (student.blocked) {

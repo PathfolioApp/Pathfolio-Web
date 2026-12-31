@@ -100,6 +100,9 @@ class OnboardingService {
     if (!email || email.length > 254 || !INSTITUTIONAL_EMAIL_PATTERN.test(email)) {
       throw new Error('Please use your KIIT institutional email in the format rollnumber@kiit.ac.in.');
     }
+    if (email === 'admin@kiit.ac.in') {
+      throw Object.assign(new Error('This email address is reserved and cannot be registered.'), { statusCode: 403 });
+    }
     const rollNumber = extractRollNumber(email);
     if (!rollNumber || rollNumber.length > 32) {
       throw new Error('Roll number must be 32 characters or fewer.');
