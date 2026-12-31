@@ -20,9 +20,9 @@ function resolveTheme(mode) {
 }
 
 export function ThemeProvider({ children }) {
-  const [mode, setMode] = useState(() => localStorage.getItem(MODE_KEY) || 'system');
+  const [mode, setMode] = useState(() => localStorage.getItem(MODE_KEY) || 'light');
   const [accent, setAccent] = useState(() => localStorage.getItem(ACCENT_KEY) || 'forest');
-  const [resolved, setResolved] = useState(() => resolveTheme(localStorage.getItem(MODE_KEY) || 'system'));
+  const [resolved, setResolved] = useState(() => resolveTheme(localStorage.getItem(MODE_KEY) || 'light'));
 
   useEffect(() => {
     const apply = () => {
