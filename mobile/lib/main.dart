@@ -9,6 +9,7 @@ import 'profile.dart';
 import 'push.dart';
 import 'resumes.dart';
 import 'student.dart';
+import 'timers.dart';
 import 'ui.dart';
 
 void main() {
@@ -17,8 +18,15 @@ void main() {
 }
 
 class PathfolioApp extends StatefulWidget {
-  const PathfolioApp({super.key, required this.session});
+  const PathfolioApp({
+    super.key,
+    required this.session,
+    this.themeController,
+    this.timerController,
+  });
   final Session session;
+  final ThemeController? themeController;
+  final TimerController? timerController;
   @override
   State<PathfolioApp> createState() => _PathfolioAppState();
 }
@@ -29,6 +37,10 @@ class _PathfolioAppState extends State<PathfolioApp>
   final messages = GlobalKey<ScaffoldMessengerState>();
   late final StreamSubscription<Uri> links;
   late final PushRegistration push = PushRegistration(widget.session);
+  late final ThemeController theme =
+      widget.themeController ?? ThemeController();
+  late final TimerController timers =
+      widget.timerController ?? TimerController();
   bool wasSignedIn = false;
   bool openInbox = false;
   String? handledLink;
@@ -38,6 +50,23 @@ class _PathfolioAppState extends State<PathfolioApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.session.addListener(sessionChanged);
+    timers.onFocusCompleted = () {
+      messages.currentState?.showSnackBar(
+        SnackBar(
+          content: Text('${timers.mode} complete! Great job.'),
+          action: SnackBarAction(
+            label: 'Open timer',
+            onPressed: () => navigator.currentState?.push(
+              MaterialPageRoute<void>(
+                builder: (_) => TimersScreen(controller: timers),
+              ),
+            ),
+          ),
+        ),
+      );
+    };
+    unawaited(theme.restore());
+    unawaited(timers.restore());
     unawaited(widget.session.restore());
     final appLinks = AppLinks();
     links = appLinks.uriLinkStream.listen(receiveLink, onError: (Object _) {});
@@ -90,6 +119,8 @@ class _PathfolioAppState extends State<PathfolioApp>
     widget.session.removeListener(sessionChanged);
     PushRegistration.channel.setMethodCallHandler(null);
     unawaited(links.cancel());
+    if (widget.themeController == null) theme.dispose();
+    if (widget.timerController == null) timers.dispose();
     super.dispose();
   }
 
@@ -217,15 +248,26 @@ class _PathfolioAppState extends State<PathfolioApp>
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Pathfolio',
-    debugShowCheckedModeBanner: false,
-    theme: pathfolioTheme(),
-    navigatorKey: navigator,
-    scaffoldMessengerKey: messages,
-    home: ListenableBuilder(
-      listenable: widget.session,
-      builder: (context, _) => SessionHome(widget.session),
+  Widget build(BuildContext context) => ThemeScope(
+    controller: theme,
+    child: TimerScope(
+      controller: timers,
+      child: ListenableBuilder(
+        listenable: theme,
+        builder: (context, _) => MaterialApp(
+          title: 'Pathfolio',
+          debugShowCheckedModeBanner: false,
+          theme: pathfolioTheme(Brightness.light),
+          darkTheme: pathfolioDarkTheme(),
+          themeMode: theme.mode,
+          navigatorKey: navigator,
+          scaffoldMessengerKey: messages,
+          home: ListenableBuilder(
+            listenable: widget.session,
+            builder: (context, _) => SessionHome(widget.session),
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -295,24 +337,60 @@ class _SessionHomeState extends State<SessionHome> {
 }
 
 class StudentShell extends StatefulWidget {
-  const StudentShell(this.session, {super.key});
+  const StudentShell(this.session, {super.key, this.initialIndex = 0});
   final Session session;
+  final int initialIndex;
   @override
   State<StudentShell> createState() => _StudentShellState();
 }
 
 class _StudentShellState extends State<StudentShell> {
-  int selected = 0;
-  final visited = <int>{0};
+  late int selected = widget.initialIndex;
+  late final visited = <int>{widget.initialIndex};
 
-  void select(int index) => setState(() {
-    selected = index;
-    visited.add(index);
-  });
+  void select(int index) {
+    if (selected == index) return;
+    setState(() {
+      selected = index;
+      visited.add(index);
+    });
+  }
+
+  static const _dockItems = [
+    DockItem(
+      icon: Icons.space_dashboard_outlined,
+      selectedIcon: Icons.space_dashboard_rounded,
+      label: 'Home',
+    ),
+    DockItem(
+      icon: Icons.work_outline_rounded,
+      selectedIcon: Icons.work_rounded,
+      label: 'Placements',
+    ),
+    DockItem(
+      icon: Icons.description_outlined,
+      selectedIcon: Icons.description_rounded,
+      label: 'Resumes',
+    ),
+    DockItem(
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
+      label: 'Profile',
+    ),
+    DockItem(
+      icon: Icons.grid_view_outlined,
+      selectedIcon: Icons.grid_view_rounded,
+      label: 'More',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
+    final c = pfColors(context);
+    final themeCtrl = ThemeScope.maybeOf(context);
+    final timerCtrl = TimerScope.maybeOf(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final pages = [
       Dashboard(session, onNavigate: select),
       Placements(session),
@@ -320,36 +398,107 @@ class _StudentShellState extends State<StudentShell> {
       StudentProfile(session),
       More(session),
     ];
+
     return Scaffold(
+      extendBody: true,
       appBar: AppBar(
-        titleSpacing: 20,
+        toolbarHeight: 54,
+        titleSpacing: 16,
         title: Row(
           children: [
-            Image.asset(
-              'assets/icon.png',
-              width: 30,
-              height: 30,
-              excludeFromSemantics: true,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Image.asset(
+                'assets/icon.png',
+                width: 26,
+                height: 26,
+                excludeFromSemantics: true,
+              ),
             ),
             const SizedBox(width: 8),
-            const Text(
+            Text(
               'Pathfolio',
               style: TextStyle(
                 fontFamily: 'Newsreader',
-                fontSize: 24,
-                fontWeight: FontWeight.w600,
+                fontSize: 20,
+                fontWeight: FontWeight.w500,
+                color: c.ink,
               ),
             ),
           ],
         ),
         actions: [
+          if (timerCtrl != null)
+            ListenableBuilder(
+              listenable: timerCtrl,
+              builder: (context, _) {
+                if (timerCtrl.isRunning) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () =>
+                          openPage(context, TimersScreen(controller: timerCtrl)),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.primaryContainer,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.timer_rounded,
+                              size: 14,
+                              color: c.onPrimaryContainer,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              timerCtrl.formattedRemaining,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: c.onPrimaryContainer,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                return IconButton(
+                  tooltip: 'Timers & reminders',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.timer_outlined, size: 21),
+                  onPressed: () =>
+                      openPage(context, TimersScreen(controller: timerCtrl)),
+                );
+              },
+            ),
+          if (themeCtrl != null)
+            IconButton(
+              tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                size: 20,
+              ),
+              onPressed: () => themeCtrl.toggleBrightness(context),
+            ),
           if (session.can('notification.view'))
             IconButton(
               tooltip: 'Notifications',
-              icon: const Icon(Icons.notifications_none_rounded),
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.notifications_none_rounded, size: 21),
               onPressed: () => openPage(context, Inbox(session)),
             ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
         ],
       ),
       body: SafeArea(
@@ -359,36 +508,19 @@ class _StudentShellState extends State<StudentShell> {
           index: selected,
           children: [
             for (var i = 0; i < pages.length; i++)
-              visited.contains(i) ? pages[i] : const SizedBox.shrink(),
+              AnimatedOpacity(
+                opacity: selected == i ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                child: visited.contains(i) ? pages[i] : const SizedBox.shrink(),
+              ),
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: FloatingGlassDock(
         selectedIndex: selected,
-        onDestinationSelected: select,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.space_dashboard_outlined),
-            selectedIcon: Icon(Icons.space_dashboard),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.work_outline),
-            selectedIcon: Icon(Icons.work),
-            label: 'Placements',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.description_outlined),
-            selectedIcon: Icon(Icons.description),
-            label: 'Resumes',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Profile',
-          ),
-          NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
-        ],
+        onSelected: select,
+        items: _dockItems,
       ),
     );
   }

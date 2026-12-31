@@ -2,6 +2,9 @@ package `in`.potenfyr.pathfolio
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -23,6 +26,7 @@ class MainActivity : FlutterActivity() {
     private var pendingGoogleSignIn: MethodChannel.Result? = null
     private var channel: MethodChannel? = null
     private var authChannel: MethodChannel? = null
+    private var timerChannel: MethodChannel? = null
     private val notificationManager get() = NotificationManagerCompat.from(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -98,6 +102,62 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        PathfolioTimerReceiver.ensureChannel(this)
+        timerChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pathfolio/timer")
+        timerChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "schedule" -> {
+                    val id = call.argument<Int>("id") ?: 41001
+                    val title = call.argument<String>("title") ?: "Pathfolio timer"
+                    val body = call.argument<String>("body") ?: "Your timer has finished."
+                    val triggerAtMs = call.argument<Long>("triggerAtMs")
+                        ?: (System.currentTimeMillis() + 1000L)
+                    val intent = Intent(this, PathfolioTimerReceiver::class.java).apply {
+                        putExtra("id", id)
+                        putExtra("title", title)
+                        putExtra("body", body)
+                    }
+                    val pending = PendingIntent.getBroadcast(
+                        this,
+                        id,
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                    try {
+                        alarmManager.setAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            triggerAtMs,
+                            pending
+                        )
+                        result.success(true)
+                    } catch (_: SecurityException) {
+                        result.success(false)
+                    }
+                }
+                "cancel" -> {
+                    val id = call.argument<Int>("id") ?: 41001
+                    val intent = Intent(this, PathfolioTimerReceiver::class.java)
+                    val pending = PendingIntent.getBroadcast(
+                        this,
+                        id,
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                    alarmManager.cancel(pending)
+                    result.success(null)
+                }
+                "showNow" -> {
+                    val id = call.argument<Int>("id") ?: 41999
+                    val title = call.argument<String>("title") ?: "Pathfolio timer"
+                    val body = call.argument<String>("body") ?: "Timer notifications are active."
+                    PathfolioTimerReceiver.showTimerNotification(this, id, title, body)
+                    result.success(notificationManager.areNotificationsEnabled())
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -110,6 +170,8 @@ class MainActivity : FlutterActivity() {
         channel = null
         authChannel?.setMethodCallHandler(null)
         authChannel = null
+        timerChannel?.setMethodCallHandler(null)
+        timerChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

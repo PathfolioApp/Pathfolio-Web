@@ -1,27 +1,65 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'account.dart';
 import 'api.dart';
 import 'push.dart';
+import 'timers.dart';
 import 'ui.dart';
 
 const opportunities = '/api/opportunities';
+const _bookmarksKey = 'pathfolio.saved_jobs.v1';
+
+BadgeTone statusTone(String status) {
+  final s = status.toLowerCase();
+  if (s.contains('select') || s.contains('offer') || s.contains('hired')) {
+    return BadgeTone.success;
+  }
+  if (s.contains('shortlist') || s.contains('interview') || s.contains('review')) {
+    return BadgeTone.warning;
+  }
+  if (s.contains('reject') || s.contains('withdraw') || s.contains('close')) {
+    return BadgeTone.error;
+  }
+  return BadgeTone.primary;
+}
 
 class Dashboard extends StatelessWidget {
   const Dashboard(this.session, {super.key, required this.onNavigate});
   final Session session;
   final ValueChanged<int> onNavigate;
+
   @override
   Widget build(BuildContext context) {
     final api = session.api;
-    final firstName = str(
-      record(session.account['personal'])['fullName'],
-      'student',
-    ).trim().split(' ').first;
+    final c = pfColors(context);
+    final timerCtrl = TimerScope.maybeOf(context);
+    final personal = record(session.account['personal']);
+    final firstName = str(personal['fullName'], 'student').trim().split(' ').first;
+    final academic = record(session.account['academic']);
+
+    // Compute lightweight profile completeness percentage from account snapshot
+    final checks = [
+      str(personal['fullName']).isNotEmpty,
+      str(personal['phone']).isNotEmpty,
+      str(personal['headline']).isNotEmpty,
+      str(academic['department']).isNotEmpty,
+      academic['cgpa'] != null,
+      records(session.account['projects']).isNotEmpty,
+      records(session.account['internships']).isNotEmpty,
+    ];
+    final completion =
+        (checks.where((v) => v).length / checks.length * 100).round();
+
     return RemoteScreen(
       title: 'Welcome, $firstName',
-      subtitle: 'Your student workspace',
+      subtitle: str(
+        academic['department'],
+        'Your student career workspace',
+      ),
       nested: false,
       load: () async => Future.wait([
         session.can('announcement.view')
@@ -34,104 +72,307 @@ class Dashboard extends StatelessWidget {
       content: (data, refresh) {
         final results = data as List<Json>;
         final aggregate = record(results.last['stats']);
-        final stats = aggregate['me'] is Map
-            ? record(aggregate['me'])
-            : aggregate;
+        final stats =
+            aggregate['me'] is Map ? record(aggregate['me']) : aggregate;
         final announcements = records(results.first['items']);
+        final metrics = stats.entries.where((e) => e.value is num).take(4).toList();
+
         return [
           if (session.can('opportunity.view'))
             Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.all(22),
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                gradient: const LinearGradient(
-                  colors: [Color(0xff1e3f2b), Color(0xff416c51)],
+                borderRadius: BorderRadius.circular(20),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [c.heroStart, c.heroEnd],
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: c.heroStart.withValues(alpha: 0.22),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.work_outline, color: Color(0xffcfe1d3)),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Placement activity',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.headlineSmall?.copyWith(color: Colors.white),
-                  ),
-                  if (stats.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 22,
-                      runSpacing: 10,
-                      children: [
-                        for (final metric
-                            in stats.entries
-                                .where((e) => e.value is num)
-                                .take(4))
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                  Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.work_outline_rounded,
+                          size: 18,
+                          color: Color(0xffdce8df),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Placement activity',
+                          style: TextStyle(
+                            fontFamily: 'Newsreader',
+                            fontSize: 19,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () => onNavigate(1),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                str(metric.value),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
+                                'Browse',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w600,
+                                  color: Colors.white,
                                 ),
                               ),
-                              Text(
-                                label(metric.key),
-                                style: const TextStyle(
-                                  color: Color(0xffdce8df),
-                                ),
+                              SizedBox(width: 3),
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 13,
+                                color: Colors.white,
                               ),
                             ],
                           ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (metrics.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        for (var i = 0; i < metrics.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 6),
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    str(metrics[i].value),
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      color: Colors.white,
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      switch (metrics[i].key.toLowerCase()) {
+                                        'applications' => 'Applied',
+                                        'shortlisted' => 'Shortlisted',
+                                        'interviews' => 'Interviews',
+                                        'selected' => 'Selected',
+                                        _ => label(metrics[i].key),
+                                      },
+                                      maxLines: 1,
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        color: Color(0xffd7e5da),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
-                  const SizedBox(height: 14),
-                  FilledButton.tonal(
-                    onPressed: () => onNavigate(1),
-                    child: const Text('Browse opportunities'),
-                  ),
                 ],
               ),
             ),
+
+          // Quick Actions 4-up row
+          Row(
+            children: [
+              _QuickAction(
+                icon: Icons.work_outline_rounded,
+                label: 'Jobs',
+                onTap: () => onNavigate(1),
+              ),
+              const SizedBox(width: 8),
+              _QuickAction(
+                icon: Icons.timer_outlined,
+                label: 'Timers',
+                onTap: timerCtrl == null
+                    ? () => onNavigate(4)
+                    : () => openPage(
+                          context,
+                          TimersScreen(controller: timerCtrl),
+                        ),
+              ),
+              const SizedBox(width: 8),
+              _QuickAction(
+                icon: Icons.description_outlined,
+                label: 'Resumes',
+                onTap: () => onNavigate(2),
+              ),
+              const SizedBox(width: 8),
+              _QuickAction(
+                icon: Icons.auto_stories_outlined,
+                label: 'My story',
+                onTap: () => openPage(context, Story(session)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Live Focus Timer / Upcoming Deadlines card
+          if (timerCtrl != null)
+            ListenableBuilder(
+              listenable: timerCtrl,
+              builder: (context, _) {
+                final next = timerCtrl.upcomingReminders.firstOrNull;
+                return SectionGroup(
+                  title: 'Focus & deadlines',
+                  children: [
+                    SectionRow(
+                      icon: timerCtrl.isRunning
+                          ? Icons.timer_rounded
+                          : Icons.play_circle_outline_rounded,
+                      title: timerCtrl.isRunning
+                          ? '${timerCtrl.mode} running'
+                          : 'Interview prep timer',
+                      subtitle: timerCtrl.isRunning
+                          ? 'Tap to open active countdown'
+                          : '${timerCtrl.completedToday} ${timerCtrl.completedToday == 1 ? 'session' : 'sessions'} done today',
+                      badge: timerCtrl.formattedRemaining,
+                      onTap: () => openPage(
+                        context,
+                        TimersScreen(controller: timerCtrl),
+                      ),
+                    ),
+                    if (next != null)
+                      SectionRow(
+                        icon: Icons.alarm_on_rounded,
+                        iconColor: c.warning,
+                        title: next.title,
+                        subtitle: next.subtitle.isNotEmpty
+                            ? next.subtitle
+                            : 'Scheduled deadline reminder',
+                        badge: formatCountdown(next.targetAt),
+                        onTap: () => openPage(
+                          context,
+                          TimersScreen(controller: timerCtrl),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+
           if (session.can('announcement.view'))
-            Surface(
+            SectionGroup(
               title: 'Campus announcements',
               children: [
-                if (announcements.isEmpty) const Text('No new announcements.'),
-                for (final item in announcements.take(3))
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.campaign_outlined),
-                    title: Text(str(item['title'], 'Announcement')),
-                    trailing: const Icon(Icons.chevron_right),
+                if (announcements.isEmpty)
+                  SectionRow(
+                    icon: Icons.campaign_outlined,
+                    iconColor: c.muted,
+                    title: 'All caught up',
+                    subtitle: 'No new campus announcements right now',
+                    onTap: () =>
+                        openPage(context, Inbox(session, announcements: true)),
+                  )
+                else ...[
+                  for (final item in announcements.take(3))
+                    SectionRow(
+                      icon: Icons.campaign_outlined,
+                      title: str(item['title'], 'Announcement'),
+                      subtitle: str(
+                        item['publishAt'] ?? item['createdAt'],
+                      ).split('T').first,
+                      onTap: () => openPage(
+                        context,
+                        Inbox(session, announcements: true),
+                      ),
+                    ),
+                  SectionRow(
+                    icon: Icons.arrow_forward_rounded,
+                    iconColor: c.muted,
+                    title: 'View all announcements',
                     onTap: () =>
                         openPage(context, Inbox(session, announcements: true)),
                   ),
-                TextButton(
-                  onPressed: () =>
-                      openPage(context, Inbox(session, announcements: true)),
-                  child: const Text('All announcements'),
-                ),
+                ],
               ],
             ),
+
           if (session.can('profile.view'))
             Surface(
-              title: 'Your profile',
+              title: 'Profile readiness',
+              trailing: StatusBadge(
+                '$completion%',
+                tone: completion >= 75 ? BadgeTone.success : BadgeTone.warning,
+              ),
               children: [
-                const Text('Manage your education, experience and portfolio.'),
-                ActionRow([
-                  OutlinedButton(
-                    onPressed: () => onNavigate(3),
-                    child: const Text('Open profile'),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: completion / 100,
+                    minHeight: 6,
                   ),
-                ]),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        completion >= 85
+                            ? 'Looking sharp for campus drives.'
+                            : 'Add skills, links, or projects to stand out.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => onNavigate(3),
+                      child: const Text('Open profile'),
+                    ),
+                  ],
+                ),
               ],
             ),
         ];
@@ -140,64 +381,185 @@ class Dashboard extends StatelessWidget {
   }
 }
 
-class Inbox extends StatelessWidget {
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    return Expanded(
+      child: Material(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.border),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: c.primaryContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 18, color: c.onPrimaryContainer),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: c.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class Inbox extends StatefulWidget {
   const Inbox(this.session, {super.key, this.announcements = false});
   final Session session;
   final bool announcements;
+
+  @override
+  State<Inbox> createState() => _InboxState();
+}
+
+class _InboxState extends State<Inbox> {
+  String filter = 'all';
+
   @override
   Widget build(BuildContext context) {
-    final path = announcements ? '/api/announcements' : '/api/notifications';
-    final canMark = announcements || session.can('notification.update');
+    final c = pfColors(context);
+    final path =
+        widget.announcements ? '/api/announcements' : '/api/notifications';
+    final canMark =
+        widget.announcements || widget.session.can('notification.update');
+
     return RemoteScreen(
-      title: announcements ? 'Announcements' : 'Notifications',
-      load: () => session.api.get(path),
+      title: widget.announcements ? 'Announcements' : 'Notifications',
+      subtitle: widget.announcements
+          ? 'Updates from your campus placement cell'
+          : 'Alerts and application updates',
+      load: () => widget.session.api.get(path),
       content: (data, refresh) {
-        final items = records(
-          record(data)[announcements ? 'items' : 'notifications'],
+        final rawItems = records(
+          record(data)[widget.announcements ? 'items' : 'notifications'],
         );
+        bool isUnread(Json item) =>
+            item['isRead'] != true &&
+            item['read'] != true &&
+            item['readAt'] == null;
+        final items = filter == 'unread'
+            ? rawItems.where(isUnread).toList()
+            : rawItems;
+
         Future<void> mutate(String endpoint, String method) async {
-          await session.api.request(endpoint, method: method);
+          await widget.session.api.request(endpoint, method: method);
           await refresh();
         }
 
         return [
-          if (items.isEmpty)
-            const Surface(children: [Text('You’re all caught up.')]),
-          if (!announcements && canMark && items.isNotEmpty) ...[
-            ActionRow([
-              ActionButton(
-                'Mark all as read',
-                () => mutate('$path/read-all', 'PATCH'),
-              ),
-              ActionButton('Clear inbox', () async {
-                if (await confirm(
-                  context,
-                  'Clear notifications?',
-                  'Remove all notifications from your inbox.',
-                )) {
-                  await mutate(path, 'DELETE');
-                }
-              }),
-            ]),
-            const SizedBox(height: 14),
+          if (!widget.announcements && rawItems.isNotEmpty) ...[
+            FilterPillBar(
+              options: {
+                'all': 'All (${rawItems.length})',
+                'unread': 'Unread (${rawItems.where(isUnread).length})',
+              },
+              selected: filter,
+              onSelected: (v) => setState(() => filter = v),
+            ),
+            const SizedBox(height: 10),
           ],
+          if (!widget.announcements && canMark && rawItems.isNotEmpty) ...[
+            Row(
+              children: [
+                ActionButton(
+                  'Mark all read',
+                  () => mutate('$path/read-all', 'PATCH'),
+                  icon: Icons.done_all_rounded,
+                ),
+                const SizedBox(width: 8),
+                ActionButton(
+                  'Clear',
+                  () async {
+                    if (await confirm(
+                      context,
+                      'Clear notifications?',
+                      'Remove all notifications from your inbox.',
+                      destructive: true,
+                    )) {
+                      await mutate(path, 'DELETE');
+                    }
+                  },
+                  icon: Icons.delete_sweep_outlined,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (items.isEmpty)
+            EmptyState(
+              icon: widget.announcements
+                  ? Icons.campaign_outlined
+                  : Icons.notifications_none_rounded,
+              title: "You're all caught up",
+              subtitle: widget.announcements
+                  ? 'New campus announcements will appear here.'
+                  : 'No notifications to show right now.',
+            ),
           for (final item in items)
             Surface(
               title: str(item['title'], 'Update'),
+              subtitle: str(
+                item['publishAt'] ?? item['createdAt'],
+              ).split('T').first,
+              trailing: isUnread(item)
+                  ? Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: c.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    )
+                  : null,
               children: [
                 Text(
-                  str(item['publishAt'] ?? item['createdAt']).split('T').first,
+                  str(item['message'] ?? item['body'] ?? item['content']),
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
-                const SizedBox(height: 7),
-                Text(str(item['message'] ?? item['body'] ?? item['content'])),
-                if (canMark &&
-                    item['isRead'] != true &&
-                    item['read'] != true &&
-                    item['readAt'] == null)
+                if (canMark && isUnread(item))
                   ActionRow([
                     ActionButton(
                       'Mark as read',
                       () => mutate('$path/${id(item['id'])}/read', 'PATCH'),
+                      icon: Icons.check_rounded,
                     ),
                   ]),
               ],
@@ -216,18 +578,58 @@ class Placements extends StatefulWidget {
 }
 
 class _PlacementsState extends State<Placements> {
+  final storage = const FlutterSecureStorage();
   String tab = 'jobs';
   String search = '';
   String company = '';
+  Set<String> bookmarks = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBookmarks();
+  }
+
+  Future<void> _loadBookmarks() async {
+    try {
+      final raw = await storage.read(key: _bookmarksKey);
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is List && mounted) {
+          setState(() => bookmarks = decoded.map((e) => e.toString()).toSet());
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleBookmark(String jobId) async {
+    if (jobId.isEmpty) return;
+    setState(() {
+      if (!bookmarks.remove(jobId)) bookmarks.add(jobId);
+    });
+    try {
+      await storage.write(
+        key: _bookmarksKey,
+        value: jsonEncode(bookmarks.toList()),
+      );
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
     final api = widget.session.api;
+    final c = pfColors(context);
     if (!widget.session.can('opportunity.view')) {
       return const Screen(
         title: 'Placements',
         nested: false,
-        children: [Text('Placements are unavailable for this account.')],
+        children: [
+          EmptyState(
+            icon: Icons.work_off_outlined,
+            title: 'Placements unavailable',
+            subtitle: 'This account does not have access to placements.',
+          ),
+        ],
       );
     }
     final path = switch (tab) {
@@ -238,6 +640,7 @@ class _PlacementsState extends State<Placements> {
     return RemoteScreen(
       key: ValueKey(tab),
       title: 'Placements',
+      subtitle: 'Discover drives and track applications',
       nested: false,
       load: () => api.get(path),
       content: (data, refresh) {
@@ -246,145 +649,191 @@ class _PlacementsState extends State<Placements> {
           'saved' => 'savedSearches',
           _ => 'jobPosts',
         };
-        final items = records(record(data)[field])
-            .where(
-              (item) =>
-                  tab != 'jobs' ||
-                  ('${item['title']} ${item['companyName']} ${item['description']}'
-                          .toLowerCase()
-                          .contains(search.toLowerCase().trim()) &&
-                      str(
-                        item['companyName'],
-                      ).toLowerCase().contains(company.toLowerCase().trim())),
-            )
-            .toList();
+        final items = records(record(data)[field]).where((item) {
+          if (tab == 'bookmarked') {
+            return bookmarks.contains(str(item['id']));
+          }
+          if (tab != 'jobs') return true;
+          return '${item['title']} ${item['companyName']} ${item['description']}'
+                  .toLowerCase()
+                  .contains(search.toLowerCase().trim()) &&
+              str(
+                item['companyName'],
+              ).toLowerCase().contains(company.toLowerCase().trim());
+        }).toList();
+
         final tabs = {
           'jobs': 'Opportunities',
           if (widget.session.can('application.view'))
             'applications': 'Applications',
-          'saved': 'Saved searches',
+          'bookmarked': 'Saved (${bookmarks.length})',
+          'saved': 'Searches',
         };
+
         return [
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              for (final item in tabs.entries)
-                ChoiceChip(
-                  label: Text(item.value),
-                  selected: tab == item.key,
-                  onSelected: (_) => setState(() => tab = item.key),
-                ),
-            ],
+          FilterPillBar(
+            options: tabs,
+            selected: tab,
+            onSelected: (v) => setState(() => tab = v),
           ),
           const SizedBox(height: 12),
           if (tab == 'jobs') ...[
-            TextFormField(
-              initialValue: search,
-              onChanged: (value) => setState(() => search = value),
-              decoration: const InputDecoration(
-                labelText: 'Search opportunities',
-                prefixIcon: Icon(Icons.search),
-              ),
-            ),
-            ActionRow([
-              ActionButton(
-                company.isEmpty ? 'Filters' : 'Company: $company',
-                () async {
-                  await openPage(
-                    context,
-                    Builder(
-                      builder: (route) => Screen(
-                        title: 'Opportunity filters',
-                        children: [
-                          Surface(
-                            children: [
-                              Editor(
-                                fields: const [FieldSpec('company', 'Company')],
-                                initial: {'company': company},
-                                button: 'Apply filters',
-                                submit: (values) async {
-                                  if (mounted) {
-                                    setState(
-                                      () => company = str(values['company']),
-                                    );
-                                  }
-                                  if (route.mounted) Navigator.pop(route);
-                                },
-                              ),
-                            ],
-                          ),
-                          Surface(
-                            children: [
-                              Editor(
-                                fields: const [
-                                  FieldSpec(
-                                    'name',
-                                    'Search name',
-                                    required: true,
-                                  ),
-                                ],
-                                button: 'Save current search',
-                                submit: (values) async {
-                                  await api.request(
-                                    '$opportunities/saved-searches',
-                                    method: 'POST',
-                                    body: {
-                                      ...values,
-                                      'query': {
-                                        'search': search,
-                                        'company': company,
-                                      },
-                                    },
-                                  );
-                                  if (route.mounted) Navigator.pop(route);
-                                },
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    initialValue: search,
+                    onChanged: (value) => setState(() => search = value),
+                    decoration: const InputDecoration(
+                      hintText: 'Search roles or companies',
+                      prefixIcon: Icon(Icons.search_rounded, size: 19),
                     ),
-                  );
-                },
-                icon: Icons.tune,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.outlined(
+                  tooltip: company.isEmpty ? 'Filters' : 'Company: $company',
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    side: BorderSide(
+                      color: company.isNotEmpty ? c.primary : c.borderStrong,
+                    ),
+                    backgroundColor:
+                        company.isNotEmpty ? c.primaryContainer : c.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.tune_rounded,
+                    size: 19,
+                    color: company.isNotEmpty ? c.onPrimaryContainer : c.ink,
+                  ),
+                  onPressed: () async {
+                    await openPage(
+                      context,
+                      Builder(
+                        builder: (route) => Screen(
+                          title: 'Opportunity filters',
+                          children: [
+                            Surface(
+                              title: 'Filter by company',
+                              children: [
+                                Editor(
+                                  fields: const [
+                                    FieldSpec('company', 'Company name'),
+                                  ],
+                                  initial: {'company': company},
+                                  button: 'Apply filters',
+                                  submit: (values) async {
+                                    if (mounted) {
+                                      setState(
+                                        () => company = str(values['company']),
+                                      );
+                                    }
+                                    if (route.mounted) Navigator.pop(route);
+                                  },
+                                ),
+                              ],
+                            ),
+                            Surface(
+                              title: 'Save this search',
+                              children: [
+                                Editor(
+                                  fields: const [
+                                    FieldSpec(
+                                      'name',
+                                      'Search name',
+                                      required: true,
+                                    ),
+                                  ],
+                                  button: 'Save search',
+                                  submit: (values) async {
+                                    await api.request(
+                                      '$opportunities/saved-searches',
+                                      method: 'POST',
+                                      body: {
+                                        ...values,
+                                        'query': {
+                                          'search': search,
+                                          'company': company,
+                                        },
+                                      },
+                                    );
+                                    if (route.mounted) Navigator.pop(route);
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+            if (company.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                children: [
+                  InputChip(
+                    label: Text('Company: $company'),
+                    onDeleted: () => setState(() => company = ''),
+                  ),
+                ],
               ),
-            ]),
-            const SizedBox(height: 14),
+            ],
+            const SizedBox(height: 12),
           ],
           if (items.isEmpty)
-            const Surface(children: [Text('Nothing to show here yet.')]),
+            EmptyState(
+              icon: tab == 'bookmarked'
+                  ? Icons.bookmark_border_rounded
+                  : tab == 'applications'
+                  ? Icons.assignment_outlined
+                  : Icons.work_outline_rounded,
+              title: switch (tab) {
+                'bookmarked' => 'No saved opportunities',
+                'applications' => 'No applications yet',
+                'saved' => 'No saved searches',
+                _ => 'No opportunities found',
+              },
+              subtitle: switch (tab) {
+                'bookmarked' => 'Tap the bookmark icon on any role to save it.',
+                'applications' => 'Apply to open drives to track them here.',
+                'saved' => 'Save filters for quick access to matching roles.',
+                _ => 'Check back soon for new campus drives.',
+              },
+              actionLabel: tab != 'jobs' ? 'Browse opportunities' : null,
+              onAction: tab != 'jobs'
+                  ? () => setState(() => tab = 'jobs')
+                  : null,
+            ),
           for (final item in items)
-            if (tab == 'jobs')
-              Surface(
-                title: str(item['title'], 'Opportunity'),
-                children: [
-                  Text(
-                    [item['companyName'], item['location'], item['workMode']]
-                        .map((value) => str(value))
-                        .where((value) => value.isNotEmpty)
-                        .join(' · '),
-                  ),
-                  ActionRow([
-                    OutlinedButton(
-                      onPressed: () async {
-                        await openPage(context, Job(widget.session, item));
-                        if (context.mounted) {
-                          await refresh();
-                        }
-                      },
-                      child: const Text('View opportunity'),
-                    ),
-                  ]),
-                ],
+            if (tab == 'jobs' || tab == 'bookmarked')
+              _JobCard(
+                item: item,
+                saved: bookmarks.contains(str(item['id'])),
+                onToggleSave: () => _toggleBookmark(str(item['id'])),
+                onOpen: () async {
+                  await openPage(context, Job(widget.session, item));
+                  if (context.mounted) await refresh();
+                },
               )
             else if (tab == 'applications')
               Surface(
                 title: str(record(item['job'])['title'], 'Application'),
+                subtitle: str(record(item['job'])['companyName']),
+                trailing: StatusBadge(
+                  label(str(item['status'], 'Submitted')),
+                  tone: statusTone(str(item['status'])),
+                ),
                 children: [
-                  Text(label(str(item['status']))),
                   ActionRow([
-                    OutlinedButton(
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.timeline_rounded, size: 17),
+                      label: const Text('View timeline'),
                       onPressed: () => openPage(
                         context,
                         RemoteScreen(
@@ -394,12 +843,13 @@ class _PlacementsState extends State<Placements> {
                           ),
                           content: (data, _) => [
                             Surface(
-                              children: [facts(record(data)['timeline'] ?? [])],
+                              children: [
+                                facts(record(data)['timeline'] ?? []),
+                              ],
                             ),
                           ],
                         ),
                       ),
-                      child: const Text('View timeline'),
                     ),
                   ]),
                 ],
@@ -409,7 +859,7 @@ class _PlacementsState extends State<Placements> {
                 title: str(item['name'], 'Saved search'),
                 children: [
                   ActionRow([
-                    OutlinedButton(
+                    FilledButton.tonal(
                       onPressed: () => setState(() {
                         final query = record(item['query']);
                         search = str(query['search'] ?? query['q']);
@@ -418,25 +868,168 @@ class _PlacementsState extends State<Placements> {
                       }),
                       child: const Text('Run search'),
                     ),
-                    ActionButton('Remove', () async {
-                      if (!await confirm(
-                        context,
-                        'Remove saved search?',
-                        'This saved search will be deleted.',
-                      )) {
-                        return;
-                      }
-                      await api.request(
-                        '$opportunities/saved-searches/${id(item['id'])}',
-                        method: 'DELETE',
-                      );
-                      await refresh();
-                    }),
+                    ActionButton(
+                      'Remove',
+                      () async {
+                        if (!await confirm(
+                          context,
+                          'Remove saved search?',
+                          'This saved search will be deleted.',
+                          destructive: true,
+                        )) {
+                          return;
+                        }
+                        await api.request(
+                          '$opportunities/saved-searches/${id(item['id'])}',
+                          method: 'DELETE',
+                        );
+                        await refresh();
+                      },
+                      destructive: true,
+                    ),
                   ]),
                 ],
               ),
         ];
       },
+    );
+  }
+}
+
+class _JobCard extends StatelessWidget {
+  const _JobCard({
+    required this.item,
+    required this.saved,
+    required this.onToggleSave,
+    required this.onOpen,
+  });
+
+  final Json item;
+  final bool saved;
+  final VoidCallback onToggleSave;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    final company = str(item['companyName'], 'Company');
+    final initial = company.isNotEmpty ? company[0].toUpperCase() : 'C';
+    final metaParts = <String>[];
+    for (final raw in [company, str(item['location']), str(item['workMode'])]) {
+      if (raw.isNotEmpty &&
+          !metaParts.any((p) => p.toLowerCase() == raw.toLowerCase())) {
+        metaParts.add(raw);
+      }
+    }
+    final meta = metaParts.join(' · ');
+    final deadline = str(item['applicationDeadline']).split('T').first;
+    final hasApplied = item['hasApplied'] == true;
+    final closed = item['deadlinePassed'] == true;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onOpen,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: c.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: c.primaryContainer,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        initial,
+                        style: TextStyle(
+                          fontFamily: 'Newsreader',
+                          fontSize: 18,
+                          fontWeight: FontWeight.w500,
+                          color: c.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            str(item['title'], 'Opportunity'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: saved ? 'Remove saved' : 'Save opportunity',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        saved
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_border_rounded,
+                        size: 20,
+                        color: saved ? c.primary : c.faint,
+                      ),
+                      onPressed: onToggleSave,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (str(item['salaryRange']).isNotEmpty)
+                      StatusBadge(
+                        str(item['salaryRange']),
+                        tone: BadgeTone.primary,
+                      ),
+                    if (str(item['employmentType']).isNotEmpty)
+                      StatusBadge(label(str(item['employmentType']))),
+                    if (deadline.isNotEmpty)
+                      StatusBadge(
+                        'Due $deadline',
+                        tone: closed ? BadgeTone.error : BadgeTone.warning,
+                        icon: Icons.schedule_rounded,
+                      ),
+                    if (hasApplied)
+                      const StatusBadge(
+                        'Applied',
+                        tone: BadgeTone.success,
+                        icon: Icons.check_circle_outline_rounded,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -451,10 +1044,40 @@ class Job extends StatefulWidget {
 
 class _JobState extends State<Job> {
   bool submitted = false;
+
+  Future<void> scheduleDeadlineReminder(BuildContext context) async {
+    final timerCtrl = TimerScope.maybeOf(context);
+    if (timerCtrl == null) return;
+    final rawDeadline = str(widget.job['applicationDeadline']);
+    DateTime target = DateTime.tryParse(rawDeadline) ??
+        DateTime.now().add(const Duration(hours: 24));
+    if (target.isBefore(DateTime.now())) {
+      target = DateTime.now().add(const Duration(hours: 1));
+    } else if (target.difference(DateTime.now()).inHours > 6) {
+      target = target.subtract(const Duration(hours: 3));
+    }
+    await timerCtrl.addReminder(
+      title: '${str(widget.job['title'], 'Opportunity')} deadline',
+      subtitle: str(widget.job['companyName']),
+      targetAt: target,
+      jobId: str(widget.job['id']),
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Deadline reminder notification scheduled.'),
+        ),
+      );
+      setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final job = widget.job;
     final session = widget.session;
+    final c = pfColors(context);
+    final timerCtrl = TimerScope.maybeOf(context);
     final api = session.api;
     final path = '$opportunities/${id(job['id'])}';
     final applicationUrl = str(job['applicationUrl']);
@@ -462,6 +1085,9 @@ class _JobState extends State<Job> {
     final deadlinePassed = job['deadlinePassed'] == true;
     final campusApplication =
         !hasApplied && !deadlinePassed && applicationUrl.isEmpty;
+    final alreadyReminded =
+        timerCtrl?.hasReminderForJob(str(job['id'])) ?? false;
+
     return RemoteScreen(
       title: str(job['title'], 'Opportunity'),
       subtitle: str(job['companyName']),
@@ -480,7 +1106,64 @@ class _JobState extends State<Job> {
         final eligibility = record(result['eligibility'] ?? result);
         final resumes = records(results.last);
         final fields = records(record(job['applicationForm'])['fields']);
+        final eligible = eligibility['eligible'] != false;
+
         return [
+          if (!deadlinePassed && timerCtrl != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: OutlinedButton.icon(
+                icon: Icon(
+                  alreadyReminded
+                      ? Icons.alarm_on_rounded
+                      : Icons.add_alarm_rounded,
+                  size: 18,
+                  color: alreadyReminded ? c.success : c.primary,
+                ),
+                label: Text(
+                  alreadyReminded
+                      ? 'Reminder scheduled'
+                      : 'Remind me before deadline',
+                ),
+                onPressed:
+                    alreadyReminded ? null : () => scheduleDeadlineReminder(context),
+              ),
+            ),
+          Surface(
+            color: eligible ? c.successBg : c.errorBg,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    eligible
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.info_outline_rounded,
+                    size: 19,
+                    color: eligible ? c.success : c.error,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      eligible
+                          ? 'You meet the current eligibility requirements.'
+                          : "You don't meet the current requirements.",
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: eligible ? c.success : c.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (eligibility['issues'] is List &&
+                  (eligibility['issues'] as List).isNotEmpty) ...[
+                const SizedBox(height: 8),
+                facts(eligibility['issues']),
+              ],
+            ],
+          ),
           Surface(
             title: 'Job details',
             children: [
@@ -489,8 +1172,9 @@ class _JobState extends State<Job> {
                   job['description'],
                   'Details will be shared by the employer.',
                 ),
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               facts({
                 for (final key in [
                   'location',
@@ -504,63 +1188,60 @@ class _JobState extends State<Job> {
               }),
             ],
           ),
-          Surface(
-            title: 'Eligibility',
-            children: [
-              Text(
-                eligibility['eligible'] == false
-                    ? 'You don’t meet the current requirements.'
-                    : 'You meet the current requirements.',
-              ),
-              if (eligibility['issues'] is List) facts(eligibility['issues']),
-            ],
-          ),
           if (records(job['attachments']).isNotEmpty)
             Surface(
               title: 'From the hiring team',
               children: [
-                for (final attachment in records(job['attachments']))
-                  ActionButton(
-                    str(attachment['name'], 'Open attachment'),
-                    () => external(str(attachment['url'])),
-                    icon: Icons.open_in_new,
-                  ),
+                ActionRow([
+                  for (final attachment in records(job['attachments']))
+                    ActionButton(
+                      str(attachment['name'], 'Open attachment'),
+                      () => external(str(attachment['url'])),
+                      icon: Icons.open_in_new_rounded,
+                    ),
+                ]),
               ],
             ),
           if (hasApplied)
-            const Surface(
+            Surface(
+              color: c.successBg,
               title: 'Application submitted',
-              children: [Text('Track its progress under Applications.')],
+              children: [
+                Text(
+                  'Track its progress under Placements -> Applications.',
+                  style: TextStyle(fontSize: 13, color: c.success),
+                ),
+              ],
             )
           else if (deadlinePassed)
             const Surface(
               title: 'Applications closed',
               children: [Text('The deadline for this opportunity has passed.')],
             )
-          else if (applicationUrl.isNotEmpty &&
-              eligibility['eligible'] != false)
+          else if (applicationUrl.isNotEmpty && eligible)
             Surface(
               title: 'Apply on the company site',
               children: [
-                const Text('Track your application with the employer.'),
+                const Text('Track your application directly with the employer.'),
                 ActionRow([
                   ActionButton(
                     'Open company site',
                     () => external(applicationUrl),
                     primary: true,
-                    icon: Icons.open_in_new,
+                    icon: Icons.open_in_new_rounded,
                   ),
                 ]),
               ],
             )
           else if (campusApplication &&
               session.can('application.create') &&
-              eligibility['eligible'] != false)
+              eligible)
             Surface(
-              title: 'Application',
+              title: 'Submit application',
               children: [
-                const Text(
+                Text(
                   'Your resume and a snapshot of your academic details, contact information, links and projects will be shared with the employer.',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
                 Editor(
@@ -622,84 +1303,116 @@ class _JobState extends State<Job> {
 class More extends StatelessWidget {
   const More(this.session, {super.key});
   final Session session;
-  @override
-  Widget build(BuildContext context) => Screen(
-    title: 'More',
-    nested: false,
-    children: [
-      Surface(
-        title: 'Student workspace',
-        children: [
-          if (session.can('story.view'))
-            tile(
-              context,
-              Icons.auto_stories_outlined,
-              'My story',
-              Story(session),
-            ),
-          if (session.can('announcement.view'))
-            tile(
-              context,
-              Icons.campaign_outlined,
-              'Announcements',
-              Inbox(session, announcements: true),
-            ),
-          if (session.can('notification.view'))
-            tile(
-              context,
-              Icons.notifications_none,
-              'Notifications',
-              Inbox(session),
-            ),
-          if (session.can('profile.share'))
-            tile(
-              context,
-              Icons.share_outlined,
-              'Public profile sharing',
-              PublicSharing(session),
-            ),
-        ],
-      ),
-      Surface(
-        title: 'Account',
-        children: [
-          if (session.can('account.manage'))
-            tile(
-              context,
-              Icons.settings_outlined,
-              'Settings and security',
-              Settings(session),
-            ),
-          ListTile(
-            leading: const Icon(Icons.policy_outlined),
-            title: const Text('Privacy policy'),
-            onTap: () async {
-              try {
-                await external('$webOrigin/privacy');
-              } catch (error) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text('$error')));
-                }
-              }
-            },
-          ),
-          ActionRow([
-            ActionButton('Sign out', session.signOut, icon: Icons.logout),
-          ]),
-        ],
-      ),
-    ],
-  );
 
-  Widget tile(BuildContext context, IconData icon, String title, Widget page) =>
-      ListTile(
-        leading: Icon(icon),
-        title: Text(title),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => openPage(context, page),
-      );
+  @override
+  Widget build(BuildContext context) {
+    final themeCtrl = ThemeScope.maybeOf(context);
+    final timerCtrl = TimerScope.maybeOf(context);
+    final c = pfColors(context);
+
+    return Screen(
+      title: 'More',
+      subtitle: 'Tools, workspace & preferences',
+      nested: false,
+      children: [
+        if (themeCtrl != null)
+          Surface(
+            title: 'Appearance',
+            subtitle: 'Choose your preferred reading theme',
+            children: [ThemeModePicker(controller: themeCtrl)],
+          ),
+        SectionGroup(
+          title: 'Tools & prep',
+          children: [
+            if (timerCtrl != null)
+              ListenableBuilder(
+                listenable: timerCtrl,
+                builder: (context, _) => SectionRow(
+                  icon: Icons.timer_outlined,
+                  title: 'Focus timer & deadlines',
+                  subtitle: timerCtrl.isRunning
+                      ? 'Timer running'
+                      : '${timerCtrl.upcomingReminders.length} scheduled ${timerCtrl.upcomingReminders.length == 1 ? 'reminder' : 'reminders'}',
+                  badge: timerCtrl.isRunning
+                      ? timerCtrl.formattedRemaining
+                      : null,
+                  onTap: () =>
+                      openPage(context, TimersScreen(controller: timerCtrl)),
+                ),
+              ),
+            if (session.can('story.view'))
+              SectionRow(
+                icon: Icons.auto_stories_outlined,
+                title: 'My story',
+                subtitle: 'AI summary & career highlights',
+                onTap: () => openPage(context, Story(session)),
+              ),
+          ],
+        ),
+        SectionGroup(
+          title: 'Student workspace',
+          children: [
+            if (session.can('announcement.view'))
+              SectionRow(
+                icon: Icons.campaign_outlined,
+                title: 'Announcements',
+                subtitle: 'Updates from campus placements',
+                onTap: () =>
+                    openPage(context, Inbox(session, announcements: true)),
+              ),
+            if (session.can('notification.view'))
+              SectionRow(
+                icon: Icons.notifications_none_rounded,
+                title: 'Notifications',
+                subtitle: 'Inbox & status alerts',
+                onTap: () => openPage(context, Inbox(session)),
+              ),
+            if (session.can('profile.share'))
+              SectionRow(
+                icon: Icons.share_outlined,
+                title: 'Public profile sharing',
+                subtitle: 'Manage your shareable portfolio link',
+                onTap: () => openPage(context, PublicSharing(session)),
+              ),
+          ],
+        ),
+        SectionGroup(
+          title: 'Account',
+          children: [
+            if (session.can('account.manage'))
+              SectionRow(
+                icon: Icons.settings_outlined,
+                title: 'Settings and security',
+                subtitle: 'Sessions, privacy & notifications',
+                onTap: () => openPage(context, Settings(session)),
+              ),
+            SectionRow(
+              icon: Icons.policy_outlined,
+              iconColor: c.muted,
+              title: 'Privacy policy',
+              onTap: () async {
+                try {
+                  await external('$webOrigin/privacy');
+                } catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text('$error')));
+                  }
+                }
+              },
+            ),
+            SectionRow(
+              icon: Icons.logout_rounded,
+              title: 'Sign out',
+              destructive: true,
+              onTap: session.signOut,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class Story extends StatelessWidget {
@@ -708,8 +1421,10 @@ class Story extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const path = '/api/story/me/summary';
+    final c = pfColors(context);
     return RemoteScreen(
       title: 'My story',
+      subtitle: 'Your career narrative & highlights',
       load: () => Future.wait([
         session.api.get(path),
         if (session.can('profile.view'))
@@ -720,9 +1435,8 @@ class Story extends StatelessWidget {
       content: (data, refresh) {
         final result = data as List<Json>;
         final rawSummary = result.first['summary'] ?? result.first['story'];
-        final summaryMap = rawSummary is Map
-            ? record(rawSummary)
-            : <String, dynamic>{};
+        final summaryMap =
+            rawSummary is Map ? record(rawSummary) : <String, dynamic>{};
         final summaryText = rawSummary is String
             ? rawSummary.trim()
             : str(summaryMap['summary']).trim();
@@ -742,6 +1456,7 @@ class Story extends StatelessWidget {
                 .toList();
         final hasSummary = summaryText.isNotEmpty;
         final profile = record(result.last['student']);
+
         return [
           Surface(
             title: 'Story summary',
@@ -752,24 +1467,42 @@ class Story extends StatelessWidget {
                     summaryMap['note'],
                     'Generate a summary from your academic and career experience.',
                   ),
+                  style: Theme.of(context).textTheme.bodyMedium,
                 )
               else ...[
-                Text(summaryText),
+                Text(summaryText, style: Theme.of(context).textTheme.bodyLarge),
                 if (highlights.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   for (final item in highlights)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text('• $item'),
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 16,
+                            color: c.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              item,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                 ],
                 if (themes.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 6,
+                    runSpacing: 6,
                     children: [
-                      for (final theme in themes) Chip(label: Text(theme)),
+                      for (final theme in themes)
+                        StatusBadge(theme, tone: BadgeTone.primary),
                     ],
                   ),
                 ],
@@ -794,6 +1527,7 @@ class Story extends StatelessWidget {
                       await refresh();
                     },
                     primary: true,
+                    icon: Icons.auto_awesome_outlined,
                   ),
                 ]),
             ],
@@ -829,7 +1563,8 @@ class PublicSharing extends StatelessWidget {
     }
 
     return RemoteScreen(
-      title: 'Public profile sharing',
+      title: 'Public profile',
+      subtitle: 'Share your portfolio with recruiters',
       load: () async => {
         ...await session.api.get(path),
         'url': await session.storage.read(key: storageKey),
@@ -842,8 +1577,13 @@ class PublicSharing extends StatelessWidget {
         return [
           Surface(
             title: enabled ? 'Public link active' : 'Create a public link',
+            trailing: enabled
+                ? StatusBadge(
+                    '${str(share['viewCount'], '0')} views',
+                    tone: BadgeTone.success,
+                  )
+                : const StatusBadge('Private'),
             children: [
-              if (enabled) Text('${str(share['viewCount'], '0')} views'),
               Editor(
                 key: ValueKey(
                   '${share['bio']}-${share['includeResume']}-$enabled',
@@ -873,21 +1613,37 @@ class PublicSharing extends StatelessWidget {
               ),
               if (enabled)
                 ActionRow([
-                  if (url.isNotEmpty)
-                    ActionButton('Share public link', () async {
-                      final resolved = Uri.parse(webOrigin).resolve(url);
-                      if (resolved.scheme != 'https' ||
-                          resolved.host != Uri.parse(webOrigin).host) {
-                        throw const ApiException(
-                          'Invalid public profile link.',
+                  if (url.isNotEmpty) ...[
+                    ActionButton(
+                      'Copy link',
+                      () async {
+                        final resolved = Uri.parse(webOrigin).resolve(url);
+                        await copyText(
+                          context,
+                          resolved.toString(),
+                          'Public profile link',
                         );
-                      }
-                      await SharePlus.instance.share(
-                        ShareParams(text: resolved.toString()),
-                      );
-                    }, icon: Icons.share_outlined)
-                  else
-                    ActionButton('Replace public link', () async {
+                      },
+                      icon: Icons.copy_rounded,
+                    ),
+                    ActionButton(
+                      'Share link',
+                      () async {
+                        final resolved = Uri.parse(webOrigin).resolve(url);
+                        if (resolved.scheme != 'https' ||
+                            resolved.host != Uri.parse(webOrigin).host) {
+                          throw const ApiException(
+                            'Invalid public profile link.',
+                          );
+                        }
+                        await SharePlus.instance.share(
+                          ShareParams(text: resolved.toString()),
+                        );
+                      },
+                      icon: Icons.share_outlined,
+                    ),
+                  ] else
+                    ActionButton('Replace link', () async {
                       if (!await confirm(
                         context,
                         'Replace public link?',
@@ -901,18 +1657,23 @@ class PublicSharing extends StatelessWidget {
                       });
                       await refresh();
                     }),
-                  ActionButton('Revoke link', () async {
-                    if (!await confirm(
-                      context,
-                      'Revoke public link?',
-                      'Anyone with the existing link will lose access.',
-                    )) {
-                      return;
-                    }
-                    await session.api.request(path, method: 'DELETE');
-                    await session.storage.delete(key: storageKey);
-                    await refresh();
-                  }),
+                  ActionButton(
+                    'Revoke',
+                    () async {
+                      if (!await confirm(
+                        context,
+                        'Revoke public link?',
+                        'Anyone with the existing link will lose access.',
+                        destructive: true,
+                      )) {
+                        return;
+                      }
+                      await session.api.request(path, method: 'DELETE');
+                      await session.storage.delete(key: storageKey);
+                      await refresh();
+                    },
+                    destructive: true,
+                  ),
                 ]),
             ],
           ),
@@ -933,156 +1694,192 @@ class Settings extends StatelessWidget {
     'familyContext': 'Family context',
   };
   @override
-  Widget build(BuildContext context) => RemoteScreen(
-    title: 'Settings and security',
-    load: () => Future.wait([
-      session.api.get('/api/settings/privacy'),
-      session.api.get('/api/auth/sessions'),
-    ]),
-    content: (data, refresh) {
-      final results = data as List<Json>;
-      final settings = record(
-        record(results.first['student'])['profileSettings'],
-      );
-      return [
-        Surface(
-          title: 'Account security',
-          children: [
-            OutlinedButton(
-              onPressed: () =>
-                  openPage(context, AccountScreen(session, 'change')),
-              child: const Text('Change password'),
+  Widget build(BuildContext context) {
+    final themeCtrl = ThemeScope.maybeOf(context);
+    final timerCtrl = TimerScope.maybeOf(context);
+    return RemoteScreen(
+      title: 'Settings and security',
+      subtitle: 'Privacy, sessions & appearance',
+      load: () => Future.wait([
+        session.api.get('/api/settings/privacy'),
+        session.api.get('/api/auth/sessions'),
+      ]),
+      content: (data, refresh) {
+        final results = data as List<Json>;
+        final settings = record(
+          record(results.first['student'])['profileSettings'],
+        );
+        return [
+          if (themeCtrl != null)
+            Surface(
+              title: 'Appearance',
+              children: [ThemeModePicker(controller: themeCtrl)],
             ),
-            for (final item in records(results.last['sessions']))
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  item['current'] == true
-                      ? 'This session'
-                      : str(item['userAgent'], 'Another session'),
+          if (timerCtrl != null)
+            SectionGroup(
+              title: 'Timers & reminders',
+              children: [
+                SectionRow(
+                  icon: Icons.timer_outlined,
+                  title: 'Open focus timer & deadlines',
+                  subtitle: '${timerCtrl.upcomingReminders.length} scheduled',
+                  onTap: () =>
+                      openPage(context, TimersScreen(controller: timerCtrl)),
                 ),
-                subtitle: Text(str(item['createdAt'])),
-                trailing: IconButton(
-                  icon: const Icon(Icons.logout),
-                  tooltip: 'Revoke session',
-                  onPressed: () async {
+              ],
+            ),
+          Surface(
+            title: 'Account security',
+            children: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.lock_outline_rounded, size: 17),
+                onPressed: () =>
+                    openPage(context, AccountScreen(session, 'change')),
+                label: const Text('Change password'),
+              ),
+              const SizedBox(height: 8),
+              for (final item in records(results.last['sessions']))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    item['current'] == true
+                        ? 'This device'
+                        : str(item['userAgent'], 'Another session'),
+                  ),
+                  subtitle: Text(str(item['createdAt']).split('T').first),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.logout_rounded, size: 19),
+                    tooltip: 'Revoke session',
+                    onPressed: () async {
+                      if (!await confirm(
+                        context,
+                        'Revoke session?',
+                        'The device will need to sign in again.',
+                      )) {
+                        return;
+                      }
+                      try {
+                        await session.api.request(
+                          '/api/auth/sessions/${id(item['id'])}',
+                          method: 'DELETE',
+                        );
+                        if (item['current'] == true) {
+                          await session.clear();
+                        } else {
+                          await refresh();
+                        }
+                      } catch (error) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text('$error')));
+                        }
+                      }
+                    },
+                  ),
+                ),
+              ActionRow([
+                ActionButton('Sign out all devices', () async {
+                  if (!await confirm(
+                    context,
+                    'Sign out all devices?',
+                    'This ends every active session.',
+                    destructive: true,
+                  )) {
+                    return;
+                  }
+                  await session.api.request(
+                    '/api/settings/security/sessions/revoke-all',
+                    method: 'POST',
+                  );
+                  await session.clear();
+                }),
+              ]),
+            ],
+          ),
+          if (session.can('notification.view')) PushSettings(session),
+          Surface(
+            title: 'Profile privacy',
+            children: [
+              Editor(
+                initial: {
+                  'visibility': settings['visibility'] == 'shareable'
+                      ? 'shareable'
+                      : 'private',
+                  for (final key in visibilitySections.keys)
+                    key: record(settings['fieldVisibility'])[key] ?? 'student',
+                },
+                fields: [
+                  const FieldSpec(
+                    'visibility',
+                    'Visibility',
+                    required: true,
+                    options: {'private': 'Private', 'shareable': 'Shareable'},
+                  ),
+                  for (final entry in visibilitySections.entries)
+                    FieldSpec(
+                      entry.key,
+                      entry.value,
+                      required: true,
+                      options: const {
+                        'student': 'Only me',
+                        'staff': 'College staff',
+                        'shareable': 'Shareable profile',
+                      },
+                    ),
+                ],
+                submit: (values) async {
+                  await session.api.request(
+                    '/api/settings/privacy',
+                    method: 'PATCH',
+                    body: {
+                      'visibility': values['visibility'],
+                      'fieldVisibility': {
+                        ...record(settings['fieldVisibility']),
+                        for (final key in visibilitySections.keys)
+                          key: values[key],
+                      },
+                    },
+                  );
+                  await refresh();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Privacy settings saved.')),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+          Surface(
+            title: 'Danger zone',
+            children: [
+              ActionRow([
+                ActionButton(
+                  'Delete account',
+                  () async {
                     if (!await confirm(
                       context,
-                      'Revoke session?',
-                      'The device will need to sign in again.',
+                      'Permanently delete your account?',
+                      'Your account and student record will be deleted.',
+                      destructive: true,
                     )) {
                       return;
                     }
-                    try {
-                      await session.api.request(
-                        '/api/auth/sessions/${id(item['id'])}',
-                        method: 'DELETE',
-                      );
-                      if (item['current'] == true) {
-                        await session.clear();
-                      } else {
-                        await refresh();
-                      }
-                    } catch (error) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(
-                          context,
-                        ).showSnackBar(SnackBar(content: Text('$error')));
-                      }
-                    }
+                    await session.api.request(
+                      '/api/profile/account',
+                      method: 'DELETE',
+                    );
+                    await session.clear();
                   },
+                  icon: Icons.delete_outline_rounded,
+                  destructive: true,
                 ),
-              ),
-            ActionButton('Sign out all devices', () async {
-              if (!await confirm(
-                context,
-                'Sign out all devices?',
-                'This ends every active session.',
-              )) {
-                return;
-              }
-              await session.api.request(
-                '/api/settings/security/sessions/revoke-all',
-                method: 'POST',
-              );
-              await session.clear();
-            }),
-          ],
-        ),
-        if (session.can('notification.view')) PushSettings(session),
-        Surface(
-          title: 'Profile privacy',
-          children: [
-            Editor(
-              initial: {
-                'visibility': settings['visibility'] == 'shareable'
-                    ? 'shareable'
-                    : 'private',
-                for (final key in visibilitySections.keys)
-                  key: record(settings['fieldVisibility'])[key] ?? 'student',
-              },
-              fields: [
-                const FieldSpec(
-                  'visibility',
-                  'Visibility',
-                  required: true,
-                  options: {'private': 'Private', 'shareable': 'Shareable'},
-                ),
-                for (final entry in visibilitySections.entries)
-                  FieldSpec(
-                    entry.key,
-                    entry.value,
-                    required: true,
-                    options: const {
-                      'student': 'Only me',
-                      'staff': 'College staff',
-                      'shareable': 'Shareable profile',
-                    },
-                  ),
-              ],
-              submit: (values) async {
-                await session.api.request(
-                  '/api/settings/privacy',
-                  method: 'PATCH',
-                  body: {
-                    'visibility': values['visibility'],
-                    'fieldVisibility': {
-                      ...record(settings['fieldVisibility']),
-                      for (final key in visibilitySections.keys)
-                        key: values[key],
-                    },
-                  },
-                );
-                await refresh();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Privacy settings saved.')),
-                  );
-                }
-              },
-            ),
-          ],
-        ),
-        Surface(
-          title: 'Account deletion',
-          children: [
-            ActionButton('Delete account', () async {
-              if (!await confirm(
-                context,
-                'Permanently delete your account?',
-                'Your account and student record will be deleted.',
-              )) {
-                return;
-              }
-              await session.api.request(
-                '/api/profile/account',
-                method: 'DELETE',
-              );
-              await session.clear();
-            }, icon: Icons.delete_outline),
-          ],
-        ),
-      ];
-    },
-  );
+              ]),
+            ],
+          ),
+        ];
+      },
+    );
+  }
 }

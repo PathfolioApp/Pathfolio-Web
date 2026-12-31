@@ -57,143 +57,289 @@ class ResumeLibrary extends StatefulWidget {
 
 class _ResumeLibraryState extends State<ResumeLibrary> {
   String query = '';
+  String selectedCategory = 'All';
+
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
     final api = session.api;
+    final c = pfColors(context);
     if (!session.can('resume.view')) {
       return const Screen(
         title: 'Resumes',
         nested: false,
-        children: [Text('Resumes are unavailable for this account.')],
+        children: [
+          EmptyState(
+            icon: Icons.description_outlined,
+            title: 'Resumes unavailable',
+            subtitle: 'Resumes are unavailable for this account.',
+          ),
+        ],
       );
     }
+
+    Future<void> openNewInStudio(Future<void> Function() refresh) async {
+      Json student = {};
+      if (session.can('profile.view')) {
+        student = record((await api.get('/api/profile'))['student']);
+      }
+      if (!context.mounted) return;
+      await openPage(
+        context,
+        Studio(
+          session,
+          initial: {
+            'personal': record(student['personal']),
+            'projects': records(student['projects'])
+                .map((item) => {...item, 'title': item['projectName']})
+                .toList(),
+            'experience': records(student['internships'])
+                .map(
+                  (item) => {
+                    ...item,
+                    'title': item['role'],
+                    'company': item['companyName'],
+                  },
+                )
+                .toList(),
+          },
+        ),
+      );
+      await refresh();
+    }
+
     return RemoteScreen(
-      title: 'Resume library',
-      subtitle: 'Build, organize and share your resumes.',
+      title: 'Resumes',
+      subtitle: 'Build, tailor and share your resumes',
       nested: false,
       load: () => api.request(resumesPath),
       content: (data, refresh) {
-        final items = records(data).where(
-          (item) => '${item['filename']} ${item['category']}'
+        final allItems = records(data);
+        final categories = <String>{
+          'All',
+          for (final item in allItems) str(item['category'], 'General'),
+        };
+        if (!categories.contains(selectedCategory)) {
+          selectedCategory = 'All';
+        }
+        final items = allItems.where((item) {
+          final matchCat =
+              selectedCategory == 'All' ||
+              str(item['category'], 'General') == selectedCategory;
+          final matchQuery = '${item['filename']} ${item['category']}'
               .toLowerCase()
-              .contains(query.toLowerCase().trim()),
-        );
+              .contains(query.toLowerCase().trim());
+          return matchCat && matchQuery;
+        }).toList();
+
         return [
           TextFormField(
             initialValue: query,
             onChanged: (value) => setState(() => query = value),
             decoration: const InputDecoration(
-              labelText: 'Search resumes',
-              prefixIcon: Icon(Icons.search),
+              hintText: 'Search resumes',
+              prefixIcon: Icon(Icons.search_rounded, size: 19),
             ),
           ),
-          ActionRow([
-            if (session.can('resume.create')) ...[
-              ActionButton(
-                'New in Studio',
-                () async {
-                  Json student = {};
-                  if (session.can('profile.view')) {
-                    student = record(
-                      (await api.get('/api/profile'))['student'],
-                    );
-                  }
-                  if (!context.mounted) return;
-                  await openPage(
-                    context,
-                    Studio(
-                      session,
-                      initial: {
-                        'personal': record(student['personal']),
-                        'projects': records(student['projects'])
-                            .map(
-                              (item) => {...item, 'title': item['projectName']},
-                            )
-                            .toList(),
-                        'experience': records(student['internships'])
-                            .map(
-                              (item) => {
-                                ...item,
-                                'title': item['role'],
-                                'company': item['companyName'],
-                              },
-                            )
-                            .toList(),
+          const SizedBox(height: 10),
+          if (session.can('resume.create')) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: ActionButton(
+                    'New in Studio',
+                    () => openNewInStudio(refresh),
+                    primary: true,
+                    icon: Icons.add_rounded,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ActionButton('Upload PDF', () async {
+                    if (await api.pdfUpload('$resumesPath/upload')) {
+                      await refresh();
+                    }
+                  }, icon: Icons.upload_file_outlined),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (session.can('resume.tailor') ||
+              session.can('resume.create') ||
+              session.can('resume.update') ||
+              session.can('resume.delete'))
+            Row(
+              children: [
+                if (session.can('resume.tailor'))
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.auto_awesome_outlined, size: 16),
+                      label: const Text('Tailor to job'),
+                      onPressed: () => editPage(
+                        context,
+                        'Tailor a resume',
+                        const [
+                          FieldSpec('jobTitle', 'Job title'),
+                          FieldSpec('company', 'Company'),
+                          FieldSpec(
+                            'jobDescription',
+                            'Job description',
+                            lines: 7,
+                            required: true,
+                            min: 40,
+                          ),
+                        ],
+                        (values) async {
+                          await api.request(
+                            '$resumesPath/tailor',
+                            method: 'POST',
+                            body: values,
+                          );
+                          await refresh();
+                        },
+                        button: 'Generate tailored resume',
+                      ),
+                    ),
+                  ),
+                if (session.can('resume.tailor') &&
+                    (session.can('resume.create') ||
+                        session.can('resume.update') ||
+                        session.can('resume.delete')))
+                  const SizedBox(width: 8),
+                if (session.can('resume.create') ||
+                    session.can('resume.update') ||
+                    session.can('resume.delete'))
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.folder_outlined, size: 16),
+                      label: const Text('Categories'),
+                      onPressed: () async {
+                        await openPage(context, Categories(session));
+                        await refresh();
                       },
                     ),
-                  );
-                  await refresh();
-                },
-                primary: true,
-                icon: Icons.add,
-              ),
-              ActionButton('Upload PDF', () async {
-                if (await api.pdfUpload('$resumesPath/upload')) await refresh();
-              }, icon: Icons.upload_file),
-            ],
-            if (session.can('resume.tailor'))
-              ActionButton('Tailor to a job', () async {
-                await editPage(
-                  context,
-                  'Tailor a resume',
-                  const [
-                    FieldSpec('jobTitle', 'Job title'),
-                    FieldSpec('company', 'Company'),
-                    FieldSpec(
-                      'jobDescription',
-                      'Job description',
-                      lines: 7,
-                      required: true,
-                      min: 40,
-                    ),
-                  ],
-                  (values) async {
-                    await api.request(
-                      '$resumesPath/tailor',
-                      method: 'POST',
-                      body: values,
-                    );
+                  ),
+              ],
+            ),
+          if (categories.length > 1) ...[
+            const SizedBox(height: 12),
+            FilterPillBar(
+              options: {for (final cat in categories) cat: cat},
+              selected: selectedCategory,
+              onSelected: (v) => setState(() => selectedCategory = v),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (items.isEmpty)
+            EmptyState(
+              icon: Icons.description_outlined,
+              title: allItems.isEmpty
+                  ? 'No resumes yet'
+                  : 'No matching resumes',
+              subtitle: allItems.isEmpty
+                  ? 'Build one in Studio or upload an existing PDF.'
+                  : 'Try clearing your search or category filter.',
+              actionLabel: allItems.isEmpty && session.can('resume.create')
+                  ? 'Create in Studio'
+                  : null,
+              onAction: allItems.isEmpty && session.can('resume.create')
+                  ? () => openNewInStudio(refresh)
+                  : null,
+            ),
+          for (final item in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () async {
+                    await openPage(context, ResumeDetails(session, item));
                     await refresh();
                   },
-                  button: 'Generate tailored resume',
-                );
-              }),
-            if (session.can('resume.create') ||
-                session.can('resume.update') ||
-                session.can('resume.delete'))
-              OutlinedButton(
-                onPressed: () async {
-                  await openPage(context, Categories(session));
-                  await refresh();
-                },
-                child: const Text('Manage categories'),
-              ),
-          ]),
-          const SizedBox(height: 16),
-          if (items.isEmpty)
-            const Surface(children: [Text('No matching resumes.')]),
-          for (final item in items)
-            Surface(
-              title: str(item['filename'], 'Resume'),
-              trailing: const Icon(Icons.description_outlined, color: forest),
-              children: [
-                Text(
-                  [
-                    str(item['category'], 'General'),
-                    if (item['isDefault'] == true) 'Primary resume',
-                  ].join(' · '),
-                ),
-                ActionRow([
-                  OutlinedButton(
-                    onPressed: () async {
-                      await openPage(context, ResumeDetails(session, item));
-                      await refresh();
-                    },
-                    child: const Text('Resume details'),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: c.primaryContainer,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.description_outlined,
+                            size: 20,
+                            color: c.onPrimaryContainer,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                str(item['filename'], 'Resume'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  StatusBadge(str(item['category'], 'General')),
+                                  if (item['isDefault'] == true)
+                                    const StatusBadge(
+                                      'Primary',
+                                      tone: BadgeTone.success,
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Share PDF',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            Icons.share_outlined,
+                            size: 19,
+                            color: c.muted,
+                          ),
+                          onPressed: () async {
+                            try {
+                              await api.sharePdf(
+                                '$resumesPath/${id(item['id'])}/file?mode=download',
+                                str(item['filename'], 'Resume.pdf'),
+                              );
+                            } catch (error) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('$error')),
+                                );
+                              }
+                            }
+                          },
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: c.faint,
+                        ),
+                      ],
+                    ),
                   ),
-                ]),
-              ],
+                ),
+              ),
             ),
         ];
       },

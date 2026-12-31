@@ -50,7 +50,22 @@ Pathfolio uses a unified **Warm Academic & Calm Editorial** design language acro
 | **Soft Border** | `#EFEBE3` | `--border-soft` | - | Subtle inner hairlines |
 | **Accent Border** | `#BBD2C1` | `--border-accent` | - | Highlighted cards, outlined buttons (`#C2CEC4` on mobile) |
 
-### Semantic Feedback
+### Dark Mode Palette (Android `PathfolioColors.dark` in `ui.dart`)
+
+| Token / Role | Hex | Usage |
+| :--- | :--- | :--- |
+| **Paper** | `#0E1411` | Root scaffold background (deep warm pine-slate) |
+| **Surface / Card** | `#161E1A` | Elevated cards, grouped lists, dialogs, inputs |
+| **Subtle Surface** | `#1C2621` | Nested wells, timer tracks, segmented picker track |
+| **Tag Surface** | `#222E28` | Neutral chips and metadata badges |
+| **Border / Strong** | `#26332C` / `#35463D` | Card hairlines, input borders |
+| **Ink Primary / Muted / Faint** | `#F0ECE3` / `#A7B4AC` / `#7D8A83` | Warm ivory headings, secondary copy, labels |
+| **Primary Accent** | `#6CA682` | Active icons, focus ring, primary buttons |
+| **Primary Container** | `#1F3A2C` (`#CDE5D5` text) | Active dock pill, selected filter pills, icon wells |
+| **Glass Dock** | `rgba(22, 30, 26, 0.78)` | Translucent floating navigation dock with `18px` blur and `rgba(255,255,255,0.15)` border |
+| **Semantic Success / Warning / Error** | `#6BC48D` / `#E7AD56` / `#E67B7B` | Soft-tinted pills and status banners on `#162C20` / `#2C2214` / `#2D1818` |
+
+### Semantic Feedback (Light)
 
 | State | Text / Icon | Background | Border |
 | :--- | :--- | :--- | :--- |
@@ -71,12 +86,15 @@ Both platforms pair **Newsreader** (editorial serif) for display headings with *
 ### Android (`mobile/pubspec.yaml` & `mobile/lib/ui.dart`)
 Bundled font assets: `Inter_400Regular.ttf`, `Inter_600SemiBold.ttf`, and `Newsreader_500Medium.ttf`.
 
-| Style Role | Font Family | Size | Line Height | Color |
+| Style Role | Font Family | Size | Line Height | Color (Light / Dark) |
 | :--- | :--- | :--- | :--- | :--- |
-| `headlineLarge` | `Newsreader` | `38sp` | `1.10` | `#18201C` |
-| `headlineSmall` | `Newsreader` | `26sp` | `1.13` | `#18201C` |
-| `bodyLarge` | `Inter` | `16sp` | `1.45` | `#18201C` |
-| `bodyMedium` | `Inter` | `14sp` | `1.45` | `#48544F` |
+| `headlineLarge` | `Newsreader` | `27sp` | `1.15` | `#18201C` / `#F0ECE3` |
+| `headlineMedium` | `Newsreader` | `22sp` | `1.18` | `#18201C` / `#F0ECE3` |
+| `headlineSmall` | `Newsreader` | `18sp` | `1.22` | `#18201C` / `#F0ECE3` |
+| `titleMedium` | `Inter` | `14.5sp` | `1.30` | `#18201C` / `#F0ECE3` |
+| `bodyLarge` | `Inter` | `14.5sp` | `1.45` | `#18201C` / `#F0ECE3` |
+| `bodyMedium` | `Inter` | `13sp` | `1.45` | `#4E5B55` / `#A7B4AC` |
+| `labelLarge` | `Inter` | `13sp` | `1.20` | `#18201C` / `#F0ECE3` |
 
 ---
 
@@ -116,11 +134,13 @@ Bundled font assets: `Inter_400Regular.ttf`, `Inter_600SemiBold.ttf`, and `Newsr
 - **Shared Primitives (`components/ui/`)**: `Button`, `Badge`, `Modal`, `StatCard` / `OverviewCards`, `NotificationPanel`, `AvatarEditor`, `ConsentBanner`.
 
 ### Android (`mobile/lib/`)
-- **Material 3 Theme (`pathfolioTheme()` in `ui.dart`)**: Seeded from `forest` (`#264E36`) with `#FBF9F5` scaffold background and white surface cards.
-- **Bottom Navigation (`NavigationBar`)**: `72dp` white bar with `#DCE8DF` pill indicator across 5 primary destinations:
-  1. **Home** (Dashboard, placement activity summary, campus announcements)
-  2. **Placements** (Opportunities, Applications, Saved searches, Filters)
-  3. **Resumes** (Resume library, Resume Studio, PDF upload, job tailoring)
-  4. **Profile** (Personal info, education, links, interests, achievements, internships)
-  5. **More** (Story, announcements, notifications, public profile sharing, settings & security)
-- **Touch & Form Standards**: Minimum `48dp` button height (`minimumSize: Size(48, 48)`), `14dp` rounded white inputs (`#D8D2C4` border), and accessible semantic labels for screen readers.
+- **Material 3 Theme (`pathfolioTheme()` & `pathfolioDarkTheme()` in `ui.dart`)**: Theme extension `PathfolioColors` powers full **System / Light / Dark** modes persisted via `ThemeController` (`FlutterSecureStorage`).
+- **Floating Glass Navigation Dock (`FloatingGlassDock` in `ui.dart`)**: `64dp` capsule floating above the bottom safe area (`margin: 14dp sides, 12dp bottom`), `BackdropFilter` blur (`sigmaX/Y: 18`), translucent tint (`#CBFBF9F5` light / `#C8161E1A` dark), hairline border, soft elevation shadow, and `extendBody: true` so content smoothly scrolls behind it across 5 destinations:
+  1. **Home** (Dashboard hero 4-metric bar, quick actions, live focus timer & next deadline, campus announcements, profile readiness)
+  2. **Placements** (Horizontal filter pills: Opportunities, Applications, Saved bookmarks, Searches; company monogram cards with deadline badges)
+  3. **Resumes** (Search, primary Studio/Upload actions, Tailor/Categories row, category pill bar, quick share cards)
+  4. **Profile** (Compact identity header with roll/CGPA pills & copy email, single grouped `SectionGroup` for all 8 sections)
+  5. **More** (Theme mode picker, Focus timer & deadlines hub, My story, workspace links, settings & security)
+- **Focus Timer & Deadline Notifications (`timers.dart` + `PathfolioTimerReceiver.kt`)**: Built-in Pomodoro / prep timer (`5m`, `15m`, `25m`, `45m`, `60m`) with circular progress ring, session logs, custom & job-linked deadline countdown reminders, and native Android `AlarmManager` notifications (`pathfolio_timers` channel).
+- **Updated Screenshots**: Light and dark mode captures stored in `docs/assets/screenshots/mobile-*.png` (`mobile-signin.png`, `mobile-dashboard.png`, `mobile-dashboard-dark.png`, `mobile-placements.png`, `mobile-placements-dark.png`, `mobile-resumes.png`, `mobile-profile.png`, `mobile-more.png`, `mobile-more-dark.png`, `mobile-timers.png`).
+- **Touch & Form Standards**: Accessible `48dp` minimum hit width / `44dp` visual button height with padded tap target, `12dp` rounded inputs with password visibility toggles, `EmptyState` cards with actions, and compact `StatusBadge` pills.

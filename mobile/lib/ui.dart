@@ -1,75 +1,540 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 
+// Canonical brand tokens (kept exported for compatibility)
 const forest = Color(0xff264e36);
+const forestLight = Color(0xff6ba380);
 const paper = Color(0xfffbf9f5);
 const border = Color(0xffe8e3d8);
 const ink = Color(0xff18201c);
 const muted = Color(0xff48544f);
 
-ThemeData pathfolioTheme() {
+/// Extra spacing at the bottom of primary tab screens so content clears the
+/// floating glass navigation dock.
+const double dockClearance = 104;
+
+/// Theme-aware semantic color palette for Pathfolio (Light & Dark).
+@immutable
+class PathfolioColors extends ThemeExtension<PathfolioColors> {
+  const PathfolioColors({
+    required this.paper,
+    required this.surface,
+    required this.subtle,
+    required this.tag,
+    required this.border,
+    required this.borderStrong,
+    required this.ink,
+    required this.muted,
+    required this.faint,
+    required this.primary,
+    required this.primaryContainer,
+    required this.onPrimaryContainer,
+    required this.sage,
+    required this.dockBackground,
+    required this.dockBorder,
+    required this.dockShadow,
+    required this.success,
+    required this.successBg,
+    required this.warning,
+    required this.warningBg,
+    required this.error,
+    required this.errorBg,
+    required this.heroStart,
+    required this.heroEnd,
+  });
+
+  final Color paper;
+  final Color surface;
+  final Color subtle;
+  final Color tag;
+  final Color border;
+  final Color borderStrong;
+  final Color ink;
+  final Color muted;
+  final Color faint;
+  final Color primary;
+  final Color primaryContainer;
+  final Color onPrimaryContainer;
+  final Color sage;
+  final Color dockBackground;
+  final Color dockBorder;
+  final Color dockShadow;
+  final Color success;
+  final Color successBg;
+  final Color warning;
+  final Color warningBg;
+  final Color error;
+  final Color errorBg;
+  final Color heroStart;
+  final Color heroEnd;
+
+  static const light = PathfolioColors(
+    paper: Color(0xfffbf9f5),
+    surface: Color(0xffffffff),
+    subtle: Color(0xfff3efe7),
+    tag: Color(0xfff1ece3),
+    border: Color(0xffe8e3d8),
+    borderStrong: Color(0xffd4cdc0),
+    ink: Color(0xff18201c),
+    muted: Color(0xff4e5b55),
+    faint: Color(0xff6b7771),
+    primary: Color(0xff264e36),
+    primaryContainer: Color(0xffdce8df),
+    onPrimaryContainer: Color(0xff1b3a28),
+    sage: Color(0xff4a7a5d),
+    dockBackground: Color(0xccfbf9f5),
+    dockBorder: Color(0xb3ffffff),
+    dockShadow: Color(0x1f18201c),
+    success: Color(0xff256a41),
+    successBg: Color(0xffeaf6ed),
+    warning: Color(0xff945700),
+    warningBg: Color(0xfffcf3e5),
+    error: Color(0xffa83232),
+    errorBg: Color(0xfffdf0f0),
+    heroStart: Color(0xff1c3d29),
+    heroEnd: Color(0xff386449),
+  );
+
+  static const dark = PathfolioColors(
+    paper: Color(0xff0e1411),
+    surface: Color(0xff161e1a),
+    subtle: Color(0xff1c2621),
+    tag: Color(0xff222e28),
+    border: Color(0xff26332c),
+    borderStrong: Color(0xff35463d),
+    ink: Color(0xfff0ece3),
+    muted: Color(0xffa7b4ac),
+    faint: Color(0xff7d8a83),
+    primary: Color(0xff6ca682),
+    primaryContainer: Color(0xff1f3a2c),
+    onPrimaryContainer: Color(0xffcde5d5),
+    sage: Color(0xff84b898),
+    dockBackground: Color(0xc8161e1a),
+    dockBorder: Color(0x26ffffff),
+    dockShadow: Color(0x55000000),
+    success: Color(0xff6bc48d),
+    successBg: Color(0xff162c20),
+    warning: Color(0xffe7ad56),
+    warningBg: Color(0xff2c2214),
+    error: Color(0xffe67b7b),
+    errorBg: Color(0xff2d1818),
+    heroStart: Color(0xff1a3625),
+    heroEnd: Color(0xff2b543c),
+  );
+
+  @override
+  PathfolioColors copyWith({
+    Color? paper,
+    Color? surface,
+    Color? subtle,
+    Color? tag,
+    Color? border,
+    Color? borderStrong,
+    Color? ink,
+    Color? muted,
+    Color? faint,
+    Color? primary,
+    Color? primaryContainer,
+    Color? onPrimaryContainer,
+    Color? sage,
+    Color? dockBackground,
+    Color? dockBorder,
+    Color? dockShadow,
+    Color? success,
+    Color? successBg,
+    Color? warning,
+    Color? warningBg,
+    Color? error,
+    Color? errorBg,
+    Color? heroStart,
+    Color? heroEnd,
+  }) => PathfolioColors(
+    paper: paper ?? this.paper,
+    surface: surface ?? this.surface,
+    subtle: subtle ?? this.subtle,
+    tag: tag ?? this.tag,
+    border: border ?? this.border,
+    borderStrong: borderStrong ?? this.borderStrong,
+    ink: ink ?? this.ink,
+    muted: muted ?? this.muted,
+    faint: faint ?? this.faint,
+    primary: primary ?? this.primary,
+    primaryContainer: primaryContainer ?? this.primaryContainer,
+    onPrimaryContainer: onPrimaryContainer ?? this.onPrimaryContainer,
+    sage: sage ?? this.sage,
+    dockBackground: dockBackground ?? this.dockBackground,
+    dockBorder: dockBorder ?? this.dockBorder,
+    dockShadow: dockShadow ?? this.dockShadow,
+    success: success ?? this.success,
+    successBg: successBg ?? this.successBg,
+    warning: warning ?? this.warning,
+    warningBg: warningBg ?? this.warningBg,
+    error: error ?? this.error,
+    errorBg: errorBg ?? this.errorBg,
+    heroStart: heroStart ?? this.heroStart,
+    heroEnd: heroEnd ?? this.heroEnd,
+  );
+
+  @override
+  PathfolioColors lerp(covariant PathfolioColors? other, double t) {
+    if (other == null) return this;
+    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
+    return PathfolioColors(
+      paper: l(paper, other.paper),
+      surface: l(surface, other.surface),
+      subtle: l(subtle, other.subtle),
+      tag: l(tag, other.tag),
+      border: l(border, other.border),
+      borderStrong: l(borderStrong, other.borderStrong),
+      ink: l(ink, other.ink),
+      muted: l(muted, other.muted),
+      faint: l(faint, other.faint),
+      primary: l(primary, other.primary),
+      primaryContainer: l(primaryContainer, other.primaryContainer),
+      onPrimaryContainer: l(onPrimaryContainer, other.onPrimaryContainer),
+      sage: l(sage, other.sage),
+      dockBackground: l(dockBackground, other.dockBackground),
+      dockBorder: l(dockBorder, other.dockBorder),
+      dockShadow: l(dockShadow, other.dockShadow),
+      success: l(success, other.success),
+      successBg: l(successBg, other.successBg),
+      warning: l(warning, other.warning),
+      warningBg: l(warningBg, other.warningBg),
+      error: l(error, other.error),
+      errorBg: l(errorBg, other.errorBg),
+      heroStart: l(heroStart, other.heroStart),
+      heroEnd: l(heroEnd, other.heroEnd),
+    );
+  }
+}
+
+/// Shorthand accessor for semantic Pathfolio colors from any BuildContext.
+PathfolioColors pfColors(BuildContext context) =>
+    Theme.of(context).extension<PathfolioColors>() ?? PathfolioColors.light;
+
+/// Persists Light / Dark / System theme mode preference.
+class ThemeController extends ChangeNotifier {
+  ThemeController({
+    FlutterSecureStorage? storage,
+    ThemeMode initial = ThemeMode.system,
+  }) : _storage = storage ?? const FlutterSecureStorage(),
+       _mode = initial;
+
+  static const storageKey = 'pathfolio.theme_mode';
+  final FlutterSecureStorage _storage;
+  ThemeMode _mode;
+
+  ThemeMode get mode => _mode;
+
+  bool isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  Future<void> restore() async {
+    try {
+      final saved = await _storage.read(key: storageKey);
+      if (saved == 'light') {
+        _mode = ThemeMode.light;
+      } else if (saved == 'dark') {
+        _mode = ThemeMode.dark;
+      } else if (saved == 'system') {
+        _mode = ThemeMode.system;
+      }
+      notifyListeners();
+    } catch (_) {
+      // Ignore storage read errors in constrained environments.
+    }
+  }
+
+  Future<void> setMode(ThemeMode next) async {
+    if (_mode == next) return;
+    _mode = next;
+    notifyListeners();
+    try {
+      await _storage.write(key: storageKey, value: next.name);
+    } catch (_) {
+      // Ignore storage write errors.
+    }
+  }
+
+  Future<void> toggleBrightness(BuildContext context) {
+    final currentlyDark = isDark(context);
+    return setMode(currentlyDark ? ThemeMode.light : ThemeMode.dark);
+  }
+}
+
+/// Inherited scope exposing [ThemeController] down the widget tree.
+class ThemeScope extends InheritedNotifier<ThemeController> {
+  const ThemeScope({
+    super.key,
+    required ThemeController controller,
+    required super.child,
+  }) : super(notifier: controller);
+
+  static ThemeController? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ThemeScope>()?.notifier;
+}
+
+ThemeData pathfolioTheme([Brightness brightness = Brightness.light]) {
+  final isDark = brightness == Brightness.dark;
+  final palette = isDark ? PathfolioColors.dark : PathfolioColors.light;
+  final colorScheme = ColorScheme(
+    brightness: brightness,
+    primary: isDark ? const Color(0xff6ca682) : forest,
+    onPrimary: isDark ? const Color(0xff0d1f15) : Colors.white,
+    primaryContainer: palette.primaryContainer,
+    onPrimaryContainer: palette.onPrimaryContainer,
+    secondary: palette.sage,
+    onSecondary: isDark ? const Color(0xff0e1a13) : Colors.white,
+    secondaryContainer: palette.subtle,
+    onSecondaryContainer: palette.ink,
+    surface: palette.surface,
+    onSurface: palette.ink,
+    surfaceContainerHighest: palette.subtle,
+    onSurfaceVariant: palette.muted,
+    outline: palette.borderStrong,
+    outlineVariant: palette.border,
+    error: palette.error,
+    onError: isDark ? const Color(0xff2b0c0c) : Colors.white,
+    errorContainer: palette.errorBg,
+    onErrorContainer: palette.error,
+  );
+
   final base = ThemeData(
     useMaterial3: true,
+    brightness: brightness,
     fontFamily: 'Inter',
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: forest,
-      primary: forest,
-      surface: Colors.white,
-    ),
-    scaffoldBackgroundColor: paper,
+    colorScheme: colorScheme,
+    scaffoldBackgroundColor: palette.paper,
+    extensions: [palette],
+    dividerColor: palette.border,
+    splashFactory: InkSparkle.splashFactory,
   );
+
   return base.copyWith(
-    appBarTheme: const AppBarTheme(
-      backgroundColor: paper,
-      foregroundColor: ink,
-      surfaceTintColor: paper,
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.paper.withValues(alpha: 0.94),
+      foregroundColor: palette.ink,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleTextStyle: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: palette.ink,
+      ),
     ),
     textTheme: base.textTheme.copyWith(
-      headlineLarge: const TextStyle(
+      headlineLarge: TextStyle(
         fontFamily: 'Newsreader',
-        fontSize: 38,
-        height: 1.1,
-        color: ink,
+        fontSize: 27,
+        fontWeight: FontWeight.w500,
+        height: 1.15,
+        letterSpacing: -0.3,
+        color: palette.ink,
       ),
-      headlineSmall: const TextStyle(
+      headlineMedium: TextStyle(
         fontFamily: 'Newsreader',
-        fontSize: 26,
-        height: 1.13,
-        color: ink,
+        fontSize: 22,
+        fontWeight: FontWeight.w500,
+        height: 1.18,
+        letterSpacing: -0.2,
+        color: palette.ink,
       ),
-      bodyLarge: const TextStyle(fontSize: 16, height: 1.45, color: ink),
-      bodyMedium: const TextStyle(fontSize: 14, height: 1.45, color: muted),
+      headlineSmall: TextStyle(
+        fontFamily: 'Newsreader',
+        fontSize: 18,
+        fontWeight: FontWeight.w500,
+        height: 1.22,
+        color: palette.ink,
+      ),
+      titleLarge: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        height: 1.25,
+        color: palette.ink,
+      ),
+      titleMedium: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 14.5,
+        fontWeight: FontWeight.w600,
+        height: 1.3,
+        color: palette.ink,
+      ),
+      titleSmall: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        height: 1.3,
+        color: palette.ink,
+      ),
+      bodyLarge: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 14.5,
+        height: 1.45,
+        color: palette.ink,
+      ),
+      bodyMedium: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 13,
+        height: 1.45,
+        color: palette.muted,
+      ),
+      bodySmall: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 12,
+        height: 1.35,
+        color: palette.faint,
+      ),
+      labelLarge: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: palette.ink,
+      ),
+      labelMedium: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: palette.muted,
+      ),
+      labelSmall: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.1,
+        color: palette.faint,
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      fillColor: palette.surface,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      labelStyle: TextStyle(fontSize: 13, color: palette.muted),
+      hintStyle: TextStyle(fontSize: 13, color: palette.faint),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: palette.borderStrong),
+      ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xffd8d2c4)),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: palette.borderStrong),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: palette.error),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(48, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        minimumSize: const Size(48, 44),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(48, 48),
-        side: const BorderSide(color: Color(0xffc2cec4)),
+        minimumSize: const Size(48, 44),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        side: BorderSide(color: palette.borderStrong),
+        foregroundColor: palette.ink,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
-    navigationBarTheme: const NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      indicatorColor: Color(0xffdce8df),
-      height: 72,
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 42),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      backgroundColor: palette.tag,
+      selectedColor: palette.primaryContainer,
+      side: BorderSide(color: palette.border),
+      shape: const StadiumBorder(),
+      labelStyle: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        color: palette.ink,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: palette.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      backgroundColor: isDark ? const Color(0xff26332c) : const Color(0xff1e2a24),
+      contentTextStyle: const TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 13,
+        color: Colors.white,
+      ),
+    ),
+    dividerTheme: DividerThemeData(
+      color: palette.border,
+      thickness: 1,
+      space: 1,
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: palette.muted,
+      titleTextStyle: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: palette.ink,
+      ),
+      subtitleTextStyle: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 12.5,
+        color: palette.muted,
+      ),
+      minVerticalPadding: 10,
+      dense: true,
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: colorScheme.primary,
+      linearTrackColor: palette.subtle,
     ),
   );
 }
+
+ThemeData pathfolioDarkTheme() => pathfolioTheme(Brightness.dark);
 
 Future<T?> openPage<T>(BuildContext context, Widget child) =>
     Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => child));
@@ -84,60 +549,663 @@ Future<void> external(String value) async {
   }
 }
 
-Future<bool> confirm(BuildContext context, String title, String detail) async =>
+Future<void> copyText(BuildContext context, String value, String label) async {
+  await Clipboard.setData(ClipboardData(text: value));
+  if (context.mounted) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('$label copied to clipboard.')));
+  }
+}
+
+Future<bool> confirm(
+  BuildContext context,
+  String title,
+  String detail, {
+  String confirmLabel = 'Confirm',
+  bool destructive = false,
+}) async =>
     await showDialog<bool>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(title),
-        content: Text(detail),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
+      builder: (dialog) {
+        final c = pfColors(dialog);
+        return AlertDialog(
+          title: Text(title, style: Theme.of(dialog).textTheme.titleLarge),
+          content: Text(detail, style: Theme.of(dialog).textTheme.bodyMedium),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: destructive
+                  ? FilledButton.styleFrom(
+                      backgroundColor: c.error,
+                      foregroundColor: Colors.white,
+                    )
+                  : null,
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(confirmLabel),
+            ),
+          ],
+        );
+      },
     ) ??
     false;
 
-class Surface extends StatelessWidget {
-  const Surface({super.key, this.title, this.trailing, required this.children});
-  final String? title;
-  final Widget? trailing;
-  final List<Widget> children;
+/// Destination descriptor for [FloatingGlassDock].
+class DockItem {
+  const DockItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+  });
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+}
+
+/// Floating bottom navigation dock with subtle glassmorphism.
+class FloatingGlassDock extends StatelessWidget {
+  const FloatingGlassDock({
+    super.key,
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.items,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final List<DockItem> items;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(18),
-    margin: const EdgeInsets.only(bottom: 12),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: border),
-      borderRadius: BorderRadius.circular(21),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (title != null) ...[
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title!,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: [
+              BoxShadow(
+                color: c.dockShadow,
+                blurRadius: 24,
+                offset: const Offset(0, 8),
               ),
-              ...[trailing].whereType<Widget>(),
+              BoxShadow(
+                color: c.dockShadow.withValues(alpha: isDark ? 0.25 : 0.06),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
             ],
           ),
-          const SizedBox(height: 10),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(26),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: Container(
+                height: 64,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                decoration: BoxDecoration(
+                  color: c.dockBackground,
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: c.dockBorder, width: 1),
+                ),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      Expanded(
+                        child: _DockButton(
+                          item: items[i],
+                          selected: i == selectedIndex,
+                          onTap: () => onSelected(i),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DockButton extends StatelessWidget {
+  const _DockButton({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final DockItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    final activeColor = c.onPrimaryContainer;
+    final inactiveColor = c.muted;
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: item.label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
+            decoration: BoxDecoration(
+              color: selected
+                  ? c.primaryContainer.withValues(alpha: 0.92)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  selected ? item.selectedIcon : item.icon,
+                  size: 20,
+                  color: selected ? activeColor : inactiveColor,
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 10.2,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: selected ? activeColor : inactiveColor,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Theme-aware rounded editorial card.
+class Surface extends StatelessWidget {
+  const Surface({
+    super.key,
+    this.title,
+    this.subtitle,
+    this.trailing,
+    this.padding = const EdgeInsets.all(14),
+    this.margin = const EdgeInsets.only(bottom: 10),
+    this.color,
+    required this.children,
+  });
+
+  final String? title;
+  final String? subtitle;
+  final Widget? trailing;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry margin;
+  final Color? color;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    return Container(
+      padding: padding,
+      margin: margin,
+      decoration: BoxDecoration(
+        color: color ?? c.surface,
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title!,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          subtitle!,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
+          ...children,
         ],
-        ...children,
+      ),
+    );
+  }
+}
+
+/// Compact grouped section card with automatic hairline dividers between rows.
+class SectionGroup extends StatelessWidget {
+  const SectionGroup({super.key, this.title, required this.children});
+  final String? title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    final visible = children;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+            child: Text(
+              title!.toUpperCase(),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                letterSpacing: 0.7,
+                color: c.faint,
+              ),
+            ),
+          ),
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            color: c.surface,
+            border: Border.all(color: c.border),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < visible.length; i++) ...[
+                if (i > 0)
+                  Divider(height: 1, indent: 52, endIndent: 14, color: c.border),
+                visible[i],
+              ],
+            ],
+          ),
+        ),
       ],
-    ),
+    );
+  }
+}
+
+/// Sleek compact row inside a [SectionGroup].
+class SectionRow extends StatelessWidget {
+  const SectionRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.badge,
+    this.trailing,
+    this.iconColor,
+    this.destructive = false,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final String? badge;
+  final Widget? trailing;
+  final Color? iconColor;
+  final bool destructive;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    final tint = destructive ? c.error : (iconColor ?? c.primary);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: tint.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(icon, size: 17, color: tint),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: destructive ? c.error : c.ink,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          color: c.muted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (badge != null) ...[
+                const SizedBox(width: 8),
+                StatusBadge(badge!, tone: BadgeTone.neutral),
+              ],
+              if (trailing != null)
+                trailing!
+              else if (onTap != null)
+                Icon(Icons.chevron_right_rounded, size: 19, color: c.faint),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum BadgeTone { neutral, primary, success, warning, error }
+
+/// Small crisp pill badge for status, eligibility, counts, or categories.
+class StatusBadge extends StatelessWidget {
+  const StatusBadge(
+    this.text, {
+    super.key,
+    this.tone = BadgeTone.neutral,
+    this.icon,
+  });
+
+  final String text;
+  final BadgeTone tone;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    final (bg, fg) = switch (tone) {
+      BadgeTone.primary => (c.primaryContainer, c.onPrimaryContainer),
+      BadgeTone.success => (c.successBg, c.success),
+      BadgeTone.warning => (c.warningBg, c.warning),
+      BadgeTone.error => (c.errorBg, c.error),
+      BadgeTone.neutral => (c.tag, c.muted),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: fg),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Friendly empty state card with icon, title, description, and optional CTA.
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: c.subtle,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, size: 22, color: c.muted),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitle!,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 14),
+            FilledButton.tonal(onPressed: onAction, child: Text(actionLabel!)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Horizontally scrollable filter pills that never wrap awkwardly.
+class FilterPillBar extends StatelessWidget {
+  const FilterPillBar({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final Map<String, String> options;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: options.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        itemBuilder: (context, index) {
+          final entry = options.entries.elementAt(index);
+          final isSelected = entry.key == selected;
+          return Material(
+            color: isSelected ? c.primaryContainer : c.surface,
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: isSelected
+                    ? c.primary.withValues(alpha: 0.35)
+                    : c.border,
+              ),
+            ),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: () => onSelected(entry.key),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 13),
+                child: Center(
+                  child: Text(
+                    entry.value,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: isSelected ? c.onPrimaryContainer : c.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Compact segmented theme switcher (System / Light / Dark).
+class ThemeModePicker extends StatelessWidget {
+  const ThemeModePicker({super.key, required this.controller});
+  final ThemeController controller;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      final c = pfColors(context);
+      final modes = [
+        (ThemeMode.system, 'System', Icons.brightness_auto_outlined),
+        (ThemeMode.light, 'Light', Icons.light_mode_outlined),
+        (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined),
+      ];
+      return Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: c.subtle,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          children: [
+            for (final (mode, text, icon) in modes)
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: () => controller.setMode(mode),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: controller.mode == mode
+                          ? c.surface
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(9),
+                      boxShadow: controller.mode == mode
+                          ? [
+                              BoxShadow(
+                                color: c.dockShadow.withValues(alpha: 0.08),
+                                blurRadius: 4,
+                                offset: const Offset(0, 1),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          icon,
+                          size: 14,
+                          color: controller.mode == mode ? c.ink : c.muted,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          text,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: controller.mode == mode ? c.ink : c.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
   );
 }
 
@@ -147,24 +1215,54 @@ class Screen extends StatelessWidget {
     required this.title,
     required this.children,
     this.subtitle,
+    this.headerTrailing,
     this.refresh,
     this.nested = true,
+    this.actions,
   });
+
   final String title;
   final String? subtitle;
+  final Widget? headerTrailing;
   final List<Widget> children;
   final Future<void> Function()? refresh;
   final bool nested;
+  final List<Widget>? actions;
+
   @override
   Widget build(BuildContext context) {
     final list = ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        nested ? 8 : 6,
+        16,
+        nested ? 28 : dockClearance,
+      ),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
-        Text(title, style: Theme.of(context).textTheme.headlineLarge),
-        if (subtitle != null) ...[const SizedBox(height: 7), Text(subtitle!)],
-        const SizedBox(height: 22),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.headlineLarge),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle!,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            ?headerTrailing,
+          ],
+        ),
+        const SizedBox(height: 14),
         ...children,
       ],
     );
@@ -173,7 +1271,7 @@ class Screen extends StatelessWidget {
         : RefreshIndicator(onRefresh: refresh!, child: list);
     return nested
         ? Scaffold(
-            appBar: AppBar(),
+            appBar: AppBar(actions: actions),
             body: SafeArea(top: false, child: content),
           )
         : content;
@@ -185,19 +1283,32 @@ class Problem extends StatelessWidget {
   final Object error;
   final VoidCallback? retry;
   @override
-  Widget build(BuildContext context) => Surface(
-    children: [
-      Text(
-        error.toString(),
-        style: TextStyle(color: Theme.of(context).colorScheme.error),
-      ),
-      if (retry != null)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(onPressed: retry, child: const Text('Try again')),
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    return Surface(
+      color: c.errorBg,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline_rounded, size: 18, color: c.error),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                error.toString(),
+                style: TextStyle(fontSize: 13, color: c.error),
+              ),
+            ),
+          ],
         ),
-    ],
-  );
+        if (retry != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(onPressed: retry, child: const Text('Try again')),
+          ),
+      ],
+    );
+  }
 }
 
 class RemoteScreen extends StatefulWidget {
@@ -208,13 +1319,18 @@ class RemoteScreen extends StatefulWidget {
     required this.content,
     this.nested = true,
     this.subtitle,
+    this.headerTrailing,
+    this.actions,
   });
+
   final String title;
   final String? subtitle;
+  final Widget? headerTrailing;
   final Future<Object?> Function() load;
   final List<Widget> Function(Object? data, Future<void> Function() refresh)
   content;
   final bool nested;
+  final List<Widget>? actions;
 
   @override
   State<RemoteScreen> createState() => _RemoteScreenState();
@@ -255,10 +1371,19 @@ class _RemoteScreenState extends State<RemoteScreen> {
   Widget build(BuildContext context) => Screen(
     title: widget.title,
     subtitle: widget.subtitle,
+    headerTrailing: widget.headerTrailing,
     nested: widget.nested,
+    actions: widget.actions,
     refresh: refresh,
     children: [
-      if (_loading) const LinearProgressIndicator(),
+      if (_loading)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: ClipRRect(
+            borderRadius: BorderRadius.all(Radius.circular(4)),
+            child: LinearProgressIndicator(minHeight: 3),
+          ),
+        ),
       if (_error != null) Problem(_error!, retry: refresh),
       if (!_loading && (_error == null || _data != null))
         ...widget.content(_data, refresh),
@@ -273,11 +1398,13 @@ class ActionButton extends StatefulWidget {
     super.key,
     this.primary = false,
     this.icon,
+    this.destructive = false,
   });
   final String text;
   final Future<void> Function() action;
   final bool primary;
   final IconData? icon;
+  final bool destructive;
   @override
   State<ActionButton> createState() => _ActionButtonState();
 }
@@ -301,24 +1428,50 @@ class _ActionButtonState extends State<ActionButton> {
 
   @override
   Widget build(BuildContext context) {
+    final c = pfColors(context);
     final icon = _busy
         ? const SizedBox.square(
-            dimension: 16,
+            dimension: 15,
             child: CircularProgressIndicator(strokeWidth: 2),
           )
         : widget.icon == null
         ? null
-        : Icon(widget.icon, size: 19);
+        : Icon(widget.icon, size: 17);
     final child = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (icon != null) ...[icon, const SizedBox(width: 8)],
-        Flexible(child: Text(widget.text)),
+        if (icon != null) ...[icon, const SizedBox(width: 6)],
+        Flexible(
+          child: Text(
+            widget.text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
-    return widget.primary
-        ? FilledButton(onPressed: _busy ? null : _run, child: child)
-        : OutlinedButton(onPressed: _busy ? null : _run, child: child);
+    if (widget.primary) {
+      return FilledButton(
+        style: widget.destructive
+            ? FilledButton.styleFrom(
+                backgroundColor: c.error,
+                foregroundColor: Colors.white,
+              )
+            : null,
+        onPressed: _busy ? null : _run,
+        child: child,
+      );
+    }
+    return OutlinedButton(
+      style: widget.destructive
+          ? OutlinedButton.styleFrom(
+              foregroundColor: c.error,
+              side: BorderSide(color: c.error.withValues(alpha: 0.4)),
+            )
+          : null,
+      onPressed: _busy ? null : _run,
+      child: child,
+    );
   }
 }
 
@@ -343,6 +1496,7 @@ class FieldSpec {
     this.options = const {},
     this.toggle = false,
     this.min = 0,
+    this.hint,
   });
   final String key;
   final String title;
@@ -353,6 +1507,7 @@ class FieldSpec {
   final Map<String, String> options;
   final bool toggle;
   final int min;
+  final String? hint;
 }
 
 class Editor extends StatefulWidget {
@@ -375,6 +1530,7 @@ class Editor extends StatefulWidget {
 class _EditorState extends State<Editor> {
   final form = GlobalKey<FormState>();
   late final Json values = {...widget.initial};
+  final Set<String> revealed = {};
   bool busy = false;
   Object? error;
 
@@ -423,11 +1579,14 @@ class _EditorState extends State<Editor> {
         children: [
           for (final field in widget.fields)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(bottom: 10),
               child: field.toggle
                   ? SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(field.title),
+                      title: Text(
+                        field.title,
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
                       value: values[field.key] == true,
                       onChanged: busy
                           ? null
@@ -439,7 +1598,10 @@ class _EditorState extends State<Editor> {
                       initialValue: field.options.containsKey(values[field.key])
                           ? values[field.key] as String
                           : null,
-                      decoration: InputDecoration(labelText: field.title),
+                      decoration: InputDecoration(
+                        labelText: field.title,
+                        hintText: field.hint,
+                      ),
                       isExpanded: true,
                       items: field.options.entries
                           .map(
@@ -458,28 +1620,50 @@ class _EditorState extends State<Editor> {
                   : TextFormField(
                       initialValue: str(values[field.key]),
                       enabled: !busy,
-                      obscureText: field.secret,
+                      obscureText: field.secret && !revealed.contains(field.key),
                       autocorrect: !field.secret,
                       keyboardType: field.type,
                       maxLines: field.lines,
+                      style: Theme.of(context).textTheme.bodyLarge,
                       autofillHints: field.secret
                           ? const [AutofillHints.password]
                           : field.type == TextInputType.emailAddress
                           ? const [AutofillHints.email]
                           : null,
-                      decoration: InputDecoration(labelText: field.title),
+                      decoration: InputDecoration(
+                        labelText: field.title,
+                        hintText: field.hint,
+                        suffixIcon: field.secret
+                            ? IconButton(
+                                tooltip: revealed.contains(field.key)
+                                    ? 'Hide password'
+                                    : 'Show password',
+                                icon: Icon(
+                                  revealed.contains(field.key)
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                  size: 19,
+                                ),
+                                onPressed: () => setState(() {
+                                  if (!revealed.remove(field.key)) {
+                                    revealed.add(field.key);
+                                  }
+                                }),
+                              )
+                            : null,
+                      ),
                       validator: (value) => validate(field, value),
                       onSaved: (value) => values[field.key] = field.secret
                           ? value ?? ''
                           : (value ?? '').trim(),
                     ),
             ),
-          if (error != null) Problem(error!),
+          if (error != null) ...[Problem(error!), const SizedBox(height: 6)],
           FilledButton(
             onPressed: busy ? null : save,
             child: busy
                 ? const SizedBox.square(
-                    dimension: 18,
+                    dimension: 17,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : Text(widget.button),
@@ -523,58 +1707,77 @@ Future<void> editPage(
   );
 }
 
-Widget facts(Object? data) {
-  if (data is List) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final value in data)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: facts(value),
-          ),
-      ],
-    );
-  }
-  if (data is Map) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final item in record(data).entries.where(
-          (e) =>
-              ![
-                'id',
-                'studentId',
-                'token',
-                'storageKey',
-                'filePath',
-                'fileId',
-                'key',
-              ].contains(e.key) &&
-              e.value != null &&
-              e.value != '' &&
-              (e.value is! List || (e.value as List).isNotEmpty),
-        ))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 9),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label(item.key),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: ink,
-                  ),
-                ),
-                facts(item.value),
-              ],
+Widget facts(Object? data) => _FactsView(data);
+
+class _FactsView extends StatelessWidget {
+  const _FactsView(this.data);
+  final Object? data;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    if (data is List) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final value in data as List)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 5),
+              child: _FactsView(value),
             ),
-          ),
-      ],
+        ],
+      );
+    }
+    if (data is Map) {
+      final entries = record(data).entries
+          .where(
+            (e) =>
+                ![
+                  'id',
+                  'studentId',
+                  'token',
+                  'storageKey',
+                  'filePath',
+                  'fileId',
+                  'key',
+                ].contains(e.key) &&
+                e.value != null &&
+                e.value != '' &&
+                (e.value is! List || (e.value as List).isNotEmpty),
+          )
+          .toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final item in entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label(item.key).toUpperCase(),
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.4,
+                      color: c.faint,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  _FactsView(item.value),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
+    return Text(
+      data is bool ? (data == true ? 'Yes' : 'No') : str(data, '-'),
+      style: TextStyle(fontFamily: 'Inter', fontSize: 13.5, color: c.ink),
     );
   }
-  return Text(data is bool ? (data ? 'Yes' : 'No') : str(data, '-'));
 }
 
 List<String> split(Object? value, [Pattern separator = ',']) => str(value)

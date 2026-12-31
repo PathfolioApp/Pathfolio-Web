@@ -87,15 +87,34 @@ class StudentProfile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = pfColors(context);
     if (!session.can('profile.view')) {
       return const Screen(
         title: 'Profile',
         nested: false,
-        children: [Text('Your profile is unavailable for this account.')],
+        children: [
+          EmptyState(
+            icon: Icons.person_off_outlined,
+            title: 'Profile unavailable',
+            subtitle: 'Your profile is unavailable for this account.',
+          ),
+        ],
       );
     }
+    const sectionIcons = <String, IconData>{
+      'personal': Icons.badge_outlined,
+      'academic': Icons.school_outlined,
+      'social': Icons.link_rounded,
+      'interests': Icons.interests_outlined,
+      'achievements': Icons.emoji_events_outlined,
+      'internships': Icons.work_history_outlined,
+      'projects': Icons.code_rounded,
+      'familyContext': Icons.family_restroom_outlined,
+    };
+
     return RemoteScreen(
       title: 'My profile',
+      subtitle: 'Academic record, experience & portfolio',
       nested: false,
       load: () => Future.wait([
         session.api.get(profilePath),
@@ -105,29 +124,37 @@ class StudentProfile extends StatelessWidget {
         final results = data as List<Json>;
         final student = record(results.first['student']);
         final personal = record(student['personal']);
+        final academic = record(student['academic']);
         final modes = record(results.last['modes']);
+        final requests = records(results.last['requests']);
         final avatar = Uri.tryParse(
           str(personal['avatarUrl'] ?? student['avatarUrl']),
         );
         final canEditPhoto = editable(modes, 'personal');
+        final emailText = str(personal['email']);
+        final dept = str(academic['department']);
+        final cgpa = academic['cgpa'];
+        final roll = str(academic['rollNumber']);
+
         return [
           Surface(
+            padding: const EdgeInsets.all(16),
             children: [
               Row(
                 children: [
                   CircleAvatar(
-                    radius: 32,
-                    backgroundColor: const Color(0xffdce8df),
+                    radius: 28,
+                    backgroundColor: c.primaryContainer,
                     foregroundImage: avatar?.scheme == 'https'
                         ? NetworkImage(avatar.toString())
                         : null,
                     onForegroundImageError: avatar?.scheme == 'https'
                         ? (_, _) {}
                         : null,
-                    child: const Icon(
-                      Icons.person_outline,
-                      color: forest,
-                      size: 30,
+                    child: Icon(
+                      Icons.person_outline_rounded,
+                      color: c.onPrimaryContainer,
+                      size: 26,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -137,36 +164,73 @@ class StudentProfile extends StatelessWidget {
                       children: [
                         Text(
                           str(personal['fullName'], 'Student'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
-                        Text(str(personal['headline'], str(personal['email']))),
+                        const SizedBox(height: 2),
+                        Text(
+                          str(personal['headline'], emailText),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       ],
                     ),
                   ),
+                  if (emailText.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Copy email',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.copy_rounded, size: 17, color: c.muted),
+                      onPressed: () => copyText(context, emailText, 'Email'),
+                    ),
                 ],
               ),
+              if (dept.isNotEmpty || roll.isNotEmpty || cgpa != null) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (roll.isNotEmpty)
+                      StatusBadge(roll, tone: BadgeTone.primary),
+                    if (cgpa != null)
+                      StatusBadge(
+                        'CGPA ${str(cgpa)}',
+                        tone: BadgeTone.success,
+                      ),
+                    if (dept.isNotEmpty) StatusBadge(dept),
+                  ],
+                ),
+              ],
               if (canEditPhoto)
                 ActionRow([
-                  ActionButton('Change photo', () async {
-                    if (await updatePhoto()) await refresh();
-                  }, icon: Icons.photo_camera_outlined),
+                  ActionButton(
+                    'Change photo',
+                    () async {
+                      if (await updatePhoto()) await refresh();
+                    },
+                    icon: Icons.photo_camera_outlined,
+                  ),
                 ]),
             ],
           ),
-          for (final section in profileSections.entries)
-            Surface(
-              children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(section.value),
-                  subtitle: Text(
-                    collections.contains(section.key)
-                        ? '${records(student[section.key]).length} entries'
-                        : editable(modes, section.key)
-                        ? 'View or edit'
-                        : 'View details',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
+          SectionGroup(
+            title: 'Profile sections',
+            children: [
+              for (final section in profileSections.entries)
+                SectionRow(
+                  icon: sectionIcons[section.key] ?? Icons.article_outlined,
+                  title: section.value,
+                  subtitle: collections.contains(section.key)
+                      ? '${records(student[section.key]).length} ${records(student[section.key]).length == 1 ? 'entry' : 'entries'}'
+                      : editable(modes, section.key)
+                      ? 'View or edit'
+                      : 'View details',
+                  badge: collections.contains(section.key)
+                      ? '${records(student[section.key]).length}'
+                      : null,
                   onTap: () async {
                     await openPage(
                       context,
@@ -179,51 +243,56 @@ class StudentProfile extends StatelessWidget {
                     await refresh();
                   },
                 ),
-              ],
-            ),
-          Surface(
+            ],
+          ),
+          SectionGroup(
             title: 'Change requests',
             children: [
-              if (records(results.last['requests']).isEmpty)
-                const Text('No change requests.'),
-              for (final item in records(results.last['requests']))
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    profileSections[item['section']] ??
+              if (requests.isEmpty)
+                SectionRow(
+                  icon: Icons.history_rounded,
+                  iconColor: c.faint,
+                  title: 'No change requests',
+                  subtitle: 'Approval-gated edits appear here',
+                )
+              else
+                for (final item in requests)
+                  SectionRow(
+                    icon: Icons.pending_actions_outlined,
+                    title: profileSections[item['section']] ??
                         label(str(item['section'])),
-                  ),
-                  subtitle: Text(label(str(item['status']))),
-                  onTap: () => openPage(
-                    context,
-                    Screen(
-                      title: 'Change request',
-                      children: [
-                        Surface(children: [facts(item)]),
-                        if (session.can('profile.update') &&
-                            ['pending', 'rejected'].contains(item['status']))
-                          Builder(
-                            builder: (route) => ActionButton(
-                              item['status'] == 'pending'
-                                  ? 'Withdraw'
-                                  : 'Resubmit',
-                              () async {
-                                final decision = item['status'] == 'pending'
-                                    ? 'withdraw'
-                                    : 'resubmit';
-                                await session.api.request(
-                                  '$profilePath/change-requests/${id(item['id'])}/$decision',
-                                  method: 'POST',
-                                );
-                                await refresh();
-                                if (route.mounted) Navigator.pop(route);
-                              },
+                    subtitle: label(str(item['status'])),
+                    badge: label(str(item['status'])),
+                    onTap: () => openPage(
+                      context,
+                      Screen(
+                        title: 'Change request',
+                        children: [
+                          Surface(children: [facts(item)]),
+                          if (session.can('profile.update') &&
+                              ['pending', 'rejected'].contains(item['status']))
+                            Builder(
+                              builder: (route) => ActionButton(
+                                item['status'] == 'pending'
+                                    ? 'Withdraw'
+                                    : 'Resubmit',
+                                () async {
+                                  final decision = item['status'] == 'pending'
+                                      ? 'withdraw'
+                                      : 'resubmit';
+                                  await session.api.request(
+                                    '$profilePath/change-requests/${id(item['id'])}/$decision',
+                                    method: 'POST',
+                                  );
+                                  await refresh();
+                                  if (route.mounted) Navigator.pop(route);
+                                },
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
             ],
           ),
         ];

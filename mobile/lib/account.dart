@@ -140,143 +140,227 @@ class _SignInState extends State<SignIn> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.all(24),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            children: [
-              Row(
-                children: [
-                  Image.asset(
-                    'assets/icon.png',
-                    width: 40,
-                    height: 40,
-                    excludeFromSemantics: true,
+  Widget build(BuildContext context) {
+    final c = pfColors(context);
+    final themeCtrl = ThemeScope.maybeOf(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      body: SafeArea(
+        child: Stack(
+          children: [
+            if (themeCtrl != null)
+              Positioned(
+                top: 8,
+                right: 12,
+                child: IconButton(
+                  tooltip:
+                      isDark ? 'Switch to light mode' : 'Switch to dark mode',
+                  icon: Icon(
+                    isDark
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                    size: 20,
+                    color: c.muted,
                   ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Pathfolio',
-                    style: TextStyle(
-                      fontFamily: 'Newsreader',
-                      fontSize: 25,
-                      fontWeight: FontWeight.w600,
-                      color: forest,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 28),
-              Text(
-                'Welcome back',
-                style: Theme.of(context).textTheme.headlineLarge,
-              ),
-              const SizedBox(height: 8),
-              const Text('Sign in to your student career portal.'),
-              const SizedBox(height: 24),
-              Surface(
-                children: [
-                  Editor(
-                    fields: const [
-                      email,
-                      FieldSpec(
-                        'password',
-                        'Password',
-                        required: true,
-                        secret: true,
-                      ),
-                    ],
-                    button: 'Sign in',
-                    submit: (values) async {
-                      try {
-                        final result = await widget.session.api.request(
-                          '/api/auth/login',
-                          method: 'POST',
-                          body: values,
-                          authenticated: false,
-                        );
-                        await widget.session.adopt(record(result));
-                      } on ApiException catch (error) {
-                        if (!firebaseAvailable || error.status != 401) rethrow;
-                        try {
-                          final idToken = await authChannel
-                              .invokeMethod<String>('signInWithEmail', {
-                                'email': str(values['email']),
-                                'password': str(values['password']),
-                              });
-                          if (idToken == null || idToken.isEmpty) rethrow;
-                          await widget.session.adoptFirebaseToken(idToken);
-                        } on PlatformException catch (fbError) {
-                          throw ApiException(
-                            fbError.message ?? error.message,
-                            error.status,
-                          );
-                        }
-                      }
-                    },
-                  ),
-                  if (linkStatus != null) ...[
-                    const SizedBox(height: 8),
-                    Text(linkStatus!, style: const TextStyle(color: forest)),
-                  ],
-                  if (googleError != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      googleError!,
-                      style: const TextStyle(color: Color(0xFFA83232)),
-                    ),
-                  ],
-                  if (firebaseAvailable) ...[
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      onPressed: busy ? null : signInWithGoogle,
-                      child: Text(
-                        busy ? 'Signing in…' : 'Continue with Google',
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: busy ? null : requestEmailSignInLink,
-                    child: const Text('Sign in with email link'),
-                  ),
-                  TextButton(
-                    onPressed: () => openPage(
-                      context,
-                      AccountScreen(widget.session, 'forgot'),
-                    ),
-                    child: const Text('Forgot password?'),
-                  ),
-                ],
-              ),
-              OutlinedButton(
-                onPressed: () => openPage(
-                  context,
-                  OnboardingFlow(
-                    widget.session,
-                    onVerifyEmail: () => openPage(
-                      context,
-                      AccountScreen(widget.session, 'verify'),
-                    ),
-                  ),
+                  onPressed: () => themeCtrl.toggleBrightness(context),
                 ),
-                child: const Text('Create student account'),
               ),
-              TextButton(
-                onPressed: () =>
-                    openPage(context, AccountScreen(widget.session, 'verify')),
-                child: const Text('Verify institutional email'),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                    Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset(
+                            'assets/icon.png',
+                            width: 36,
+                            height: 36,
+                            excludeFromSemantics: true,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Pathfolio',
+                          style: TextStyle(
+                            fontFamily: 'Newsreader',
+                            fontSize: 22,
+                            fontWeight: FontWeight.w500,
+                            color: c.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    Text(
+                      'Welcome back',
+                      style: Theme.of(context).textTheme.headlineLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Sign in to your student career workspace.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 18),
+                    Surface(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        Editor(
+                          fields: const [
+                            email,
+                            FieldSpec(
+                              'password',
+                              'Password',
+                              required: true,
+                              secret: true,
+                            ),
+                          ],
+                          button: 'Sign in',
+                          submit: (values) async {
+                            try {
+                              final result = await widget.session.api.request(
+                                '/api/auth/login',
+                                method: 'POST',
+                                body: values,
+                                authenticated: false,
+                              );
+                              await widget.session.adopt(record(result));
+                            } on ApiException catch (error) {
+                              if (!firebaseAvailable || error.status != 401) {
+                                rethrow;
+                              }
+                              try {
+                                final idToken = await authChannel
+                                    .invokeMethod<String>('signInWithEmail', {
+                                      'email': str(values['email']),
+                                      'password': str(values['password']),
+                                    });
+                                if (idToken == null || idToken.isEmpty) rethrow;
+                                await widget.session.adoptFirebaseToken(
+                                  idToken,
+                                );
+                              } on PlatformException catch (fbError) {
+                                throw ApiException(
+                                  fbError.message ?? error.message,
+                                  error.status,
+                                );
+                              }
+                            }
+                          },
+                        ),
+                        if (linkStatus != null) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: c.successBg,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              linkStatus!,
+                              style: TextStyle(fontSize: 12.5, color: c.success),
+                            ),
+                          ),
+                        ],
+                        if (googleError != null) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: c.errorBg,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              googleError!,
+                              style: TextStyle(fontSize: 12.5, color: c.error),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(child: Divider(color: c.border)),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              child: Text(
+                                'or continue with',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                            Expanded(child: Divider(color: c.border)),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        if (firebaseAvailable) ...[
+                          OutlinedButton.icon(
+                            onPressed: busy ? null : signInWithGoogle,
+                            icon: const Icon(
+                              Icons.g_mobiledata_rounded,
+                              size: 22,
+                            ),
+                            label: Text(
+                              busy ? 'Signing in...' : 'Continue with Google',
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        OutlinedButton.icon(
+                          onPressed: busy ? null : requestEmailSignInLink,
+                          icon: const Icon(Icons.mail_outline_rounded, size: 17),
+                          label: const Text('Email sign-in link'),
+                        ),
+                        const SizedBox(height: 4),
+                        Center(
+                          child: TextButton(
+                            onPressed: () => openPage(
+                              context,
+                              AccountScreen(widget.session, 'forgot'),
+                            ),
+                            child: const Text('Forgot password?'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    OutlinedButton(
+                      onPressed: () => openPage(
+                        context,
+                        OnboardingFlow(
+                          widget.session,
+                          onVerifyEmail: () => openPage(
+                            context,
+                            AccountScreen(widget.session, 'verify'),
+                          ),
+                        ),
+                      ),
+                      child: const Text('Create student account'),
+                    ),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => openPage(
+                          context,
+                          AccountScreen(widget.session, 'verify'),
+                        ),
+                        child: const Text('Verify institutional email'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class EmailLinkSignInScreen extends StatefulWidget {
